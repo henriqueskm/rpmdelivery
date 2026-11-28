@@ -144,11 +144,30 @@ select core_test.as_actor(21,format($s$select to_jsonb(public.record_courier_loc
 select core_test.check('within 500 m of the next customer: "está chegando", once',
  core_test.pushes('p1')='COURIER_NEARBY:PENDING,NEXT_DELIVERY:SENT,TRACKING_LINK:FAILED:SUPERSEDED');
 select core_test.check('the others are not told',position('COURIER_NEARBY' in core_test.pushes('p2'))=0);
+select core_test.check('the same moment queues the WhatsApp "está chegando" to the customer, once',
+ (select count(*)=1 and bool_and(n.status='PENDING' and n.destination=o.customer_phone and n.provider='meta_cloud')
+  from public.delivery_notifications n join public.deliveries d on d.id=n.delivery_id
+  join public.orders o on o.id=d.order_id
+  where n.delivery_id=core_test.s('p1') and n.channel='WHATSAPP' and n.type='COURIER_NEARBY'));
+select core_test.check('no WhatsApp "chegando" for the stops that are not next',
+ not exists (select 1 from public.delivery_notifications where channel='WHATSAPP' and type='COURIER_NEARBY'
+  and delivery_id in (core_test.s('p2'),core_test.s('p3'))));
 select core_test.as_actor(21,format($s$select public.complete_delivery(core_test.id(9991),%L,%L)$s$,core_test.s('route_p'),core_test.s('p1')));
 select core_test.check('delivered: "entregue" replaces the "chegando" nobody picked up',
  core_test.pushes('p1')='COURIER_NEARBY:FAILED:SUPERSEDED,DELIVERY_COMPLETED:PENDING,NEXT_DELIVERY:SENT,TRACKING_LINK:FAILED:SUPERSEDED');
 select core_test.check('the new next customer hears it',
  core_test.pushes('p2')='NEXT_DELIVERY:PENDING,TRACKING_LINK:SENT');
+select core_test.check('but no WhatsApp "você é o próximo" any more (migration 20261209120000)',
+ not exists (select 1 from public.delivery_notifications where channel='WHATSAPP' and type='NEXT_DELIVERY'
+  and delivery_id=core_test.s('p2')));
+set role service_role;
+select set_config('core.wa_claim',public.claim_route_notifications(core_test.id(21),core_test.s('route_p'))::text,false);
+reset role;
+select core_test.check('a WhatsApp "chegando" for a stop already delivered is closed, not sent',
+ (select status='FAILED' and error_message='NOT_NEXT' from public.delivery_notifications
+   where delivery_id=core_test.s('p1') and channel='WHATSAPP' and type='COURIER_NEARBY')
+ and not exists (select 1 from jsonb_array_elements(current_setting('core.wa_claim')::jsonb) c
+  where c->>'type'='COURIER_NEARBY'));
 
 -- The push service answered 404/410 for p1's browser: it is switched off and
 -- the pending push closes on the next claim.
@@ -161,6 +180,29 @@ reset role;
 select core_test.check('a push with no browser left is closed, not sent',
  position('DELIVERY_COMPLETED:FAILED:NO_SUBSCRIPTION' in core_test.pushes('p1'))>0
  and (select array_agg(c->>'type') from jsonb_array_elements(current_setting('core.push_claim')::jsonb) c)=array['NEXT_DELIVERY']);
+
+-- WhatsApp "chegando" for p2: claimed with the link data, and dropped when late.
+select core_test.as_actor(21,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(jsonb_build_object(
+ 'latitude',-23.0195,'longitude',-46.8497,'accuracy',8,'recordedAt',clock_timestamp()+interval '3 seconds'))))$s$,core_test.s('route_p')));
+set role service_role;
+select set_config('core.wa_claim',public.claim_route_notifications(core_test.id(21),core_test.s('route_p'))::text,false);
+reset role;
+select set_config('core.wa_near',(select c->>'notificationId' from jsonb_array_elements(current_setting('core.wa_claim')::jsonb) c
+ where c->>'type'='COURIER_NEARBY'),false);
+select core_test.check('the next customer''s WhatsApp "chegando" is claimed with phone, link and store',
+ (select c->>'to' like '+55%' and c->>'trackingToken'=core_test.token('p2')::text and c->>'restaurantName' is not null
+  from jsonb_array_elements(current_setting('core.wa_claim')::jsonb) c where c->>'type'='COURIER_NEARBY'));
+set role service_role;
+select public.complete_notification(core_test.s('wa_near'),'RETRY',null,'META_500');
+reset role;
+update public.delivery_notifications set created_at=clock_timestamp()-interval '11 minutes' where id=core_test.s('wa_near');
+set role service_role;
+select core_test.check('a "chegando" older than 10 minutes is not sent',
+ not exists (select 1 from jsonb_array_elements(public.claim_route_notifications(core_test.id(21),core_test.s('route_p'))) c
+  where c->>'type'='COURIER_NEARBY'));
+reset role;
+select core_test.check('it closed as expired',
+ (select status='FAILED' and error_message='EXPIRED' from public.delivery_notifications where id=core_test.s('wa_near')));
 
 -- Leave the courier free for anything after this file.
 select core_test.as_actor(21,format($s$select public.complete_delivery(core_test.id(9992),%L,%L)$s$,core_test.s('route_p'),core_test.s('p2')));

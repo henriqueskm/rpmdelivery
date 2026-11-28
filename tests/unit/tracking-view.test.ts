@@ -46,6 +46,10 @@ test("cada status tem título, etapa e mapa quando é o próximo ou já há áre
   assert.deepEqual([view("PREPARING").step, view("ON_ROUTE").step, view("NEXT").step, view("DELIVERED").step],
     [null, 1, 2, 3]);
   assert.equal(view("NEXT").title, "Você é o próximo!");
+  assert.equal(view("NEXT", { distanceMeters: 650 }).title, "Você é o próximo!");
+  assert.equal(view("NEXT", { distanceMeters: 500 }).title, "Seu pedido está chegando!");
+  assert.match(view("NEXT", { distanceMeters: 50 }).detail, /Vá recebê-lo na porta/);
+  assert.equal(view("ON_ROUTE", { distanceMeters: 500 }).title, "Seu pedido está a caminho");
   assert.deepEqual(["PREPARING", "ON_ROUTE", "ATTEMPT_FAILED", "RETURNING_TO_STORE", "DELIVERED", "CANCELLED"]
     .map(status => view(status).showMap), [false, false, false, false, false, false]);
   assert.equal(view("NEXT").showMap, true);

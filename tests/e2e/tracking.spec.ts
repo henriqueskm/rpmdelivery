@@ -132,6 +132,14 @@ test("antes da vez o mapa mostra só a região do entregador; na vez, o ponto ex
   await expect(exact.locator(".tracking-marker-courier .courier-marker-point")).toBeVisible();
   await expect(exact.locator(".tracking-marker-area")).toHaveCount(0);
   await expect(page.getByText(/Posição do entregador às \d{2}:\d{2} · a 650 m de você/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Você é o próximo!" })).toBeVisible();
+
+  // Within 500 m: time to go to the door.
+  mock.set({ body: { ...states.next, distanceMeters: 400 } });
+  await page.clock.runFor(15_000);
+  await expect(page.getByRole("heading", { name: "Seu pedido está chegando!" })).toBeVisible();
+  await expect(page.getByText("Vá recebê-lo na porta: o entregador está quase aí.")).toBeVisible();
+  await expect(page.getByText("Estou chegando! Vá me receber na porta.")).toBeVisible();
   // Same map all along: the area turned into the point without a new map load.
   expect(mock.styleLoads()).toBe(1);
   // The rider is small: the street under it stays readable.

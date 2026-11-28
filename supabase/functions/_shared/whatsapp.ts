@@ -7,8 +7,10 @@ export type WhatsAppConfig = {
   phoneNumberId: string;
   /** "Saiu para entrega" (TRACKING_LINK). */
   template: string;
-  /** "Você é o próximo" (NEXT_DELIVERY). */
+  /** "Você é o próximo" (NEXT_DELIVERY): no longer queued since 20261209120000, kept for messages already waiting. */
   nextTemplate: string;
+  /** "Seu pedido está chegando" (COURIER_NEARBY). */
+  nearbyTemplate: string;
   language: string;
   graphVersion: string;
   siteUrl: string;
@@ -50,16 +52,18 @@ export function readWhatsAppConfig(get: (name: string) => string | undefined): W
     phoneNumberId,
     template: get("WHATSAPP_TEMPLATE")?.trim() || "rpm_pedido_saiu",
     nextTemplate: get("WHATSAPP_TEMPLATE_NEXT")?.trim() || "rpm_voce_e_o_proximo",
+    nearbyTemplate: get("WHATSAPP_TEMPLATE_NEARBY")?.trim() || "rpm_pedido_chegando",
     language: get("WHATSAPP_TEMPLATE_LANGUAGE")?.trim() || "pt_BR",
     graphVersion: get("WHATSAPP_GRAPH_VERSION")?.trim() || "v23.0",
     siteUrl: origin,
   };
 }
 
-// Both templates share one body shape: {{1}} store name, {{2}} public tracking link.
+// Every template shares one body shape: {{1}} store name, {{2}} public tracking link.
 // The kind of message picks the template; an unknown kind is never sent.
 export function messageFor(config: WhatsAppConfig, item: ClaimedNotification) {
   if (item.type === "TRACKING_LINK") return templateMessage(config, config.template, item);
+  if (item.type === "COURIER_NEARBY") return templateMessage(config, config.nearbyTemplate, item);
   if (item.type === "NEXT_DELIVERY") return templateMessage(config, config.nextTemplate, item);
   throw new Error("UNSUPPORTED_TYPE");
 }
