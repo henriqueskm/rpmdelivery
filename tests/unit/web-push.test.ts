@@ -55,7 +55,7 @@ test("sem chaves válidas as notificações ficam desligadas", async () => {
 
 test("mensagem de cada aviso, com o link relativo do pedido", () => {
   assert.deepEqual(pushMessage(claimed("COURIER_NEARBY")), {
-    title: "O entregador está chegando", body: "Seu pedido de Pizzaria Boa está quase aí. Fique de olho na porta.",
+    title: "Seu pedido está chegando!", body: "O entregador de Pizzaria Boa está quase aí. Vá recebê-lo na porta.",
     tag: `rpm-${token.toLowerCase()}`, url: `/acompanhar/${token.toLowerCase()}`,
     icon: "/courier/notify-192.png", badge: "/courier/badge-96.png",
   });

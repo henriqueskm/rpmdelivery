@@ -1,8 +1,10 @@
-# Avisos automáticos ao cliente — "saiu para entrega" e "você é o próximo"
+# Avisos automáticos ao cliente — "saiu para entrega" e "está chegando"
 
 Quando o motoboy toca **Iniciar rota**, cada cliente da rota recebe no WhatsApp: "Seu pedido de *Loja* saiu para entrega. Acompanhe por aqui: *link*". Ninguém na loja precisa enviar nada, e o telefone do cliente nunca passa pelo motoboy.
 
-Depois, quando a parada de um cliente vira a **próxima** do motoboy (a anterior foi entregue ou não deu certo), ele recebe: "Você é o próximo! O entregador de *Loja* está indo até você. Acompanhe: *link*". O primeiro cliente da rota não recebe esse segundo aviso: ele já recebeu o "saiu para entrega" no mesmo instante, e o link mostra "Você é o próximo".
+Depois, quando o motoboy chega a **500 m** do endereço do cliente da vez, esse cliente recebe: "Seu pedido de *Loja* está chegando! Vá recebê-lo na porta. Acompanhe: *link*". Uma vez por pedido, e só para pedidos com o endereço no mapa.
+
+**No máximo duas mensagens por pedido.** Até a migration `20261209120000` havia também o "Você é o próximo" pelo WhatsApp, mas ele podia chegar 20 minutos antes do motoboy. Ele continua na página de acompanhamento e nas notificações do navegador. Mensagens dele que já estavam na fila ainda saem.
 
 Para a simulação familiar usamos o **número de teste da Meta** (WhatsApp Cloud API): não exige cartão e envia para até 5 números verificados. Com restaurante real, o envio passa a ser pago por mensagem (confira a tabela oficial da Meta antes de precificar).
 
@@ -10,12 +12,12 @@ Para a simulação familiar usamos o **número de teste da Meta** (WhatsApp Clou
 
 ```
 start_route ──trigger──▶ delivery_notifications (TRACKING_LINK, com o telefone)
-parada vira NEXT ─trigger▶ delivery_notifications (NEXT_DELIVERY, a partir da 2ª)
+GPS a ≤ 500 m do próximo ─trigger▶ delivery_notifications (COURIER_NEARBY, uma vez por pedido)
                                    │
 app chama dispatch-notifications ──┤ claim_route_notifications (service_role)
   (JWT do motoboy ou da loja)      │   └─ só o motoboy da rota ou membro da loja
                                    ▼
-                     Meta Cloud API (rpm_pedido_saiu ou rpm_voce_e_o_proximo)
+                     Meta Cloud API (rpm_pedido_saiu ou rpm_pedido_chegando)
                                    │
                      complete_notification: SENT | RETRY | FAILED
 ```
@@ -23,7 +25,7 @@ app chama dispatch-notifications ──┤ claim_route_notifications (service_ro
 - **Fila no banco** (`delivery_notifications`): o início da rota enfileira um aviso por entrega, na mesma transação. Índice único por entrega, canal e tipo: retry, nova tentativa ou pedido que sai de novo nunca mandam a mensagem duas vezes.
 - **Quem lê a fila:** só a loja (RLS existente). O motoboy não lê; as funções de envio só existem para `service_role`.
 - **Edge Function `dispatch-notifications`:** recebe `{ routeId }` com o JWT do usuário, confere no banco se ele é o motoboy da rota ou membro da loja, reserva os avisos por 2 minutos (duas chamadas ao mesmo tempo não duplicam), envia e registra o resultado. Devolve só contagens, nunca telefone.
-- **Falhas:** 429/5xx/rede → tenta de novo na próxima chamada; outros 4xx (número fora da lista de teste, modelo não aprovado) → FAILED. Depois de 3 tentativas, ou se o aviso tiver mais de 30 minutos ("saiu" atrasado não serve), vira FAILED. Erros guardam só o código e a mensagem da Meta, com qualquer telefone mascarado.
+- **Falhas:** 429/5xx/rede → tenta de novo na próxima chamada; outros 4xx (número fora da lista de teste, modelo não aprovado) → FAILED. Depois de 3 tentativas, ou se o aviso tiver mais de 30 minutos ("saiu" atrasado não serve), vira FAILED. O "está chegando" tem limite menor: mais de 10 minutos (EXPIRED), ou a parada deixou de ser a próxima, por exemplo porque já foi entregue (NOT_NEXT). Erros guardam só o código e a mensagem da Meta, com qualquer telefone mascarado.
 - **Sem configuração** (faltando token, número ou site), a função responde 503 e não mexe na fila.
 
 ## Configurar a Meta (feito por você, com a sua conta)
@@ -35,9 +37,10 @@ app chama dispatch-notifications ──┤ claim_route_notifications (service_ro
    - Corpo: `Seu pedido de {{1}} saiu para entrega. Acompanhe por aqui: {{2}}`
    - Exemplos: `Pizzaria Boa` e `https://seu-site/acompanhar/exemplo`
    - Aguarde a aprovação.
-   - Segundo modelo: `rpm_voce_e_o_proximo` · **Utilidade** · **Português (BR)**
-   - Corpo: `Você é o próximo! O entregador de {{1}} está indo até você. Acompanhe: {{2}}`
-   - Mesmos exemplos. Sem ele aprovado, o "você é o próximo" falha (FAILED) e o resto segue normal.
+   - Segundo modelo: `rpm_pedido_chegando` · **Utilidade** · **Português (BR)**
+   - Corpo: `Seu pedido de {{1}} está chegando! Vá recebê-lo na porta. Acompanhe: {{2}}`
+   - Mesmos exemplos. Sem ele aprovado, o "está chegando" falha (FAILED) e o resto segue normal.
+   - O modelo `rpm_voce_e_o_proximo` não é mais necessário.
 4. Token: o da página API Setup expira em 24 h (serve para o primeiro teste). Para não expirar, crie um **usuário do sistema** nas configurações do negócio e gere um token com a permissão `whatsapp_business_messaging`.
 5. Guarde no Supabase como segredos (você roda; nunca coloque esses valores em arquivo, PR ou chat):
 
@@ -45,7 +48,7 @@ app chama dispatch-notifications ──┤ claim_route_notifications (service_ro
    npx supabase secrets set --workdir . WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=... PUBLIC_SITE_URL=https://...
    ```
 
-   Opcionais: `WHATSAPP_TEMPLATE` (padrão `rpm_pedido_saiu`), `WHATSAPP_TEMPLATE_NEXT` (padrão `rpm_voce_e_o_proximo`), `WHATSAPP_TEMPLATE_LANGUAGE` (padrão `pt_BR`), `WHATSAPP_GRAPH_VERSION` (padrão `v23.0`; use a versão mostrada no painel da Meta).
+   Opcionais: `WHATSAPP_TEMPLATE` (padrão `rpm_pedido_saiu`), `WHATSAPP_TEMPLATE_NEARBY` (padrão `rpm_pedido_chegando`), `WHATSAPP_TEMPLATE_NEXT` (padrão `rpm_voce_e_o_proximo`, só para mensagens antigas da fila), `WHATSAPP_TEMPLATE_LANGUAGE` (padrão `pt_BR`), `WHATSAPP_GRAPH_VERSION` (padrão `v23.0`; use a versão mostrada no painel da Meta).
 
 6. Publicar a função (`npx supabase functions deploy dispatch-notifications --workdir .`) mexe no projeto hospedado e só acontece com autorização.
 
@@ -59,7 +62,7 @@ Migrations `20261123120000` e `20261123120100`. Grátis: não passa pela Meta.
 |---|---|
 | A rota começa e há outras entregas antes | "Seu pedido saiu para entrega" |
 | A parada dele vira a próxima (inclusive a primeira da rota) | "Você é o próximo!" |
-| O motoboy chega a 500 m do endereço do pedido | "O entregador está chegando" |
+| O motoboy chega a 500 m do endereço do pedido | "Seu pedido está chegando! Vá recebê-lo na porta." (também pelo WhatsApp) |
 | Entregue | "Pedido entregue" |
 
 - **Android (Chrome, Samsung Internet):** funciona direto.
@@ -94,4 +97,5 @@ app do motoboy chama dispatch-notifications (como hoje; e a cada 30 s em rota)
 
 - **Quem chama a função:** o app do motoboy chama depois de iniciar a rota, de "Entregue" e de "Não consegui entregar" (é quando a próxima parada muda). A chamada nunca trava a rota: sem a função publicada, ela falha em silêncio.
 - **A página `/acompanhar/<token>`** já existe: veja `docs/delivery-core-commands.md`, fatia 4. O link só abre em produção depois do deploy do site com `PUBLIC_SITE_URL` apontando para ele.
-- **"Você é o próximo"** (migration `20261115120000`): gatilho quando uma entrega vira NEXT numa rota em andamento que já tem alguma parada resolvida; uma vez por entrega, mesmo que ela volte a ser a próxima numa nova tentativa. Mesmo limite de 30 minutos e 3 tentativas.
+- **"Você é o próximo" pelo WhatsApp** (migration `20261115120000`) foi substituído pelo **"está chegando"** (migration `20261209120000`): mesmo gatilho do GPS que a notificação do navegador, a 500 m do cliente da vez, uma vez por pedido. Limite de 10 minutos e 3 tentativas.
+- **Na página de acompanhamento,** com o motoboy a 500 m, o título vira "Seu pedido está chegando!" e o entregador diz "Estou chegando! Vá me receber na porta.".

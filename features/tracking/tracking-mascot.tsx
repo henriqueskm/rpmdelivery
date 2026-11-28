@@ -1,5 +1,5 @@
 "use client";
-import { stopsBeforeText, type Tracking } from "@/lib/tracking/view";
+import { isArriving, stopsBeforeText, type Tracking } from "@/lib/tracking/view";
 import { useTrackingPush } from "./use-tracking-push";
 
 /** What the rider says for each moment; nothing when the delivery went off the happy path. */
@@ -10,7 +10,9 @@ function speech(tracking: Tracking) {
       const stops = stopsBeforeText(tracking.stopsBefore);
       return stops ? `Já estou na rua! Faço ${stops} e depois vou até você.` : "Já estou na rua com o seu pedido!";
     }
-    case "NEXT": return "Agora é a sua vez! Estou indo até você.";
+    case "NEXT": return isArriving(tracking)
+      ? "Estou chegando! Vá me receber na porta."
+      : "Agora é a sua vez! Estou indo até você.";
     case "DELIVERED": return "Entregue! Bom apetite.";
     default: return null;
   }

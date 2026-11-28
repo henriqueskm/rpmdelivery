@@ -106,6 +106,14 @@ export function stopsBeforeText(stops: number | null) {
   return stops === 1 ? "1 entrega antes da sua" : `${stops} entregas antes da sua`;
 }
 
+/** Same radius as the server's "está chegando" (enqueue_courier_nearby_push): about a minute on a motorcycle. */
+export const ARRIVING_METERS = 500;
+
+/** The customer's turn and the courier within 500 m: time to go to the door. */
+export function isArriving(tracking: Tracking) {
+  return tracking.status === "NEXT" && tracking.distanceMeters !== null && tracking.distanceMeters <= ARRIVING_METERS;
+}
+
 export function trackingView(tracking: Tracking): TrackingView {
   const store = tracking.restaurantName;
   switch (tracking.status) {
@@ -119,6 +127,8 @@ export function trackingView(tracking: Tracking): TrackingView {
           ? "O entregador está fazendo outra entrega antes da sua."
           : "O entregador já está na rua com o seu pedido." };
     case "NEXT":
+      if (isArriving(tracking)) return { tone: "next", step: 2, showMap: true, title: "Seu pedido está chegando!",
+        detail: "Vá recebê-lo na porta: o entregador está quase aí." };
       return { tone: "next", step: 2, showMap: true, title: "Você é o próximo!",
         detail: "O entregador está indo agora para o seu endereço." };
     case "ATTEMPT_FAILED":
