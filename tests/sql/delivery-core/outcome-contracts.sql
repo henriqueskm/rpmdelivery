@@ -29,7 +29,7 @@ select core_test.as_actor(21,format($s$select public.report_delivery_failure(cor
  core_test.s('route_g1'),core_test.s('g2')));
 -- The last stop failed: the store decides (back to the store), then the courier returns.
 select core_test.as_actor(19,format($s$select to_jsonb(public.decide_delivery_failure(core_test.id(103),%L,'RETURN'))$s$,core_test.s('g2')));
-select core_test.as_actor(21,format($s$select public.arrive_at_store(%L)$s$,core_test.s('route_g1')));
+select core_test.as_actor(21,format($s$select core_test.arrive_at_store_here(%L)$s$,core_test.s('route_g1')));
 select core_test.check('route 1: the delivered stop says delivered',
  core_test.outcome(core_test.s('route_g1')::uuid,core_test.s('g1')::uuid)='DELIVERED');
 
@@ -73,7 +73,7 @@ select core_test.check('only routes on the street are on the map: route 2 is hea
    and (p->>'latitude')::double precision=-23.0050)
  and not exists (select 1 from jsonb_array_elements(core_test.as_actor(20,format($s$select public.get_operations_board(%L)$s$,
    core_test.id(103)))->'routePositions') p where (p->>'routeId')::uuid=core_test.s('route_g1')::uuid));
-select core_test.as_actor(21,format($s$select public.arrive_at_store(%L)$s$,core_test.s('route_g2')));
+select core_test.as_actor(21,format($s$select core_test.arrive_at_store_here(%L)$s$,core_test.s('route_g2')));
 
 -- ---------------------------------------------------------
 -- The store never decides: past the deadline the courier's app settles the route
@@ -102,7 +102,7 @@ select core_test.check('past the deadline: the order goes back to the store',
  (select status='RETURN_TO_STORE' from public.deliveries where id=core_test.s('g3')));
 select core_test.check('settling again changes nothing',
  core_test.as_actor(21,format($s$select public.settle_courier_route(%L)$s$,core_test.s('route_g3')))->>'status'='RETURNING');
-select core_test.as_actor(21,format($s$select public.arrive_at_store(%L)$s$,core_test.s('route_g3')));
+select core_test.as_actor(21,format($s$select core_test.arrive_at_store_here(%L)$s$,core_test.s('route_g3')));
 select core_test.check('settling is for signed-in couriers only',
  has_function_privilege('authenticated','public.settle_courier_route(uuid)','EXECUTE')
  and not has_function_privilege('anon','public.settle_courier_route(uuid)','EXECUTE'));

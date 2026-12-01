@@ -56,6 +56,8 @@ class ShiftService : Service() {
     private var approaching: ArrivalTarget? = null
     private var arrival: Job? = null
     private var lastArrivalTry = 0L
+    /** Asks for a reading now and every [STILL_CHECK_MS]: a phone standing still at the store never moves 10 m. */
+    private var stillCheck: Job? = null
     private val locating get() = trackingRoute != null || approaching != null
     private var dispatch: Job? = null
     private var lastDispatch = 0L
@@ -245,11 +247,23 @@ class ShiftService : Service() {
                 if (manager.isProviderEnabled(provider))
                     manager.requestLocationUpdates(provider, POINT_MS, POINT_METERS, approachListener, Looper.getMainLooper())
             }
-        } catch (_: SecurityException) { approaching = null; promote(tracking = locating) }
+        } catch (_: SecurityException) { approaching = null; promote(tracking = locating); return }
+        // Already at the store when the shift is approved (the courier asked for it from the counter): the
+        // updates above only come when the phone moves, so ask for a reading now and then again, standing still.
+        stillCheck?.cancel()
+        stillCheck = scope.launch {
+            while (isActive) {
+                val wanted = approaching ?: break
+                val point = CurrentPosition.fresh(this@ShiftService, goodEnough = 50.0)
+                if (point != null && approaching == wanted && atStore(point, wanted)) arrive(point)
+                delay(STILL_CHECK_MS)
+            }
+        }
     }
 
     private fun stopApproach() {
         if (approaching == null) return
+        stillCheck?.cancel(); stillCheck = null
         (getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(approachListener)
         approaching = null
         arrival?.cancel(); arrival = null
@@ -325,6 +339,7 @@ class ShiftService : Service() {
         private const val DISPATCH_MS = 30_000L
         private const val URGENT_MS = 10_000L
         private const val ARRIVAL_RETRY_MS = 20_000L
+        private const val STILL_CHECK_MS = 20_000L
         /** Renewed on every read; if reads stop (no network, crash), the processor sleeps again after this. */
         private const val WAKE_LOCK_MS = 2 * 60_000L
 

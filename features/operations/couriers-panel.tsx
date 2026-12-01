@@ -13,7 +13,7 @@ const statusKey: Record<string, string> = {
   "Disponível": "available", "Reservado": "reserved", "Em rota": "on-route", "Retornando": "returning", "Turno pendente": "pending", "A caminho": "arriving",
 };
 
-export function CouriersPanel({ state, managementHref, onReviewShift, onMarkArrived, pending, onPay, onDayClose, onOpenCourier }: {
+export function CouriersPanel({ state, managementHref, onReviewShift, onMarkArrived, onMarkRouteArrived, pending, onPay, onDayClose, onOpenCourier }: {
   state: DemoState; managementHref?: string;
   /** Real data: the name opens the courier card. */
   onOpenCourier?: (id: string, name: string) => void;
@@ -21,6 +21,8 @@ export function CouriersPanel({ state, managementHref, onReviewShift, onMarkArri
   onReviewShift?: (shiftId: string, approve: boolean) => void; pending?: boolean;
   /** Real data: an approved courier on the way is at the counter; enters the line now. */
   onMarkArrived?: (shiftId: string) => void;
+  /** Real data: back from the route at the counter, the phone's location did not say so ("Chegou"). */
+  onMarkRouteArrived?: (courierId: string) => void;
   /** Real data: rates and the day's settlement. */
   onPay?: () => void;
   /** Real data: "Fechar o dia", ends every shift and saves the day's report. */
@@ -96,6 +98,13 @@ export function CouriersPanel({ state, managementHref, onReviewShift, onMarkArri
                     <span className="ops-courier-pill">{label}{position >= 0 && ` · ${c.availableMinutes} min`}</span>
                   </span>
                 </div>
+                {label === "Retornando" && onMarkRouteArrived && (
+                  // On the way back the courier's GPS or swipe usually closes it; the counter covers a phone without location.
+                  <span className="ops-shift-review">
+                    <button disabled={pending} onClick={() => onMarkRouteArrived(c.id)}
+                      aria-label={`${c.name} voltou para a loja`}>Chegou</button>
+                  </span>
+                )}
                 {label === "A caminho" && onMarkArrived && (
                   // The courier's GPS usually does it; the counter covers a phone without location.
                   <span className="ops-shift-review">

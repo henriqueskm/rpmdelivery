@@ -45,12 +45,15 @@ select core_test.check('a malformed position is refused',
  core_test.raised(61,'select public.arrive_for_shift(-23.0058,null,8,true)') = 'RPM_LOCATION_FIELDS');
 
 -- ---------------------------------------------------------
--- The swipe: 300 m check with a position, accepted without one
+-- The swipe: 300 m check, and since 20261214120000 never without a position at a store with a pin
 -- ---------------------------------------------------------
 select core_test.check('"Cheguei na loja" 1 km away is refused with the distance',
  core_test.raised(62,'select public.arrive_for_shift(-23.0148,-46.8389,10,false)') ~ '^RPM_FAR_FROM_STORE [0-9]{3,4}$');
-select set_config('core.k2_arrived',(core_test.as_actor(62,'select public.arrive_for_shift()')->>'arrivedAt'),false);
-select core_test.check('K2 swipes without a position: in line, by the button',
+select core_test.check('"Cheguei na loja" without a position is refused: the phone must say where it is',
+ core_test.raised(62,'select public.arrive_for_shift()') = 'RPM_POSITION_REQUIRED'
+ and (select arrived_at is null from public.courier_shifts where id=core_test.s('shift_k2')));
+select set_config('core.k2_arrived',(core_test.as_actor(62,'select public.arrive_for_shift(-23.0062,-46.8389,40,false)')->>'arrivedAt'),false);
+select core_test.check('K2 swipes at the store (a rough reading is enough for the swipe): in line, by the button',
  (select arrived_at is not null and arrival_source='BUTTON' and available_since=arrived_at
   from public.courier_shifts where id=core_test.s('shift_k2')));
 select core_test.check('K2 is first in line',

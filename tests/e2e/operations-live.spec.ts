@@ -1208,6 +1208,24 @@ test("iFood: cupom impresso de pedido que já chegou do iFood não entra de novo
   expect(errors).toEqual([]);
 });
 
+test("motoboy voltando sem localização: a loja marca Chegou e ele volta para a fila", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = storeBackend();
+  // Ana delivered everything and is on her way back.
+  const route = backend.board.routes.find(r => r.id === "r-7")!;
+  route.status = "RETURNING";
+  backend.board.couriers.find(c => c.shiftId === "s-ana")!.status = "RETURNING";
+  await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  await openPanel(page);
+  await showArea(page, /^Motoboys/);
+  await page.getByRole("button", { name: "Ana Souza voltou para a loja" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Ana Souza voltou para a fila." })).toBeVisible();
+  expect(backend.commandCalls().filter(call => call.fn === "mark_route_arrived").map(call => call.body))
+    .toEqual([{ p_restaurant_id: testRestaurant.id, p_route_id: "r-7" }]);
+  await expect(page.getByRole("button", { name: "Ana Souza voltou para a loja" })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("iFood: loja sem vínculo não mostra nada do iFood e para de perguntar", async ({ page }) => {
   const errors = watchErrors(page);
   const backend = storeBackend();

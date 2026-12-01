@@ -40,7 +40,7 @@ select core_test.as_actor(n,format($s$select public.start_route(%L,1)$s$,core_te
 select core_test.as_actor(n,format($s$select public.complete_delivery(core_test.id(%s),%L,%L)$s$,
  8920+i,core_test.s('dc_route_'||n),current_setting('core.dc_'||k)::jsonb->>'deliveryId'))
  from (values (48,'cash',1),(48,'card',2),(47,'paid',3),(47,'none',4)) v(n,k,i) order by i;
-select core_test.as_actor(47,format($s$select public.arrive_at_store(%L)$s$,core_test.s('dc_route_47')));
+select core_test.as_actor(47,format($s$select core_test.arrive_at_store_here(%L)$s$,core_test.s('dc_route_47')));
 
 -- ---------------------------------------------------------
 -- Before closing: what the store sees

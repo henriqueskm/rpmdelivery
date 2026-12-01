@@ -209,7 +209,7 @@ select core_test.as_actor(21,format($s$select public.complete_delivery(core_test
 select core_test.as_actor(21,format($s$select public.complete_delivery(core_test.id(9993),%L,%L)$s$,core_test.s('route_p'),core_test.s('p3')));
 select core_test.check('a delivered order cannot subscribe any more',
  core_test.subscribe('p3','https://fcm.googleapis.com/fcm/send/later')='RPM_TRACKING_CLOSED');
-select core_test.as_actor(21,format($s$select public.arrive_at_store(%L)$s$,core_test.s('route_p')));
+select core_test.as_actor(21,format($s$select core_test.arrive_at_store_here(%L)$s$,core_test.s('route_p')));
 
 -- ---------------------------------------------------------
 -- Privileges

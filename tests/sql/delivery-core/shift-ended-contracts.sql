@@ -11,7 +11,7 @@ select core_test.check('the courier whose shift the store ended is told who and 
   from (select core_test.as_actor(47, $s$select public.get_courier_home()$s$) as h) x));
 
 -- 48 comes back and ends the shift on their own: nothing to tell.
-select core_test.as_actor(48, format($s$select public.arrive_at_store(%L)$s$,
+select core_test.as_actor(48, format($s$select core_test.arrive_at_store_here(%L)$s$,
  (select id from public.routes where courier_id = core_test.id(252) and status = 'RETURNING')));
 select core_test.as_actor(48, format($s$select to_jsonb(public.end_shift(%L))$s$,
  (select id from public.courier_shifts where courier_id = core_test.id(252) and status = 'AVAILABLE')));

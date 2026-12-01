@@ -47,8 +47,17 @@ class WorkScreensTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private fun show(grant: Boolean = true) {
         // Robolectric never answers a permission dialog: the flows run as if the courier had allowed them.
-        if (grant) shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS,
-            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (grant) {
+            shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS,
+                Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            // The phone at the store, as a fresh GPS reading: "Cheguei" sends where it is (since 1.0.3).
+            val manager = app.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+            shadowOf(manager).setProviderEnabled(android.location.LocationManager.GPS_PROVIDER, true)
+            shadowOf(manager).setLastKnownLocation(android.location.LocationManager.GPS_PROVIDER,
+                android.location.Location(android.location.LocationManager.GPS_PROVIDER).apply {
+                    latitude = -23.0058; longitude = -46.8389; accuracy = 8f; time = System.currentTimeMillis()
+                })
+        }
         controller = AuthController(auth, scope)
         // Long interval: the test drives each read, no timer fires during it.
         work = WorkController(fake, scope, onExpired = { controller.sessionExpired() }, refreshMillis = 3_600_000)
@@ -68,7 +77,7 @@ class WorkScreensTest {
         node("Pronto para começar?").assertIsDisplayed()
         captureEvidence(compose, "work-01-stores-390")
         assertNull("no shift, no service", shadowOf(app).peekNextStartedService())
-        node("Cheguei · pedir turno").assertHeightIsAtLeast(48.dp).performClick()
+        node("Pedir turno").assertHeightIsAtLeast(48.dp).performClick()
         node("Aguardando a loja").assertIsDisplayed()
         node("Cancelar pedido de turno").assertIsDisplayed()
         // An open shift starts the shift service, which rings when the store answers.
@@ -186,7 +195,7 @@ class WorkScreensTest {
 
     @Test fun storeClosingTheDayTellsTheCourierWhyTheShiftIsGone() {
         show()
-        node("Cheguei · pedir turno").performClick()
+        node("Pedir turno").performClick()
         fake.approve(); reload()
         node("Você é o próximo da fila").assertIsDisplayed()
         fake.closeDay(); reload()
@@ -204,7 +213,7 @@ class WorkScreensTest {
         fake.home = fake.home.copy(stores = listOf(fake.store))
         fake.failOnce("request_shift", WorkProblem.refused("RPM_SHIFT_OPEN_ELSEWHERE"))
         reload()
-        node("Cheguei · pedir turno").performClick()
+        node("Pedir turno").performClick()
         node(WorkCopy.forCode("RPM_SHIFT_OPEN_ELSEWHERE")).assertIsDisplayed()
     }
 

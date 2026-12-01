@@ -104,6 +104,9 @@ class WorkProblem(val safeMessage: String, val code: String? = null, val meters:
     }
 }
 
+/** "Cheguei" without the phone's position: refused by the server at a store with a pin, never sent by the app. */
+const val POSITION_REQUIRED = "RPM_POSITION_REQUIRED"
+
 /** The iFood delivery code did not match: the card stays open and clears the digits. */
 const val IFOOD_CODE_WRONG = "IFOOD_CODE_WRONG"
 /** iFood or the internet did not answer: the card keeps the digits for another try. */
@@ -139,6 +142,7 @@ object WorkCopy {
         "RPM_SHIFT_NOT_AVAILABLE" -> "Seu turno não está disponível para iniciar a rota. Fale com a loja."
         "RPM_SHIFT_NOT_FOUND", "RPM_SHIFT_STATE" -> "Seu turno mudou. Confira a tela atualizada."
         "RPM_NOT_AT_STORE" -> "A localização ainda não mostra você na loja. Ao chegar, deslize \"Cheguei na loja\"."
+        POSITION_REQUIRED -> "Não deu para ver onde você está. Ligue a localização e deslize de novo, ou peça para a loja marcar \"Chegou\"."
         "RPM_ACCOUNT_SHIFT_OPEN" -> "Encerre o turno antes de excluir a conta."
         "RPM_ACCOUNT_STORE_MEMBER" -> "Este login também é de uma loja. Para excluir, use o painel da loja ou fale com o suporte."
         "DELETE_UNAVAILABLE" -> "Não foi possível excluir a conta agora. Tente de novo mais tarde."

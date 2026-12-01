@@ -411,6 +411,18 @@ class WorkController(
         repository.arriveForShift(position)
     }
 
+    /**
+     * The swipes "Cheguei" as the screen calls them: [locate] asks the phone where it is (a few seconds, the
+     * button shows busy meanwhile). Without an answer nothing is sent: the server would refuse it anyway,
+     * and the courier reads to turn the location on, or ask the store to mark the arrival.
+     */
+    fun arriveAtStore(route: CourierRoute, locate: suspend () -> GpsPoint?) = act("Chegada registrada. Você voltou para a fila.") {
+        repository.arriveAtStore(route.routeId, locate() ?: throw WorkProblem.refused(POSITION_REQUIRED))
+    }
+    fun arriveForShift(locate: suspend () -> GpsPoint?) = act("Chegada registrada. Você entrou na fila.") {
+        repository.arriveForShift(locate() ?: throw WorkProblem.refused(POSITION_REQUIRED))
+    }
+
     private suspend fun once(key: String, command: suspend (String) -> Unit) {
         val id = requestIds.getOrPut(key) { UUID.randomUUID().toString() }
         command(id)

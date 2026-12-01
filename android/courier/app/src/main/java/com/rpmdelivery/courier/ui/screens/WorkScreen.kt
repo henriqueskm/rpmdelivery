@@ -202,8 +202,9 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
         complete = { route, stop -> work.completeDelivery(route, stop, CurrentPosition.read(context)) },
         openCode = work::openDeliveryCode,
         fail = work::reportFailure,
-        arrive = { route -> work.arriveAtStore(route, CurrentPosition.read(context)) },
-        arriveForShift = { work.arriveForShift(CurrentPosition.read(context)) },
+        // "Cheguei" asks the GPS now when there is no recent reading: without a position the server refuses it.
+        arrive = { route -> work.arriveAtStore(route) { CurrentPosition.fresh(context) } },
+        arriveForShift = { work.arriveForShift { CurrentPosition.fresh(context) } },
         retry = work::refresh,
         openHistory = work::openHistory,
         navigate = { query -> open(Intent(Intent.ACTION_VIEW, query.toUri()), "Nenhum aplicativo de mapas encontrado neste aparelho.") },
@@ -622,7 +623,7 @@ private fun StoresContent(stores: List<Store>, busy: Boolean, actions: WorkActio
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(store.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 // With one store its name is right above; with several, each button names its store.
-                Primary(if (active.size == 1) "Cheguei · pedir turno" else "Pedir turno em ${store.name}", busy) { actions.requestShift(store) }
+                Primary(if (active.size == 1) "Pedir turno" else "Pedir turno em ${store.name}", busy) { actions.requestShift(store) }
             }
         }
         waiting.forEach {

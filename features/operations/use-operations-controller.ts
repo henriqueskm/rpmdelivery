@@ -249,6 +249,13 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     if (!courier || !(await run({ type: "mark-arrived", shiftId }))) return;
     setNotice(`${courier.name} entrou no fim da fila.`);
   }
+  /** Real data: the courier is back at the counter but the phone's location did not say so: back in line now. */
+  async function markRouteArrived(courierId: string) {
+    const courier = state.couriers.find(c => c.id === courierId);
+    const route = state.routes.find(r => r.courierId === courierId && r.status === "RETURNING");
+    if (!courier || !route || !(await run({ type: "mark-route-arrived", routeId: route.id }))) return;
+    setNotice(`${courier.name} voltou para a fila.`);
+  }
   // Real data only: undo a route before pickup, drop a waiting order, send a returned one back to the queue.
   async function cancelRoute(routeId: string) {
     const route = state.routes.find(r => r.id === routeId && r.status === "PREPARING");
@@ -291,5 +298,5 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     notice, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending,
     assign, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
-    reviewShift, markArrived, cancelRoute, cancelOrder, editOrder, requeue, viewedAlerts, dismissAlerts, tabKey };
+    reviewShift, markArrived, markRouteArrived, cancelRoute, cancelOrder, editOrder, requeue, viewedAlerts, dismissAlerts, tabKey };
 }
