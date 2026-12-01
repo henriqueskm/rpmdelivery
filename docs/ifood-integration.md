@@ -140,7 +140,7 @@ motoboy toca "Digitar código de entrega", digita e confirma ──▶ Edge Func
 - **Envio real dos passos ao iFood:** testado contra a documentação, com testes de unidade e de banco. A primeira rota de verdade com um pedido de teste vai confirmar.
 - **Pedido ainda não confirmado no gestor:** se a loja não aceitou o pedido no gestor do iFood, o `assignDriver` pode ser recusado. O painel avisa.
 - **Quando o DDCR chega:** a fase 3 supõe que o iFood avisa o código **antes** do motoboy chegar (depois do `dispatch`). Se o iFood só mandar o DDCR depois do `arrivedAtDestination`, o motoboy já terá deslizado "Entregue" e o pedido fica pendente no iFood, como no pedido 4425. O primeiro teste real responde isso.
-- **Formato da resposta do `verifyDeliveryCode`:** seguimos a documentação (`{"success":true|false}`, 422 para código errado). Uma resposta 2xx sem `success` é tratada como "tente de novo".
+- **Resposta do `verifyDeliveryCode` (visto nos pedidos 9406 e 5303, 01/12):** o código certo volta **200 com corpo vazio**, e qualquer tentativa depois volta 422 `ORDER_ALREADY_CONFIRMED`. Os dois contam como aceito. Antes, o 200 vazio era lido como "sem resposta" e o 422 como "código errado", e o motoboy via erro com o código certo. Ainda não vimos a resposta de um código errado de verdade: 400 e os outros 422 seguem como "código errado".
 
 ## Próximas fases
 
