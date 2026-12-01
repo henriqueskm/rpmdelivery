@@ -24,8 +24,9 @@ object ShiftNotifications {
     const val ONGOING_ID = 2000
     private const val ONGOING_CHANNEL = "turno"
     /**
-     * Since 1.0.3 the alerts ring with RpmDelivery's sound (res/raw/rpm_aviso.wav, made by
-     * scripts/generate-notification-sound.mjs), so the courier knows it is the store without looking.
+     * Since 1.0.3 the alerts ring with RpmDelivery's sound (res/raw/rpm_aviso.wav: a motorcycle starting
+     * plus a "plim"; source and license in android/courier/README.md), so the courier knows it is the
+     * store without looking.
      * Android never changes the sound of an existing channel: this is a new one, and the old one goes.
      */
     private const val ALERT_CHANNEL = "avisos_rpm"

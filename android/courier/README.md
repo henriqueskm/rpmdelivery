@@ -77,6 +77,16 @@ em `src/test`; não entram no APK e não criam um caminho alternativo de falso l
 Seus testes de máscara, catálogo, teclado e layout continuam como regressão, junto
 com testes do fluxo atual. Não inferir cobertura de Auth a partir dessas fixtures.
 
+### Som dos avisos
+
+`app/src/main/res/raw/rpm_aviso.wav` (desde 1.0.3) é uma moto dando partida seguida de um
+"plim". A moto é uma gravação real: "Motorcycle" (nº 0281, autor DenisChardonnet) do
+BigSoundBank, <https://bigsoundbank.com/motorcycle-s0281.html>, licença CC0 (domínio
+público; uso comercial e em apps permitido, crédito não exigido). Trecho usado: 0,05 s a
+2,05 s, mono, 44,1 kHz/16 bits, entrada de 10 ms e saída de 0,35 s. O "plim" é sintetizado
+por cima, a partir de 1,80 s: 1568 Hz + oitava, decaimento exponencial, 0,40 s a mais no fim.
+O canal "avisos_rpm" usa esse arquivo; para trocar o som é preciso um novo ID de canal.
+
 ## Validação e limites
 
 Ver [autenticação](docs/authentication.md) para resultados, evidências e homologação.
