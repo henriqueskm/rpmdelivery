@@ -5,6 +5,8 @@ import { Badge, Empty, Icon } from "./ui";
 import { DeadlineText } from "./deadline-view";
 import { originLabel, originTitle } from "./order-origin";
 import { formatMoney, paymentText } from "./payment";
+import { OrderCardDialog, OrderHoverCard } from "./order-card";
+import { useOrderHover } from "./use-order-hover";
 
 export function OrdersPanel({
   state,
@@ -43,6 +45,10 @@ export function OrdersPanel({
   const [search, setSearch] = useState("");
   const [notesOnly, setNotesOnly] = useState(false);
   const [page, setPage] = useState(0);
+  /** The whole order: resting the mouse on its row (desktop) or "Ver pedido" in its "⋯" menu. */
+  const hover = useOrderHover();
+  const [viewing, setViewing] = useState<string | null>(null);
+  const hovered = hover.preview && state.orders.find(o => o.id === hover.preview!.id);
   const orders = editableOrders(state, editingId);
   const filtered = orders.filter(
     (o) =>
@@ -145,6 +151,8 @@ export function OrdersPanel({
             <div
               className={`ops-order ${selected.includes(o.id) ? "is-selected" : ""}`}
               key={o.id}
+              onPointerEnter={event => hover.enter(o.id, event)}
+              onPointerLeave={hover.leave}
             >
               <input
                 id={`${checkboxPrefix}-${o.id}`}
@@ -184,9 +192,10 @@ export function OrdersPanel({
                 </span>
               </label>
               {onDeadline && <button className="ops-order-edit-promise" aria-label={`Editar prazo do pedido ${o.reference}`} title="Editar horário original e prazo prometido" onClick={() => onDeadline(o.id)}>Prazo</button>}
-              {/* Real data: edit, the customer's tracking link (sent by hand while WhatsApp is not automatic), cancel. */}
+              {/* Real data: see the whole order, edit, the customer's tracking link, cancel. The demo keeps
+                  "Prazo" in this place (its card still opens with the mouse). */}
               {(onCancelOrder || onEditOrder || o.trackingToken) &&
-                <OrderActions order={o} pending={pending} onEdit={onEditOrder} onCancel={onCancelOrder} />}
+                <OrderActions order={o} pending={pending} onView={setViewing} onEdit={onEditOrder} onCancel={onCancelOrder} />}
               {o.notes && (
                   <label htmlFor={`${checkboxPrefix}-${o.id}`} className="ops-order-note">
                     <span aria-hidden="true">!</span>
@@ -198,6 +207,10 @@ export function OrdersPanel({
           ))
         )}
       </div>
+      {hovered && !viewing && <OrderHoverCard order={hovered} anchor={hover.preview!.anchor} instant={hover.preview!.instant}
+        onEnter={hover.keep} onLeave={hover.leave} />}
+      <OrderCardDialog order={viewing ? state.orders.find(o => o.id === viewing) : undefined}
+        onClose={() => setViewing(null)} />
       {onRequeue && returned.length > 0 && (
         <section className="ops-returned" aria-labelledby="ops-returned-title">
           <h3 id="ops-returned-title">Voltaram para a loja · {returned.length}</h3>

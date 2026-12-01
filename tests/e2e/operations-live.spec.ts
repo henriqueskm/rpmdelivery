@@ -1049,6 +1049,55 @@ test("prazo padrão: clicar em Padrão 60 min muda o prazo dos próximos pedidos
   expect(errors).toEqual([]);
 });
 
+test("card do pedido: mouse parado mostra o pedido inteiro; Ver pedido mostra o mesmo em qualquer aparelho", async ({ page }, testInfo) => {
+  const errors = watchErrors(page);
+  const backend = storeBackend();
+  await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  await openPanel(page);
+  await showArea(page, /^Pedidos/);
+  const row = page.locator(".ops-order").filter({ hasText: "#1049" });
+  const card = page.locator(".ops-order-card");
+
+  if (testInfo.project.name.startsWith("desktop")) {
+    // A pass over the row opens nothing; resting on it opens the card beside the list.
+    await row.locator(".ops-customer").hover();
+    await expect(card).toHaveCount(0);
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Pedido #1049");
+    await expect(card).toContainText("Igor Nunes");
+    await expect(card).toContainText("(11) 98765-0000");
+    await expect(card).toContainText("Rua Sintética, 1049");
+    await expect(card).toContainText("Cobrar R$ 39,90");
+    await expect(card).toContainText(/Pedido às \d\d:\d\d · entregar até \d\d:\d\d/);
+    const [rowBox, cardBox] = [await row.boundingBox(), await card.boundingBox()];
+    expect(cardBox!.x).toBeGreaterThanOrEqual(rowBox!.x + rowBox!.width);
+    // The next row opens at once; leaving the list closes it; Escape too.
+    await page.locator(".ops-order").filter({ hasText: "#1048" }).locator(".ops-customer").hover();
+    await expect(card).toContainText("Pedido #1048");
+    await page.mouse.move(5, 5);
+    await expect(card).toHaveCount(0);
+    await row.locator(".ops-customer").hover();
+    await expect(card).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+  } else {
+    // A tap is not a hover: no card on phones.
+    await row.locator(".ops-customer").tap();
+    await page.waitForTimeout(700);
+    await expect(card).toHaveCount(0);
+  }
+
+  await row.getByRole("button", { name: "Ações do pedido 1049" }).or(row.locator("summary")).first().click();
+  await row.getByRole("button", { name: "Ver pedido 1049" }).click();
+  const dialog = page.getByRole("dialog", { name: "Pedido #1049" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Igor Nunes");
+  await expect(dialog).toContainText("Rua Sintética, 1049");
+  await dialog.getByRole("button", { name: "Fechar detalhes do pedido" }).click();
+  await expect(dialog).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test("pedido importado mostra de onde veio: símbolo da impressora ou nome do app", async ({ page }) => {
   const errors = watchErrors(page);
   const backend = storeBackend();

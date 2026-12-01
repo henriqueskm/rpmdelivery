@@ -1875,3 +1875,30 @@
   font-size: 11px; font-weight: 600; line-height: 1.5; background: #fdf1ea; color: #8a3a16;
 }
 .ops-order-payment.is-paid { background: #e5efe9; color: #2f5d4b; }
+
+/* The whole order: beside its row after a rest of the mouse (desktop), or in "Ver pedido". */
+.ops-order-card {
+  position: fixed; z-index: 60; width: min(340px, calc(100vw - 24px));
+  border: 1px solid var(--line); border-radius: 10px; background: white; padding: 14px 16px;
+  color: var(--foreground); font-size: 14px; line-height: 1.45;
+  box-shadow: 0 12px 32px rgb(24 38 29 / 0.16), 0 2px 6px rgb(24 38 29 / 0.08);
+  transform-origin: var(--card-origin, left top);
+}
+.ops-order-card:not([data-placed]) { visibility: hidden; }
+.ops-order-card[data-placed]:not([data-instant]) { animation: ops-order-card-in 150ms cubic-bezier(0.23, 1, 0.32, 1); }
+@keyframes ops-order-card-in { from { opacity: 0; transform: scale(0.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .ops-order-card[data-placed]:not([data-instant]) { animation: none; }
+}
+.ops-order-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.ops-order-card-ref { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.ops-order-card-list { display: grid; gap: 8px; margin: 0; }
+.ops-order-card-list > div { display: grid; gap: 1px; }
+.ops-order-card-list dt { font-size: 12px; color: var(--muted); }
+.ops-order-card-list dd { margin: 0; overflow-wrap: anywhere; }
+.ops-order-card-muted { color: var(--muted); }
+.ops-order-card-notes { white-space: pre-line; color: #8a3a16; }
+.ops-order-card-dialog { width: min(440px, calc(100% - 32px)); }
+.ops-order-card-dialog .ops-dialog-heading { margin-bottom: 12px; align-items: center; }
+.ops-order-card-dialog .ops-order-card-head { margin: 0; }
+.ops-order-card-dialog h2.ops-order-card-ref { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
