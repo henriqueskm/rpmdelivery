@@ -3,16 +3,8 @@
 // open), brings each new own-delivery order in through import_order (as that user, so the
 // database checks membership again) and cancels a waiting order iFood cancelled. Then acknowledges
 // the events. The response carries only counts: never a customer's name, phone or address.
-import {
-  ACK_URL,
-  POLLING_URL,
-  isTransient,
-  orderToImport,
-  orderUrl,
-  parseEvents,
-  planEvents,
-  readIfoodConfig,
-} from "../_shared/ifood.ts";
+import { ACK_URL, POLLING_URL, orderUrl, parseEvents, readIfoodConfig } from "../_shared/ifood.ts";
+import { externalIdList, takeEvents } from "../_shared/ifood-intake.ts";
 import { ifood } from "../_shared/ifood-client.ts";
 import { sendIfoodSteps } from "../_shared/ifood-steps.ts";
 
@@ -114,62 +106,27 @@ runtime.serve(async (request) => {
   }
   const events = parseEvents(await polling.json().catch(() => null));
   counts.events = events.length;
-  const plan = planEvents(events, merchantId!);
-
-  // Orders this store already has: never fetched again (each status change is another event).
-  const wanted = [...new Set([...plan.toImport, ...plan.cancelled])];
-  const known = new Map<string, string>();
-  if (wanted.length) {
-    const list = wanted.map(id => `"${id.replace(/["\\]/g, "")}"`).join(",");
-    const found = await asUser(`orders?select=id,external_id&restaurant_id=eq.${restaurantId}&source=eq.IFOOD&external_id=in.(${encodeURIComponent(list)})`);
-    if (!found.ok || !Array.isArray(found.payload)) return { error: "IFOOD_SYNC_FAILED" };
-    for (const row of found.payload as { id: string; external_id: string }[]) known.set(row.external_id, row.id);
-  }
-
-  // Orders whose events stay unacknowledged, to come back on the next read.
-  const keep = new Set<string>();
-  for (const orderId of plan.toImport) {
-    if (known.has(orderId)) { counts.known += 1; continue; }
-    let details: Response;
-    try {
-      details = await ifood(config!, orderUrl(orderId));
-    } catch {
-      keep.add(orderId); counts.retry += 1; continue;
-    }
-    if (!details.ok) {
-      await details.body?.cancel();
-      if (isTransient(details.status)) { keep.add(orderId); counts.retry += 1; } else counts.skipped += 1;
-      continue;
-    }
-    const order = orderToImport(await details.json().catch(() => null));
-    if ("skip" in order) { counts[order.skip === "INVALID" ? "failed" : "skipped"] += 1; continue; }
-    const result = await asUser("rpc/import_order", {
-      method: "POST", body: JSON.stringify({ p_restaurant_id: restaurantId, ...order.import }),
-    });
-    if (result.ok) counts[result.payload?.created ? "imported" : "known"] += 1;
-    else counts.failed += 1;
-  }
-
-  for (const orderId of plan.cancelled) {
-    const id = known.get(orderId);
-    if (!id) continue;
-    const result = await asUser("rpc/cancel_order", {
+  const taken = await takeEvents(events, merchantId!, {
+    known: async (ids) => {
+      const found = await asUser(`orders?select=id,external_id&restaurant_id=eq.${restaurantId}&source=eq.IFOOD&external_id=in.(${externalIdList(ids)})`);
+      if (!found.ok || !Array.isArray(found.payload)) return null;
+      return new Map((found.payload as { id: string; external_id: string }[]).map(row => [row.external_id, row.id]));
+    },
+    importOrder: (order) => asUser("rpc/import_order", {
+      method: "POST", body: JSON.stringify({ p_restaurant_id: restaurantId, ...order }),
+    }),
+    cancelOrder: (id) => asUser("rpc/cancel_order", {
       method: "POST", body: JSON.stringify({ p_restaurant_id: restaurantId, p_order_id: id }),
-    });
-    if (result.ok) counts.cancelled += 1;
-    else if (result.payload?.message === "RPM_ORDER_NOT_CANCELLABLE") counts.cancelledOnRoute += 1;
-    else { keep.add(orderId); counts.retry += 1; }
-  }
-
-  // Phase 3: iFood wants the customer's code at the door. Recorded for the courier's app; kept
-  // unacknowledged when it could not be recorded, so it comes back on the next read.
-  if (plan.codeRequested.length) {
-    const marked = await service("mark_ifood_code_requested", {
-      p_user_id: user.id, p_restaurant_id: restaurantId, p_order_ids: plan.codeRequested,
-    });
-    if (marked.ok) counts.codeRequested += typeof marked.payload === "number" ? marked.payload : 0;
-    else for (const orderId of plan.codeRequested) { keep.add(orderId); counts.retry += 1; }
-  }
+    }),
+    markCodeRequested: (ids) => service("mark_ifood_code_requested", {
+      p_user_id: user.id, p_restaurant_id: restaurantId, p_order_ids: ids,
+    }),
+    fetchOrder: (id) => ifood(config!, orderUrl(id)),
+  });
+  Object.assign(counts, taken.counts);
+  if (taken.error) return { error: taken.error };
+  // Orders whose events stay unacknowledged, to come back on the next read.
+  const keep = taken.keep;
 
   // Never another store's events: acknowledged here, that store would never see them.
   const ours = (merchant: string | null) => !merchant || merchant.toLowerCase() === merchantId;

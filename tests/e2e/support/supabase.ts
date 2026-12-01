@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, WebSocketRoute } from "@playwright/test";
 
 export const testUser = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -46,9 +46,19 @@ type Options = {
 
 export async function mockSupabase(page: Page, options: Options = {}) {
   let existing = options.existing ?? false;
-  const calls: { rpc: unknown[]; unexpected: string[] } = {
+  const sockets: WebSocketRoute[] = [];
+  const calls: {
+    rpc: unknown[];
+    unexpected: string[];
+    realtime: { joined: string[]; signal(topic: string): void };
+  } = {
     rpc: [],
     unexpected: [],
+    realtime: {
+      joined: [],
+      signal: topic => sockets.forEach(socket => socket.send(JSON.stringify(
+        [null, null, `realtime:${topic}`, "broadcast", { type: "broadcast", event: "changed", payload: {} }]))),
+    },
   };
   const accessToken = [
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
@@ -150,6 +160,19 @@ export async function mockSupabase(page: Page, options: Options = {}) {
       calls.unexpected.push(path);
       await reply({ message: "Unexpected mock endpoint" }, 500);
     }
+  });
+  // Realtime (the panel's live signal): every join is accepted; signal() is the database's "changed".
+  await page.routeWebSocket(/127\.0\.0\.1:54321\/realtime\/v1\/websocket/, socket => {
+    sockets.push(socket);
+    socket.onMessage(message => {
+      let frame: unknown;
+      try { frame = JSON.parse(String(message)); } catch { return; }
+      if (!Array.isArray(frame)) return;
+      const [joinRef, ref, topic, event] = frame as [string | null, string | null, string, string];
+      if (event === "phx_join") calls.realtime.joined.push(topic);
+      if (["phx_join", "heartbeat", "access_token", "phx_leave"].includes(event))
+        socket.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: [] } }]));
+    });
   });
   return calls;
 }

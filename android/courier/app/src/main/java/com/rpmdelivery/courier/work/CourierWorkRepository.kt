@@ -61,6 +61,10 @@ interface CourierWorkRepository {
      * decision deadline the server closes it and the route starts returning. Harmless before that.
      */
     suspend fun settleRoute(routeId: String)
+    /** Where the live signal connects (Supabase Realtime); null when no project is configured. */
+    val liveEndpoint: String? get() = null
+    /** The signed-in user and token for the live signal; null when signed out. */
+    suspend fun liveAccess(): LiveAccess? = null
     /** Which store an invite belongs to. Never changes anything. */
     suspend fun inspectInvite(code: String): InviteCheck
     /** Asks the invite's store for a link; the store approves it in the panel. Repeating it is harmless. */
@@ -307,6 +311,14 @@ class SupabaseCourierWork(
 
     override suspend fun settleRoute(routeId: String) {
         rpc("settle_courier_route", buildJsonObject { put("p_route_id", routeId) })
+    }
+
+    override val liveEndpoint: String get() = LiveSignals.endpoint(projectUrl, publishableKey)
+
+    // The token as it is now: the timed reads renew it (under the shared gate) when it expires.
+    override suspend fun liveAccess(): LiveAccess? {
+        val token = client.auth.currentSessionOrNull()?.accessToken ?: return null
+        return LiveSignals.userIdOf(token)?.let { LiveAccess(it, token) }
     }
 
     override suspend fun notifyCustomers(routeId: String) {

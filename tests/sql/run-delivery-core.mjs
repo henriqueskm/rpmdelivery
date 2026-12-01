@@ -42,6 +42,7 @@ export async function checkDeliveryCore(PGlite) {
     await db.exec(readFileSync("tests/sql/delivery-core/ifood-code-contracts.sql", "utf8"));
     await db.exec(readFileSync("tests/sql/delivery-core/ifood-route-steps-contracts.sql", "utf8"));
     await db.exec(readFileSync("tests/sql/delivery-core/arrival-position-contracts.sql", "utf8"));
-    console.log("PASS: delivery core orders, shifts, route composition, route execution, public tracking, courier area and web push, courier privacy, notification outbox and store board commands, courier home, courier earnings, store data and distance checks, per-route outcomes, courier card and photo, route legs and limits, returning customers, bairro centers, order import, default promise, arrival by GPS, payment at the door, day close, shift ended by the store, line by arrival, iFood intake, status and delivery code, roles, idempotency and privileges");
+    await db.exec(readFileSync("tests/sql/delivery-core/live-signals-contracts.sql", "utf8"));
+    console.log("PASS: delivery core orders, shifts, route composition, route execution, public tracking, courier area and web push, courier privacy, notification outbox and store board commands, courier home, courier earnings, store data and distance checks, per-route outcomes, courier card and photo, route legs and limits, returning customers, bairro centers, order import, default promise, arrival by GPS, payment at the door, day close, shift ended by the store, line by arrival, iFood intake, status, delivery code and webhook, live signals, roles, idempotency and privileges");
   } finally { await db.close(); }
 }

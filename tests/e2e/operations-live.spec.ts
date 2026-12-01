@@ -1245,3 +1245,18 @@ test("iFood: loja sem vínculo não mostra nada do iFood e para de perguntar", a
   expect(asked).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test("painel real: o aviso ao vivo da loja relê o quadro na hora", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = storeBackend();
+  const calls = await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  await openPanel(page);
+  // The panel listens on the store's private topic, and only on it.
+  await expect.poll(() => calls.realtime.joined).toContain(`realtime:store:${testRestaurant.id}`);
+  expect(calls.realtime.joined.every(topic => topic === `realtime:store:${testRestaurant.id}`)).toBe(true);
+  const reads = () => backend.calls.filter(call => call.fn === "get_operations_board").length;
+  const before = reads();
+  calls.realtime.signal(`store:${testRestaurant.id}`);
+  await expect.poll(reads, { timeout: 2_000 }).toBeGreaterThan(before);
+  expect(errors).toEqual([]);
+});
