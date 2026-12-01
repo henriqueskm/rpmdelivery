@@ -36,7 +36,12 @@ export function useIfoodSync(restaurantId: string | null, onChange: () => void) 
       if (stopped) return false;
       const answer = readSyncAnswer(status, body);
       if (answer.kind === "stop") { off = true; setStatus("off"); return false; }
-      if (answer.kind === "error") { setStatus("error"); return true; }
+      if (answer.kind === "error") {
+        setStatus("error");
+        const fresh = answer.counts ? syncAlerts(answer.counts) : [];
+        if (fresh.length) setAlerts(current => [...current, ...fresh]);
+        return true;
+      }
       setStatus("connected");
       if (answer.counts.polled) setLastAt(Date.now());
       const fresh = syncAlerts(answer.counts);

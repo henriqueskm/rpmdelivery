@@ -30,7 +30,7 @@ export default function PrivacyPage() {
 
     <h2>Dados do motoboy (app RpmDelivery Motoboy)</h2>
     <ul>
-      <li><strong>Conta e cadastro:</strong> nome, e-mail, celular e os dados da moto (modelo, placa e cor). Servem para entrar no app, para a loja saber quem você é e para o cliente reconhecer quem vai entregar.</li>
+      <li><strong>Conta e cadastro:</strong> nome, e-mail, celular e os dados da moto (modelo, placa e cor). Servem para entrar no app, para a loja saber quem você é e para o cliente reconhecer quem vai entregar. Em pedidos do iFood, seu nome e celular também vão para o iFood (veja abaixo).</li>
       <li><strong>Localização:</strong> só enquanto você está numa rota, com o aviso fixo do app na tela. Serve para a loja e o cliente acompanharem a entrega e para registrar a chegada. O app não pede localização em segundo plano fora da rota.</li>
       <li><strong>Turnos e entregas:</strong> horários do turno, rotas, entregas feitas, ocorrências e valores combinados com a loja, para a fila de entregas, o pagamento e o fechamento do dia.</li>
       <li><strong>Câmera:</strong> só para ler o QR Code do convite da loja. A imagem não é guardada nem enviada.</li>
@@ -48,6 +48,8 @@ export default function PrivacyPage() {
     <ul>
       <li>Com a loja em que você trabalha ou em que o cliente pediu, apenas os dados daquela loja.</li>
       <li>Com o cliente do pedido: o nome e a moto do motoboy e a posição dele durante a entrega.</li>
+      <li>Com o iFood, quando a loja recebe pedidos do iFood pelo RpmDelivery: ao sair com um pedido do iFood, o nome e o celular do motoboy e o tipo de veículo vão para o iFood, que os mostra ao cliente; e o andamento da entrega (retirada na loja, saída e chegada no cliente). Os pedidos do iFood chegam do iFood com nome e endereço do cliente e um contato do próprio iFood, sem o celular do cliente.</li>
+      <li>Com a Meta (WhatsApp), quando a loja usa os avisos automáticos: o celular do cliente, o nome da loja e o link de acompanhamento, para enviar a mensagem de que o pedido saiu e está chegando.</li>
       <li>Com os serviços que mantêm o sistema funcionando: Supabase (banco de dados e contas), Vercel (site) e Mapbox (mapas e busca de endereços). Eles tratam os dados apenas para prestar esse serviço.</li>
     </ul>
     <p>Não vendemos dados e não usamos dados para publicidade.</p>

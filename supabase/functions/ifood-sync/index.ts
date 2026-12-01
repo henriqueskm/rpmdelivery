@@ -7,6 +7,8 @@ import {
   ACK_URL,
   POLLING_URL,
   TOKEN_URL,
+  actionRequest,
+  classifyActionResponse,
   isTransient,
   orderToImport,
   orderUrl,
@@ -15,6 +17,8 @@ import {
   planEvents,
   readIfoodConfig,
   tokenRequest,
+  type ActionOutcome,
+  type ClaimedAction,
   type IfoodConfig,
 } from "../_shared/ifood.ts";
 
@@ -108,21 +112,62 @@ runtime.serve(async (request) => {
   }
   if (claimed !== true) return reply(200, { linked: true, polled: false });
 
-  const counts = { linked: true, polled: true, events: 0, imported: 0, known: 0, skipped: 0, failed: 0, retry: 0, cancelled: 0, cancelledOnRoute: 0 };
+  const counts = { linked: true, polled: true, events: 0, imported: 0, known: 0, skipped: 0, failed: 0, retry: 0, cancelled: 0,
+    cancelledOnRoute: 0, statusSent: 0, statusRetry: 0, statusFailed: 0 };
+  const service = async (name: string, args: Record<string, unknown>) => {
+    const response = await fetch(`${baseUrl}/rest/v1/rpc/${name}`, {
+      method: "POST",
+      headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": "application/json" },
+      body: JSON.stringify(args),
+    });
+    return { ok: response.ok, payload: await response.json().catch(() => null) };
+  };
+
+  // Phase 2: tell iFood how its orders are going (courier, pickup, on the way, at the door), each order's
+  // steps in order. A few rounds: each round sends the next step of every order.
+  const sendSteps = async () => {
+    for (let round = 0; round < 6; round += 1) {
+      const claimedSteps = await service("claim_ifood_actions", { p_user_id: user.id, p_restaurant_id: restaurantId });
+      const items = claimedSteps.ok && Array.isArray(claimedSteps.payload) ? claimedSteps.payload as ClaimedAction[] : [];
+      if (!items.length) return;
+      for (const item of items) {
+        let outcome: ActionOutcome;
+        try {
+          const request = actionRequest(item);
+          const response = await ifood(config, request.url, request.init);
+          await response.body?.cancel();
+          outcome = classifyActionResponse(response.status);
+        } catch (error) {
+          outcome = error instanceof Error && error.message === "INVALID_ACTION"
+            ? { outcome: "FAILED", error: "INVALID_ACTION" } : { outcome: "RETRY", error: "IFOOD_UNREACHABLE" };
+        }
+        await service("complete_ifood_action", { p_action_id: item.actionId, p_outcome: outcome.outcome, p_error: outcome.error ?? null });
+        counts[outcome.outcome === "SENT" ? "statusSent" : outcome.outcome === "RETRY" ? "statusRetry" : "statusFailed"] += 1;
+      }
+      if (counts.statusRetry) return;
+    }
+  };
+
+  const eventsError = await readEvents();
+  await sendSteps();
+  return eventsError ? reply(502, { ...eventsError, ...counts }) : reply(200, counts);
+
+  // New and cancelled orders; null when all went well, else the error to report (the steps are sent anyway).
+  async function readEvents(): Promise<Record<string, unknown> | null> {
   let polling: Response;
   try {
-    polling = await ifood(config, POLLING_URL, { headers: { "x-polling-merchants": merchantId } });
+    polling = await ifood(config!, POLLING_URL, { headers: { "x-polling-merchants": merchantId! } });
   } catch {
-    return reply(502, { error: "IFOOD_UNREACHABLE" });
+    return { error: "IFOOD_UNREACHABLE" };
   }
-  if (polling.status === 204) return reply(200, counts);
+  if (polling.status === 204) return null;
   if (!polling.ok) {
     await polling.body?.cancel();
-    return reply(502, { error: polling.status === 401 ? "IFOOD_AUTH_FAILED" : polling.status === 403 ? "IFOOD_NOT_AUTHORIZED" : "IFOOD_POLLING_FAILED", status: polling.status });
+    return { error: polling.status === 401 ? "IFOOD_AUTH_FAILED" : polling.status === 403 ? "IFOOD_NOT_AUTHORIZED" : "IFOOD_POLLING_FAILED", status: polling.status };
   }
   const events = parseEvents(await polling.json().catch(() => null));
   counts.events = events.length;
-  const plan = planEvents(events, merchantId);
+  const plan = planEvents(events, merchantId!);
 
   // Orders this store already has: never fetched again (each status change is another event).
   const wanted = [...new Set([...plan.toImport, ...plan.cancelled])];
@@ -130,7 +175,7 @@ runtime.serve(async (request) => {
   if (wanted.length) {
     const list = wanted.map(id => `"${id.replace(/["\\]/g, "")}"`).join(",");
     const found = await asUser(`orders?select=id,external_id&restaurant_id=eq.${restaurantId}&source=eq.IFOOD&external_id=in.(${encodeURIComponent(list)})`);
-    if (!found.ok || !Array.isArray(found.payload)) return reply(500, { error: "IFOOD_SYNC_FAILED" });
+    if (!found.ok || !Array.isArray(found.payload)) return { error: "IFOOD_SYNC_FAILED" };
     for (const row of found.payload as { id: string; external_id: string }[]) known.set(row.external_id, row.id);
   }
 
@@ -140,7 +185,7 @@ runtime.serve(async (request) => {
     if (known.has(orderId)) { counts.known += 1; continue; }
     let details: Response;
     try {
-      details = await ifood(config, orderUrl(orderId));
+      details = await ifood(config!, orderUrl(orderId));
     } catch {
       keep.add(orderId); counts.retry += 1; continue;
     }
@@ -174,14 +219,15 @@ runtime.serve(async (request) => {
   const ack = events.filter(e => ours(e.merchantId) && (!e.orderId || !keep.has(e.orderId))).map(e => ({ id: e.id }));
   if (ack.length) {
     try {
-      const response = await ifood(config, ACK_URL, {
+      const response = await ifood(config!, ACK_URL, {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(ack),
       });
       await response.body?.cancel();
-      if (!response.ok) return reply(502, { error: "IFOOD_ACK_FAILED", status: response.status, ...counts });
+      if (!response.ok) return { error: "IFOOD_ACK_FAILED", status: response.status };
     } catch {
-      return reply(502, { error: "IFOOD_ACK_FAILED", ...counts });
+      return { error: "IFOOD_ACK_FAILED" };
     }
   }
-  return reply(200, counts);
+  return null;
+  }
 });

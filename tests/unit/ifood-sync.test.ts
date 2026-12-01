@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  contactFor, orderToImport, parseEvents, parseToken, paymentFor, planEvents, readIfoodConfig, tokenRequest,
+  actionRequest, classifyActionResponse, contactFor, orderToImport, parseEvents, parseToken, paymentFor, planEvents,
+  readIfoodConfig, tokenRequest, workerPhone,
 } from "../../supabase/functions/_shared/ifood.ts";
 import { readSyncAnswer, syncAlerts } from "../../lib/ifood/sync.ts";
 
@@ -108,13 +109,53 @@ test("painel: para de perguntar quando a loja não está ligada ao iFood", () =>
   assert.deepEqual(readSyncAnswer(502, { error: "IFOOD_UNREACHABLE" }), { kind: "error" });
   assert.deepEqual(readSyncAnswer(0, null), { kind: "error" });
   assert.deepEqual(readSyncAnswer(200, { polled: true, imported: 2, failed: -1 }),
-    { kind: "ok", counts: { polled: true, imported: 2, failed: 0, cancelled: 0, cancelledOnRoute: 0 } });
+    { kind: "ok", counts: { polled: true, imported: 2, failed: 0, cancelled: 0, cancelledOnRoute: 0, statusFailed: 0 } });
+  // Reading the events failed after the read: the progress sent still counts.
+  assert.deepEqual(readSyncAnswer(502, { error: "IFOOD_ACK_FAILED", polled: true, statusFailed: 1 }),
+    { kind: "error", counts: { polled: true, imported: 0, failed: 0, cancelled: 0, cancelledOnRoute: 0, statusFailed: 1 } });
 });
 
-test("painel: avisa pedido que não entrou e cancelado em rota", () => {
-  assert.deepEqual(syncAlerts({ polled: true, imported: 3, failed: 0, cancelled: 1, cancelledOnRoute: 0 }), []);
-  assert.deepEqual(syncAlerts({ polled: true, imported: 0, failed: 2, cancelled: 0, cancelledOnRoute: 1 }), [
+test("painel: avisa pedido que não entrou, cancelado em rota e andamento recusado", () => {
+  assert.deepEqual(syncAlerts({ polled: true, imported: 3, failed: 0, cancelled: 1, cancelledOnRoute: 0, statusFailed: 0 }), []);
+  assert.deepEqual(syncAlerts({ polled: true, imported: 0, failed: 2, cancelled: 0, cancelledOnRoute: 1, statusFailed: 1 }), [
     "2 pedidos do iFood não entraram no painel. Confira no gestor do iFood e cadastre à mão.",
     "O iFood cancelou 1 pedido que já está em rota. Avise o motoboy.",
+    "O iFood não aceitou um aviso de andamento da entrega. Confira o pedido no gestor do iFood.",
   ]);
+});
+
+const assign = { actionId: "a1", action: "assignDriver", orderId: " ord-1 ",
+  worker: { name: "Carlos  da Silva", phone: "+5511912340071", vehicle: "MOTORCYCLE" } } as const;
+
+test("andamento: assignDriver leva nome, celular (DDD + número) e veículo do motoboy", () => {
+  const request = actionRequest(assign);
+  assert.equal(request.url, "https://merchant-api.ifood.com.br/logistics/v1.0/orders/ord-1/assignDriver");
+  assert.equal(request.init.method, "POST");
+  assert.deepEqual(JSON.parse(String(request.init.body)),
+    { workerName: "Carlos da Silva", workerPhone: "11912340071", workerVehicleType: "MOTORCYCLE" });
+});
+
+test("andamento: os outros passos vão sem corpo, e sem dado do motoboy", () => {
+  for (const action of ["goingToOrigin", "arrivedAtOrigin", "dispatch", "arrivedAtDestination"] as const) {
+    const request = actionRequest({ actionId: "x", action, orderId: "ord-1", worker: null });
+    assert.equal(request.url, `https://merchant-api.ifood.com.br/logistics/v1.0/orders/ord-1/${action}`);
+    assert.equal(request.init.body, undefined);
+  }
+});
+
+test("andamento: sem celular válido ou passo desconhecido não é enviado", () => {
+  assert.throws(() => actionRequest({ ...assign, worker: { ...assign.worker, phone: "1234" } }), /INVALID_ACTION/);
+  assert.throws(() => actionRequest({ ...assign, worker: null }), /INVALID_ACTION/);
+  assert.throws(() => actionRequest({ ...assign, action: "deliver" as never }), /INVALID_ACTION/);
+  assert.equal(workerPhone("(11) 91234-0071"), "11912340071");
+  assert.equal(workerPhone("+551134567890"), null, "fixo não");
+});
+
+test("andamento: 2xx e 409 (iFood já tinha) estão feitos; 429/5xx tentam de novo; o resto desiste", () => {
+  assert.deepEqual(classifyActionResponse(202), { outcome: "SENT" });
+  assert.deepEqual(classifyActionResponse(409), { outcome: "SENT" });
+  assert.deepEqual(classifyActionResponse(429), { outcome: "RETRY", error: "HTTP 429" });
+  assert.deepEqual(classifyActionResponse(503), { outcome: "RETRY", error: "HTTP 503" });
+  assert.deepEqual(classifyActionResponse(422), { outcome: "FAILED", error: "HTTP 422" });
+  assert.deepEqual(classifyActionResponse(404), { outcome: "FAILED", error: "HTTP 404" });
 });
