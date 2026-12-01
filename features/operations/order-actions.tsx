@@ -8,9 +8,11 @@ import { CopyTrackingLink } from "./copy-tracking-link";
  * row stays one line: edit it, copy the customer's tracking link, cancel it. Closes on Escape, on a
  * click elsewhere and after editing or cancelling.
  */
-export function OrderActions({ order, pending, onEdit, onCancel }: {
+export function OrderActions({ order, pending, onView, onEdit, onCancel }: {
   order: DemoOrder;
   pending: boolean;
+  /** "Ver pedido": the whole order in a dialog (the mouse also gets it by resting on the row). */
+  onView?: (id: string) => void;
   onEdit?: (id: string) => void;
   onCancel?: (id: string) => void;
 }) {
@@ -30,13 +32,15 @@ export function OrderActions({ order, pending, onEdit, onCancel }: {
   }, []);
   const waiting = order.delivery === "WAITING";
   const close = () => { if (menu.current) menu.current.open = false; };
-  if (!waiting && !order.trackingToken) return null;
+  if (!onView && !waiting && !order.trackingToken) return null;
   return (
     <details ref={menu} className="ops-order-menu">
-      <summary aria-label={`Ações do pedido ${order.reference}`} title="Editar, copiar link ou cancelar">
+      <summary aria-label={`Ações do pedido ${order.reference}`} title="Ver, editar, copiar link ou cancelar">
         <span aria-hidden="true">⋯</span>
       </summary>
       <div className="ops-order-menu-list">
+        {onView && <button type="button" aria-label={`Ver pedido ${order.reference}`}
+          onClick={() => { close(); onView(order.id); }}>Ver pedido</button>}
         {onEdit && waiting && <button type="button" disabled={pending} aria-label={`Editar pedido ${order.reference}`}
           onClick={() => { close(); onEdit(order.id); }}>Editar pedido</button>}
         <CopyTrackingLink token={order.trackingToken} reference={order.reference} className="ops-order-menu-item" />
