@@ -108,6 +108,18 @@ class WorkProblem(val safeMessage: String, val code: String? = null, val meters:
 const val IFOOD_CODE_WRONG = "IFOOD_CODE_WRONG"
 /** iFood or the internet did not answer: the card keeps the digits for another try. */
 const val IFOOD_UNAVAILABLE = "IFOOD_UNAVAILABLE"
+/** iFood refused the check for another reason (not "wrong code"): the courier checks the code and tries again. */
+const val IFOOD_REFUSED = "IFOOD_REFUSED"
+/** The route's departure is still on its way to iFood: try again in a few seconds. */
+const val IFOOD_NOT_READY = "IFOOD_NOT_READY"
+/** The check failed on our side (an unexpected answer of the function): try again, then the store. */
+const val IFOOD_CODE_FAILED = "IFOOD_CODE_FAILED"
+/**
+ * Answers that end the code card: the stop changed (cancelled, another route, iFood no longer asks) or
+ * too many wrong codes. Every other answer is shown inside the card, for another try.
+ */
+val CODE_CARD_CLOSERS = setOf("RPM_DELIVERY_STATE", "RPM_DELIVERY_NOT_FOUND", "RPM_ROUTE_NOT_FOUND",
+    "RPM_IFOOD_CODE_NOT_REQUESTED", "RPM_IFOOD_CODE_LOCKED")
 
 object WorkCopy {
     const val GENERIC = "Não foi possível concluir. Tente novamente."
@@ -133,8 +145,10 @@ object WorkCopy {
         "PHOTO_UNAVAILABLE" -> "Não foi possível salvar a foto agora. Confira a internet e tente de novo."
         "PHOTO_UNREADABLE" -> "Não foi possível abrir esta imagem. Escolha outra foto."
         IFOOD_CODE_WRONG -> "Código não confere. Peça de novo ao cliente."
-        IFOOD_UNAVAILABLE -> "Sem resposta do iFood. Confira a internet e toque em Confirmar de novo."
-        "IFOOD_REFUSED" -> "O iFood não aceitou o código agora. Fale com a loja."
+        IFOOD_UNAVAILABLE -> "Sem internet ou sem resposta do iFood. Tente de novo."
+        IFOOD_REFUSED -> "O iFood recusou. Confira o código com o cliente e tente de novo."
+        IFOOD_NOT_READY -> "A saída ainda está chegando ao iFood. Tente de novo em instantes."
+        IFOOD_CODE_FAILED -> "Não deu para conferir agora. Tente de novo ou fale com a loja."
         "RPM_IFOOD_CODE_LOCKED" -> "Muitas tentativas com código errado. Fale com a loja ou use \"Não consegui entregar\"."
         "RPM_IFOOD_CODE_NOT_REQUESTED" -> "O iFood não pediu código para esta entrega. Atualize a rota."
         else -> GENERIC
@@ -221,8 +235,10 @@ class SupabaseCourierWork(
             401 -> { client.auth.clearSession(); throw WorkProblem.expired() }
             422 -> throw WorkProblem.refused(IFOOD_CODE_WRONG)
             409 -> throw WorkProblem.fromServer(answer)
-            502 -> throw WorkProblem.refused("IFOOD_REFUSED")
-            else -> throw WorkProblem.refused(IFOOD_UNAVAILABLE)
+            502 -> throw WorkProblem.refused(IFOOD_REFUSED)
+            503 -> throw WorkProblem.refused(if (answer.contains(IFOOD_NOT_READY)) IFOOD_NOT_READY else IFOOD_UNAVAILABLE)
+            // 400, 404, 500…: something on our side, never "iFood did not answer".
+            else -> throw WorkProblem.refused(IFOOD_CODE_FAILED)
         }
     }
 

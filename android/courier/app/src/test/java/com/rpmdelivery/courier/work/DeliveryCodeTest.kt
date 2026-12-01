@@ -89,6 +89,19 @@ class DeliveryCodeTest {
         assertTrue(fake.codesTyped.isEmpty())
     }
 
+    @Test fun everyOtherProblemStaysInsideTheCardWithTheDigits() = runTest {
+        val work = atIfoodStop()
+        work.openDeliveryCode(work.state.value.home!!.route!!.next!!)
+        for (code in listOf(IFOOD_REFUSED, IFOOD_NOT_READY, IFOOD_CODE_FAILED)) {
+            fake.failOnce("ifood_delivery_code:d-1", WorkProblem.refused(code))
+            work.submitDeliveryCode("1234"); advanceUntilIdle()
+            val prompt = work.state.value.codePrompt
+            assertEquals("$code keeps the card open", WorkCopy.forCode(code), prompt?.error)
+            assertEquals("$code keeps the digits", 0, prompt?.cleared)
+            assertNull("$code is not shown behind the card", work.state.value.message)
+        }
+    }
+
     @Test fun aLockedStopClosesTheCardAndSaysWhy() = runTest {
         val work = atIfoodStop()
         work.openDeliveryCode(work.state.value.home!!.route!!.next!!)
