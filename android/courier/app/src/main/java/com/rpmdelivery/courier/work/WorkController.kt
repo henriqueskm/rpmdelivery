@@ -347,9 +347,11 @@ class WorkController(
                     when {
                         expired -> it
                         error.code == IFOOD_CODE_WRONG -> it.copy(codePrompt = prompt.copy(error = error.safeMessage, cleared = prompt.cleared + 1))
-                        error.code == IFOOD_UNAVAILABLE || error.network -> it.copy(codePrompt = prompt.copy(error = error.safeMessage))
                         // The stop changed (cancelled, too many tries…): back to the route, which says why.
-                        else -> { done = true; it.copy(codePrompt = null, message = error.safeMessage) }
+                        error.code in CODE_CARD_CLOSERS -> { done = true; it.copy(codePrompt = null, message = error.safeMessage) }
+                        // Anything else (no answer, iFood refused, departure still on its way…): inside the card,
+                        // the digits kept, for another try.
+                        else -> it.copy(codePrompt = prompt.copy(error = error.safeMessage))
                     }
                 }
             } catch (_: Exception) {
