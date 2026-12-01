@@ -73,3 +73,16 @@ insert into public.restaurant_couriers(id,restaurant_id,courier_id,status) value
  (core_test.id(313),core_test.id(101),core_test.id(213),'ACTIVE'),
  (core_test.id(334),core_test.id(101),core_test.id(214),'ACTIVE'),
  (core_test.id(335),core_test.id(101),core_test.id(215),'ACTIVE');
+
+-- "Cheguei na loja" as the app sends it since 1.0.3: with the phone's position, here the store's pin
+-- (20261214120000: at a store with a pin, the swipe needs a position). No pin, no position.
+create function core_test.arrive_at_store_here(p_route_id uuid) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare v_lat double precision; v_lng double precision;
+begin
+  select s.latitude, s.longitude into v_lat, v_lng
+    from public.routes r join public.restaurants s on s.id = r.restaurant_id where r.id = p_route_id;
+  return public.arrive_at_store(p_route_id, v_lat, case when v_lat is null then null else v_lng end,
+    case when v_lat is null then null else 5 end);
+end; $$;
+grant execute on function core_test.arrive_at_store_here(uuid) to anon,authenticated;

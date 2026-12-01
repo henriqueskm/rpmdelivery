@@ -213,7 +213,7 @@ select core_test.check('settling before the deadline changes nothing',
 select core_test.raises('no delivery of the failed stop while it waits',
  $s$select public.complete_delivery(gen_random_uuid(),core_test.s('route_w'),core_test.s('e2'))$s$,'RPM_DELIVERY_STATE');
 select core_test.raises('no "cheguei" while the store decides',
- $s$select public.arrive_at_store(core_test.s('route_w'))$s$,'RPM_ROUTE_STATE');
+ $s$select core_test.arrive_at_store_here(core_test.s('route_w'))$s$,'RPM_ROUTE_STATE');
 select core_test.raises('shift still busy while waiting',
  $s$select public.end_shift(core_test.s('shift_w2'))$s$,'RPM_SHIFT_BUSY');
 reset role;
@@ -286,14 +286,14 @@ select core_test.check('live position follows the newest point',
 select core_test.act(13);
 set role authenticated;
 select core_test.raises('another courier cannot arrive for the route',
- $s$select public.arrive_at_store(core_test.s('route_w'))$s$,'RPM_ROUTE_NOT_FOUND');
+ $s$select core_test.arrive_at_store_here(core_test.s('route_w'))$s$,'RPM_ROUTE_NOT_FOUND');
 reset role;
 select core_test.act(9);
 set role authenticated;
 do $$declare v jsonb; r jsonb;begin
- v:=public.arrive_at_store(core_test.s('route_w'));
+ v:=core_test.arrive_at_store_here(core_test.s('route_w'));
  perform core_test.check('arrival completes the route',(v->>'changed')::boolean and v->>'status'='COMPLETED');
- r:=public.arrive_at_store(core_test.s('route_w'));
+ r:=core_test.arrive_at_store_here(core_test.s('route_w'));
  perform core_test.check('arrival retry is success',not (r->>'changed')::boolean and r->>'status'='COMPLETED');
 end;$$;
 reset role;
@@ -407,7 +407,7 @@ select core_test.act(13);
 set role authenticated;
 select core_test.raises('no completion after the store cancelled everything',
  $s$select public.complete_delivery(gen_random_uuid(),core_test.s('route_r2'),core_test.s('d2'))$s$,'RPM_ROUTE_STATE');
-select core_test.check('R arrives',public.arrive_at_store(core_test.s('route_r2'))->>'status'='COMPLETED');
+select core_test.check('R arrives',core_test.arrive_at_store_here(core_test.s('route_r2'))->>'status'='COMPLETED');
 reset role;
 
 -- ---------------------------------------------------------

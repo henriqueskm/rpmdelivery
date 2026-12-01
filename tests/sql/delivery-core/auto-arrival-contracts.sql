@@ -71,7 +71,7 @@ select core_test.check('back in line from the moment the GPS saw the courier the
 select core_test.check('the app sees no active route: the courier is in line',
  coalesce(core_test.as_actor(31,$s$select public.get_courier_route()$s$),'null'::jsonb)='null'::jsonb);
 select core_test.check('a swipe after that is not refused and changes nothing',
- core_test.as_actor(31,format($s$select public.arrive_at_store(%L)$s$,core_test.s('route_g')))->>'changed'='false');
+ core_test.as_actor(31,format($s$select core_test.arrive_at_store_here(%L)$s$,core_test.s('route_g')))->>'changed'='false');
 select core_test.check('a late point after closing is still stored and changes nothing',
  core_test.as_actor(31,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(jsonb_build_object(
    'latitude',-23.0058,'longitude',-46.8389,'accuracy',5,'recordedAt',clock_timestamp()))))$s$,core_test.s('route_g')))::text='1'
@@ -84,7 +84,7 @@ select core_test.check('without GPS the route waits for the swipe',
  (select status='RETURNING' from public.routes where id=core_test.s('route_h')));
 select set_config('core.before_swipe',(clock_timestamp())::text,false);
 select core_test.check('the swipe closes the route',
- core_test.as_actor(32,format($s$select public.arrive_at_store(%L)$s$,core_test.s('route_h')))->>'changed'='true');
+ core_test.as_actor(32,format($s$select core_test.arrive_at_store_here(%L)$s$,core_test.s('route_h')))->>'changed'='true');
 select core_test.check('by the button, back in line at the time of the swipe',
  (select r.arrival_source='BUTTON' and s.status='AVAILABLE' and s.available_since >= current_setting('core.before_swipe')::timestamptz
    from public.routes r join public.courier_shifts s on s.id=r.courier_shift_id where r.id=core_test.s('route_h')));

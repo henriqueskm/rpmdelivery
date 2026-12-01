@@ -23,7 +23,7 @@ end; $$;
 -- ---------------------------------------------------------
 select core_test.act(9);
 set role authenticated;
-select public.arrive_at_store(core_test.s('route_w2'));
+select core_test.arrive_at_store_here(core_test.s('route_w2'));
 reset role;
 select core_test.act(1);
 set role authenticated;

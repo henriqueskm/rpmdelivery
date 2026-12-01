@@ -157,6 +157,15 @@ export function storeBackend() {
       find(board.orders, "deliveryId", body.p_delivery_id)!.deliveryStatus = "CANCELLED";
       return ok({ deliveryId: body.p_delivery_id });
     },
+    mark_route_arrived(body) {
+      const route = find(board.routes, "id", body.p_route_id);
+      if (!route || route.status !== "RETURNING") return { status: 400, json: { code: "55000", message: "RPM_ROUTE_STATE" } };
+      route.status = "COMPLETED";
+      const shift = find(board.couriers, "shiftId", route.shiftId)!;
+      shift.status = "AVAILABLE";
+      shift.availableSince = new Date().toISOString();
+      return ok({ routeId: route.id, changed: true });
+    },
     cancel_route(body) {
       const route = find(board.routes, "id", body.p_route_id);
       if (!route || route.status !== "PREPARING") return { status: 400, json: { code: "P0001", message: "RPM_ROUTE_STATE" } };

@@ -102,4 +102,30 @@ class DistanceCheckTest {
         assertEquals(WorkCopy.far(WorkProblem.FAR_FROM_STORE, 2900), work.state.value.message)
         assertNotNull("still heading back", work.state.value.home!!.route)
     }
+
+    @Test fun backWithoutAPositionSendsNothingAndSaysWhy() = runTest {
+        val work = onRoute()
+        fake.home = fake.home.copy(route = fake.home.route!!.copy(status = "RETURNING", nextDeliveryId = null))
+        work.refresh(); advanceUntilIdle()
+        work.arriveAtStore(work.state.value.home!!.route!!) { null }; advanceUntilIdle()
+        assertEquals(WorkCopy.forCode(POSITION_REQUIRED), work.state.value.message)
+        assertFalse("nothing reached the server", "arrive_at_store" in fake.calls)
+        assertNotNull("still heading back", work.state.value.home!!.route)
+        work.arriveAtStore(work.state.value.home!!.route!!) { here }; advanceUntilIdle()
+        assertTrue("arrive_at_store" in fake.calls)
+        assertNull("back in line", work.state.value.home!!.route)
+    }
+
+    @Test fun shiftArrivalWithoutAPositionSendsNothing() = runTest {
+        val work = WorkController(fake, this, onExpired = {})
+        fake.requestShift("r-1"); fake.approve()
+        fake.home = fake.home.copy(shift = fake.home.shift!!.copy(onTheWay = true))
+        work.refresh(); advanceUntilIdle()
+        work.arriveForShift { null }; advanceUntilIdle()
+        assertEquals(WorkCopy.forCode(POSITION_REQUIRED), work.state.value.message)
+        assertFalse("arrive_for_shift" in fake.calls)
+        work.arriveForShift { here }; advanceUntilIdle()
+        assertTrue("arrive_for_shift" in fake.calls)
+        assertEquals("Chegada registrada. Você entrou na fila.", work.state.value.notice)
+    }
 }

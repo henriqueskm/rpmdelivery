@@ -11,6 +11,8 @@ export type StoreCommand =
   | { type: "review-shift"; shiftId: string; approve: boolean }
   /** The courier is at the counter: enters the line now ("Chegou"). */
   | { type: "mark-arrived"; shiftId: string }
+  /** Back from the route at the counter, without the phone's location: closes the way back ("Chegou"). */
+  | { type: "mark-route-arrived"; routeId: string }
   | { type: "cancel-route"; routeId: string }
   | { type: "cancel-order"; orderId: string }
   /** [orderId]: the delivery id, as everywhere in the panel. [keepLocation]: same address, keep its pin. */
@@ -68,6 +70,8 @@ export function rpcFor(command: Command | StoreCommand, restaurantId: string, bo
       return { fn: "review_shift", args: { ...restaurant, p_shift_id: command.shiftId, p_approve: command.approve } };
     case "mark-arrived":
       return { fn: "mark_shift_arrived", args: { ...restaurant, p_shift_id: command.shiftId } };
+    case "mark-route-arrived":
+      return { fn: "mark_route_arrived", args: { ...restaurant, p_route_id: command.routeId } };
     case "cancel-order": {
       // The panel knows deliveries; cancel_order takes the order behind it.
       const orderId = board.orderIds[command.orderId];
