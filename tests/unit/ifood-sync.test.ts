@@ -187,7 +187,12 @@ test("código de entrega: 4 dígitos, chegada antes e a resposta do iFood", () =
   assert.equal(classifyVerification(200, { success: false }), "WRONG");
   assert.equal(classifyVerification(422, null), "WRONG");
   assert.equal(classifyVerification(400, null), "WRONG", "iFood answered 400 to a made-up code (test order 7160)");
-  assert.equal(classifyVerification(200, null), "RETRY");
+  // Orders 9406 and 5303 (01/12): the right code got 200 with an empty body, and every later try
+  // 422 ORDER_ALREADY_CONFIRMED. Both mean iFood took the code.
+  assert.equal(classifyVerification(200, null), "VERIFIED");
+  assert.equal(classifyVerification(204, null), "VERIFIED");
+  assert.equal(classifyVerification(422, { message: "Order is already confirmed", code: "ORDER_ALREADY_CONFIRMED" }), "VERIFIED");
+  assert.equal(classifyVerification(422, { message: "Invalid code", code: "INVALID_CODE" }), "WRONG");
   assert.equal(classifyVerification(429, null), "RETRY");
   assert.equal(classifyVerification(500, null), "RETRY");
   assert.equal(classifyVerification(404, null), "REFUSED");

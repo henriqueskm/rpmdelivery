@@ -126,11 +126,14 @@ runtime.serve(async (request) => {
     let verification: ReturnType<typeof classifyVerification>;
     try {
       const response = await ifood(config, verifyCodeUrl(started.orderId), verifyCodeRequest(code));
-      const payload = response.ok ? await response.json().catch(() => null) : null;
+      // The body decides too (an empty 200 is the confirmation; 422 ORDER_ALREADY_CONFIRMED as well).
+      const text = await response.text().catch(() => "");
+      let payload: unknown = null;
+      try { payload = text ? JSON.parse(text) : null; } catch { payload = null; }
       verification = classifyVerification(response.status, payload);
-      // The function's log says why iFood refused, with the typed code hidden.
-      if (!response.ok) console.warn(`ifood-delivery-code: iFood verifyDeliveryCode → ${await refusal(response, code)}`);
-      else if (verification !== "VERIFIED") console.warn(`ifood-delivery-code: iFood verifyDeliveryCode → ${response.status} ${JSON.stringify(payload).slice(0, 200)}`);
+      // The function's log says what iFood answered when it was not a plain yes, with the typed code hidden.
+      if (!response.ok || verification !== "VERIFIED")
+        console.warn(`ifood-delivery-code: iFood verifyDeliveryCode → ${response.status} ${text.replace(/\s+/g, " ").slice(0, 300).split(code).join("****")}`.trim());
     } catch {
       verification = "RETRY";
       console.warn("ifood-delivery-code: iFood verifyDeliveryCode → unreachable");

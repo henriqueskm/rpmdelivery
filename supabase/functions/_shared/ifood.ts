@@ -288,18 +288,17 @@ export function classifyArrival(status: number): "DONE" | "RETRY" | "REFUSED" {
 }
 
 /**
- * verifyDeliveryCode's answer: {"success":true} → VERIFIED; {"success":false}, 400 or 422 → WRONG (the courier
- * types it again); 401/408/429/5xx → RETRY (keep the digits); anything else → REFUSED.
+ * verifyDeliveryCode's answer, with its body (parsed JSON, or null when empty):
+ * - 2xx → VERIFIED, unless the body says {"success":false} (WRONG). iFood answers the right code with
+ *   200 and an empty body (orders 9406 and 5303, 01/12): that is the confirmation, not a missing answer.
+ * - 422 ORDER_ALREADY_CONFIRMED → VERIFIED: an earlier try was accepted and its answer was lost or misread.
+ * - any other 400 / 422 → WRONG (the courier types it again; test order 7160 answered 400 to a made-up code).
+ * - 401/408/429/5xx → RETRY (keep the digits); anything else → REFUSED.
  */
 export function classifyVerification(status: number, payload: unknown): "VERIFIED" | "WRONG" | "RETRY" | "REFUSED" {
-  // The test order 7160 answered 400 (in 8 ms) to a made-up code: iFood says "wrong" with 400 too, not only
-  // the documented 422 / success:false. The function's log keeps iFood's message to confirm it.
+  const body = payload as { success?: unknown; code?: unknown } | null;
+  if (status >= 200 && status < 300) return body?.success === false ? "WRONG" : "VERIFIED";
+  if (status === 422 && body?.code === "ORDER_ALREADY_CONFIRMED") return "VERIFIED";
   if (status === 422 || status === 400) return "WRONG";
-  if (status >= 200 && status < 300) {
-    const success = (payload as { success?: unknown } | null)?.success;
-    if (success === true) return "VERIFIED";
-    if (success === false) return "WRONG";
-    return "RETRY";
-  }
   return isTransient(status) ? "RETRY" : "REFUSED";
 }
