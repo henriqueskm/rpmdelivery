@@ -69,10 +69,12 @@ runtime.serve(async (request) => {
   const longitude = coordinate(input?.longitude, 180);
   const accuracy = typeof input?.accuracy === "number" && Number.isFinite(input.accuracy) && input.accuracy >= 0 ? input.accuracy : null;
 
+  // The service key goes in both headers, as in ifood-sync and dispatch-notifications: with the public key
+  // as apikey the database takes the call as an ordinary user, and the service-only functions refuse it.
   const rest = async (path: string, key: string, args: Record<string, unknown>) => {
     const response = await fetch(`${baseUrl}/rest/v1/${path}`, {
       method: "POST",
-      headers: { apikey: anonKey, authorization: `Bearer ${key}`, "content-type": "application/json" },
+      headers: { apikey: key === serviceKey ? serviceKey : anonKey, authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify(args),
     });
     return { ok: response.ok, payload: await response.json().catch(() => null) };
