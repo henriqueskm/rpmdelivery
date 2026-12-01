@@ -116,6 +116,7 @@ import androidx.core.net.toUri
 import com.rpmdelivery.courier.R
 import com.rpmdelivery.courier.ui.components.StationaryNotice
 import com.rpmdelivery.courier.ui.components.SwipeToConfirm
+import com.rpmdelivery.courier.ui.components.DeliveryCodeDialog
 import com.rpmdelivery.courier.ui.theme.Coral
 import com.rpmdelivery.courier.ui.theme.Green
 import com.rpmdelivery.courier.ui.theme.SoftCoral
@@ -199,6 +200,7 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
         locationOn = locationOn,
         // Each swipe carries where the phone is: the server compares it with the address or the store.
         complete = { route, stop -> work.completeDelivery(route, stop, CurrentPosition.read(context)) },
+        openCode = work::openDeliveryCode,
         fail = work::reportFailure,
         arrive = { route -> work.arriveAtStore(route, CurrentPosition.read(context)) },
         arriveForShift = { work.arriveForShift(CurrentPosition.read(context)) },
@@ -229,6 +231,11 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
             dismissButton = {
                 TextButton(onClick = work::cancelFarDelivery, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
             })
+    }
+    // iFood's delivery code: a card in the middle of the screen, never a sheet (the route sheet uses the swipe up).
+    state.codePrompt?.let { prompt ->
+        DeliveryCodeDialog(prompt, onConfirm = { code -> work.submitDeliveryCode(code, CurrentPosition.read(context)) },
+            onCancel = work::cancelDeliveryCode)
     }
     // Back from any part of the menu returns to Início.
     BackHandler(enabled = state.section != Section.Home) { work.show(Section.Home) }
@@ -411,6 +418,8 @@ class WorkActions(
     val askLocation: () -> Unit = {},
     val locationOn: Boolean = true,
     val complete: (CourierRoute, Stop) -> Unit,
+    /** An iFood stop that asked for the customer's code: opens the code card instead of "Entregue". */
+    val openCode: (Stop) -> Unit = {},
     val fail: (CourierRoute, Stop, FailureReason, String) -> Unit,
     val arrive: (CourierRoute) -> Unit,
     /** Approved shift, on the way: "Cheguei na loja" puts the courier in line. */
@@ -930,7 +939,9 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                                 actions.navigate(mapQuery(next.latitude, next.longitude, stopSearch(next.address, next.neighborhood)))
                             }
                             // The swipe is the confirmation: no extra dialog between the courier and the next stop.
-                            SwipeToConfirm("Deslize para confirmar a entrega", busy, SoftGreen, Green, Green,
+                            // iFood asked for the customer's code: the code card takes its place, same size and spot.
+                            if (next.codeRequired) DeliveryCodeButton(busy) { actions.openCode(next) }
+                            else SwipeToConfirm("Deslize para confirmar a entrega", busy, SoftGreen, Green, Green,
                                 busyLabel = "Confirmando entrega…") { actions.complete(route, next) }
                             Refusal(refusal)
                             // A quiet link, set apart from the swipe: the exception never competes with "delivered".
@@ -953,6 +964,16 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                 TextButton(onClick = { actions.dial(phone) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ligar para a loja") }
             }
         }
+    }
+}
+
+/** In the place of the "Entregue" swipe, as tall and as green: a correct code marks the stop delivered. */
+@Composable
+private fun DeliveryCodeButton(busy: Boolean, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = !busy, shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Green),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+        Text("Digitar código de entrega", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
 }
 

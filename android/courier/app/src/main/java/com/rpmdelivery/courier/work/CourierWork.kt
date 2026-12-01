@@ -72,6 +72,8 @@ data class Stop(
     val attempts: Int,
     /** How the customer pays here; null when the store did not say (older orders). */
     val payment: StopPayment? = null,
+    /** iFood asked for the customer's delivery code: "Digitar código de entrega" takes the place of "Entregue". */
+    val codeRequired: Boolean = false,
 )
 
 /**
@@ -297,6 +299,8 @@ fun parseRoute(route: JsonObject): CourierRoute {
                 deadlineAt = stop.text("deadlineAt"),
                 attempts = stop.text("attempts")?.toIntOrNull() ?: 0,
                 payment = stop.child("payment")?.let(::parsePayment),
+                // Older servers do not send it: "Entregue" as before.
+                codeRequired = stop.text("codeRequired") == "true",
             )
         },
     )

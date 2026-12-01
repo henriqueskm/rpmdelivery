@@ -66,16 +66,21 @@ export function parseEvents(payload: unknown): IfoodEvent[] {
 export const isCancellation = (event: IfoodEvent) =>
   event.code === "CAN" || event.fullCode === "CANCELLED" || event.fullCode === "CANCELLATION_REQUEST_ACCEPTED";
 
+/** iFood wants the customer's delivery code before the order counts as delivered (phase 3). */
+export const isCodeRequest = (event: IfoodEvent) =>
+  event.code === "DDCR" || event.fullCode === "DELIVERY_DROP_CODE_REQUESTED";
+
 /**
- * What a batch of events asks for this store: orders to bring in (in the order they appeared) and
- * orders cancelled. An order cancelled in the same batch is not brought in. Events of another
+ * What a batch of events asks for this store: orders to bring in (in the order they appeared),
+ * orders cancelled and orders whose delivery needs the customer's code. An order cancelled in the same batch is not brought in. Events of another
  * merchant are ignored (the request is filtered by merchant, this is a second lock).
  */
 export function planEvents(events: IfoodEvent[], merchantId: string) {
   const mine = events.filter(e => e.orderId && (!e.merchantId || e.merchantId.toLowerCase() === merchantId.toLowerCase()));
   const cancelled = [...new Set(mine.filter(isCancellation).map(e => e.orderId!))];
   const toImport = [...new Set(mine.filter(e => !isCancellation(e)).map(e => e.orderId!))].filter(id => !cancelled.includes(id));
-  return { toImport, cancelled };
+  const codeRequested = [...new Set(mine.filter(isCodeRequest).map(e => e.orderId!))].filter(id => !cancelled.includes(id));
+  return { toImport, cancelled, codeRequested };
 }
 
 const clip = (value: unknown, max: number): string | null => {
@@ -260,4 +265,39 @@ export function classifyActionResponse(status: number): ActionOutcome {
   if ((status >= 200 && status < 300) || status === 409) return { outcome: "SENT" };
   if (isTransient(status)) return { outcome: "RETRY", error: `HTTP ${status}` };
   return { outcome: "FAILED", error: `HTTP ${status}` };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 3: the delivery code (Edge Function ifood-delivery-code). The code is never logged.
+// ---------------------------------------------------------------------------------------------
+
+/** The 4 digits the customer reads from the iFood app. */
+export const isDeliveryCode = (code: unknown): code is string => typeof code === "string" && /^\d{4}$/.test(code);
+
+export const arrivedUrl = (orderId: string) => `${orderUrl(orderId)}/arrivedAtDestination`;
+export const verifyCodeUrl = (orderId: string) => `${orderUrl(orderId)}/verifyDeliveryCode`;
+
+export function verifyCodeRequest(code: string): RequestInit {
+  return { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) };
+}
+
+/** arrivedAtDestination sent at the door: done (2xx or 409, iFood already had it), try again, or refused. */
+export function classifyArrival(status: number): "DONE" | "RETRY" | "REFUSED" {
+  if ((status >= 200 && status < 300) || status === 409) return "DONE";
+  return isTransient(status) ? "RETRY" : "REFUSED";
+}
+
+/**
+ * verifyDeliveryCode's answer: {"success":true} → VERIFIED; {"success":false} or 422 → WRONG (the courier
+ * types it again); 401/408/429/5xx → RETRY (keep the digits); anything else → REFUSED.
+ */
+export function classifyVerification(status: number, payload: unknown): "VERIFIED" | "WRONG" | "RETRY" | "REFUSED" {
+  if (status === 422) return "WRONG";
+  if (status >= 200 && status < 300) {
+    const success = (payload as { success?: unknown } | null)?.success;
+    if (success === true) return "VERIFIED";
+    if (success === false) return "WRONG";
+    return "RETRY";
+  }
+  return isTransient(status) ? "RETRY" : "REFUSED";
 }
