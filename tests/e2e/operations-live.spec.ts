@@ -1073,3 +1073,62 @@ test("pedido importado mostra de onde veio: símbolo da impressora ou nome do ap
   await expect(fromApp).toHaveAttribute("title", "Veio do app de delivery (99Food) · código XY-9");
   expect(errors).toEqual([]);
 });
+
+test("iFood: loja ligada recebe os pedidos sozinha e avisa o que pede ação", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = storeBackend();
+  const read = backend.handlers.get_operations_board;
+  let synced = false;
+  const asked: unknown[] = [];
+  // The first read of iFood brings 1049; one order could not come in and one was cancelled on route.
+  const handlers = { ...backend.handlers, get_operations_board: async (body: Record<string, unknown>) => {
+    const reply = await read(body);
+    return reply === "abort" || !synced ? reply : { json: { ...(reply.json as object), orderSources: [
+      { deliveryId: "d-1049", source: "IFOOD", app: "iFood", externalId: "9c964c28-c833-44bb-9457-9b9accca3a6c" },
+    ] } };
+  } };
+  await mockSupabase(page, { existing: true, rpc: handlers, ifood: body => {
+    asked.push(body);
+    const first = !synced;
+    synced = true;
+    return { json: { linked: true, polled: true, events: 3, imported: first ? 1 : 0, known: 0, skipped: 0,
+      failed: first ? 1 : 0, retry: 0, cancelled: 0, cancelledOnRoute: first ? 1 : 0 } };
+  } });
+  await openPanel(page);
+  expect(asked[0]).toEqual({ restaurantId: testRestaurant.id });
+
+  const banner = page.getByRole("alert").filter({ hasText: "iFood" });
+  await expect(banner).toContainText("1 pedido do iFood não entrou no painel. Confira no gestor do iFood e cadastre à mão.");
+  await expect(banner).toContainText("O iFood cancelou 1 pedido que já está em rota. Avise o motoboy.");
+  await showArea(page, /^Pedidos/);
+  const origin = page.locator(".ops-order").filter({ hasText: "#1049" }).locator(".ops-order-origin");
+  await expect(origin).toHaveText("Origem: iFood");
+  await expect(origin).toHaveAttribute("title", "Veio do iFood");
+  await banner.getByRole("button", { name: "Entendi" }).click();
+  await expect(banner).toHaveCount(0);
+
+  await page.getByRole("button", { name: `${testRestaurant.name}, abrir menu` }).click();
+  await expect(page.getByRole("dialog", { name: "Menu da loja" }).getByRole("status").filter({ hasText: "Recebendo os pedidos de entrega própria do iFood · última leitura às" }))
+    .toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("iFood: loja sem vínculo não mostra nada do iFood e para de perguntar", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = storeBackend();
+  let asked = 0;
+  await mockSupabase(page, { existing: true, rpc: backend.handlers, ifood: () => {
+    asked += 1;
+    return { json: { linked: false } };
+  } });
+  await openPanel(page);
+  await expect.poll(() => asked).toBe(1);
+  await page.getByRole("button", { name: `${testRestaurant.name}, abrir menu` }).click();
+  await expect(page.getByRole("dialog", { name: "Menu da loja" })).toBeVisible();
+  await expect(page.getByText("Pedidos do iFood")).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: "iFood" })).toHaveCount(0);
+  // Hidden and shown again: still no new question.
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect(asked).toBe(1);
+  expect(errors).toEqual([]);
+});

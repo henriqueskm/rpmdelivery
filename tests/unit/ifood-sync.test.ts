@@ -1,0 +1,119 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  contactFor, orderToImport, parseEvents, parseToken, paymentFor, planEvents, readIfoodConfig, tokenRequest,
+} from "../../supabase/functions/_shared/ifood.ts";
+import { readSyncAnswer, syncAlerts } from "../../lib/ifood/sync.ts";
+
+const STORE = "11111111-1111-4111-8111-111111111111";
+const MERCHANT = "8f4ed43f-84d5-40ff-be19-9cc661fc9090";
+const env = (values: Record<string, string>) => (name: string) => values[name];
+
+test("configuração: credenciais e o vínculo loja → loja do iFood feito pela plataforma", () => {
+  const config = readIfoodConfig(env({ IFOOD_CLIENT_ID: " id ", IFOOD_CLIENT_SECRET: "s", IFOOD_MERCHANTS: ` ${STORE}:${MERCHANT.toUpperCase()} , ruim:x, a:b:c` }));
+  assert.equal(config?.clientId, "id");
+  assert.deepEqual([...config!.merchants], [[STORE, MERCHANT]]);
+  assert.equal(readIfoodConfig(env({ IFOOD_CLIENT_ID: "id", IFOOD_CLIENT_SECRET: "s" })), null);
+  assert.equal(readIfoodConfig(env({ IFOOD_CLIENT_ID: "id", IFOOD_MERCHANTS: `${STORE}:${MERCHANT}` })), null);
+});
+
+test("token: client_credentials em formulário, e renovado 5 min antes de vencer", () => {
+  const request = tokenRequest({ clientId: "id", clientSecret: "s&x", merchants: new Map() });
+  assert.equal(request.body, "grantType=client_credentials&clientId=id&clientSecret=s%26x");
+  assert.deepEqual(parseToken({ accessToken: "t", expiresIn: 21600 }, 0), { token: "t", expiresAt: 21300_000 });
+  assert.equal(parseToken({ expiresIn: 10 }, 0), null);
+});
+
+test("eventos: pedidos novos para trazer e cancelados; outra loja é ignorada", () => {
+  const events = parseEvents([
+    { id: "e1", code: "PLC", fullCode: "PLACED", orderId: "o1", merchantId: MERCHANT },
+    { id: "e2", code: "CFM", orderId: "o1", merchantId: MERCHANT },
+    { id: "e3", code: "PLC", orderId: "o2", merchantId: MERCHANT },
+    { id: "e4", code: "CAN", fullCode: "CANCELLED", orderId: "o2", merchantId: MERCHANT },
+    { id: "e5", code: "CAN", orderId: "o3" },
+    { id: "e6", code: "PLC", orderId: "o4", merchantId: "outra" },
+    { code: "PLC", orderId: "sem-id" },
+    "lixo",
+  ]);
+  assert.equal(events.length, 6);
+  assert.deepEqual(planEvents(events, MERCHANT), { toImport: ["o1"], cancelled: ["o2", "o3"] });
+  assert.deepEqual(parseEvents(null), []);
+});
+
+const order = {
+  id: "9c964c28-c833-44bb-9457-9b9accca3a6c", displayId: "1234", orderType: "DELIVERY", createdAt: "2026-11-30T19:00:00.000Z",
+  customer: { name: "João  Silva", phone: { number: "0800 123 4567", localizer: "12345678" } },
+  payments: { prepaid: 0, pending: 89.99, methods: [{ value: 89.99, method: "CASH", type: "OFFLINE", cash: { changeFor: 100 } }] },
+  delivery: {
+    deliveredBy: "MERCHANT", deliveryDateTime: "2026-11-30T19:45:00.000Z", observations: "Interfone\nquebrado",
+    deliveryAddress: { streetName: "Rua Exemplo", streetNumber: "123", complement: "Apto 501", neighborhood: "Centro",
+      reference: "Perto da praça", coordinates: { latitude: -23.5505, longitude: -46.6333 } },
+  },
+};
+
+test("pedido: entrega própria vira import_order com origem IFOOD, sem celular do cliente", () => {
+  assert.deepEqual(orderToImport(order), { import: {
+    p_source: "IFOOD", p_source_app: "iFood", p_external_id: order.id,
+    p_customer_name: "João Silva", p_customer_phone: null, p_customer_contact: "0800 123 4567 · ID 12345678",
+    p_delivery_address: "Rua Exemplo, 123", p_complement: "Apto 501", p_neighborhood: "Centro", p_reference: "Perto da praça",
+    p_notes: "iFood nº 1234 · Interfone quebrado", p_latitude: -23.5505, p_longitude: -46.6333,
+    p_ordered_at: order.createdAt, p_promised_minutes: 45,
+    p_payment_method: "CASH", p_amount_due_cents: 8999, p_change_for_cents: 10000,
+  } });
+});
+
+test("pedido: retirada e entrega do iFood não entram; sem endereço é inválido", () => {
+  assert.deepEqual(orderToImport({ ...order, orderType: "TAKEOUT" }), { skip: "TAKEOUT" });
+  assert.deepEqual(orderToImport({ ...order, delivery: { ...order.delivery, deliveredBy: "IFOOD" } }), { skip: "IFOOD_DELIVERY" });
+  assert.deepEqual(orderToImport({ ...order, delivery: { ...order.delivery, deliveryAddress: {} } }), { skip: "INVALID" });
+  assert.deepEqual(orderToImport({ ...order, id: "" }), { skip: "INVALID" });
+  assert.deepEqual(orderToImport(null), { skip: "INVALID" });
+});
+
+test("pedido: endereço formatado, sem ponto no mapa (0,0) e prazo fora de 1–240 min", () => {
+  const plan = orderToImport({ ...order, delivery: { deliveredBy: "MERCHANT", deliveryDateTime: "2026-12-01T19:00:00.000Z",
+    deliveryAddress: { formattedAddress: "Av. Brasil, 50 - Centro", coordinates: { latitude: 0, longitude: 0 } } } });
+  assert.ok("import" in plan);
+  assert.equal(plan.import.p_delivery_address, "Av. Brasil, 50 - Centro");
+  assert.equal(plan.import.p_latitude, null);
+  assert.equal(plan.import.p_promised_minutes, null);
+  assert.equal(plan.import.p_notes, "iFood nº 1234");
+});
+
+test("contato: sempre o do app, nunca como celular (não mandamos WhatsApp a cliente do iFood)", () => {
+  assert.equal(contactFor({ number: "0800 123 4567" }), "0800 123 4567");
+  assert.equal(contactFor({ number: "11987654321", localizer: "99" }), "11987654321 · ID 99");
+  assert.equal(contactFor(null), "Pelo app do iFood");
+});
+
+test("pagamento: pago, dinheiro com troco, cartão, Pix; o resto fica sem informar", () => {
+  assert.deepEqual(paymentFor({ pending: 0, methods: [{ method: "CREDIT", type: "ONLINE", prepaid: true }] }),
+    { method: "PAID", amountDueCents: null, changeForCents: null });
+  assert.deepEqual(paymentFor({ pending: 50, methods: [{ method: "CASH", type: "OFFLINE", cash: { changeFor: 40 } }] }),
+    { method: "CASH", amountDueCents: 5000, changeForCents: null });
+  assert.deepEqual(paymentFor({ pending: 50, methods: [{ method: "DEBIT", type: "OFFLINE" }] }),
+    { method: "CARD", amountDueCents: 5000, changeForCents: null });
+  assert.deepEqual(paymentFor({ pending: 50, methods: [{ method: "PIX", type: "OFFLINE" }] }),
+    { method: "PIX", amountDueCents: 5000, changeForCents: null });
+  assert.equal(paymentFor({ pending: 50, methods: [{ method: "CASH", type: "OFFLINE" }, { method: "PIX", type: "OFFLINE" }] }), null);
+  assert.equal(paymentFor({ pending: 50, methods: [{ method: "GIFT_CARD", type: "OFFLINE" }] }), null);
+  assert.equal(paymentFor(undefined), null);
+});
+
+test("painel: para de perguntar quando a loja não está ligada ao iFood", () => {
+  assert.deepEqual(readSyncAnswer(200, { linked: false }), { kind: "stop" });
+  assert.deepEqual(readSyncAnswer(404, null), { kind: "stop" });
+  assert.deepEqual(readSyncAnswer(503, null), { kind: "stop" });
+  assert.deepEqual(readSyncAnswer(502, { error: "IFOOD_UNREACHABLE" }), { kind: "error" });
+  assert.deepEqual(readSyncAnswer(0, null), { kind: "error" });
+  assert.deepEqual(readSyncAnswer(200, { polled: true, imported: 2, failed: -1 }),
+    { kind: "ok", counts: { polled: true, imported: 2, failed: 0, cancelled: 0, cancelledOnRoute: 0 } });
+});
+
+test("painel: avisa pedido que não entrou e cancelado em rota", () => {
+  assert.deepEqual(syncAlerts({ polled: true, imported: 3, failed: 0, cancelled: 1, cancelledOnRoute: 0 }), []);
+  assert.deepEqual(syncAlerts({ polled: true, imported: 0, failed: 2, cancelled: 0, cancelledOnRoute: 1 }), [
+    "2 pedidos do iFood não entraram no painel. Confira no gestor do iFood e cadastre à mão.",
+    "O iFood cancelou 1 pedido que já está em rota. Avise o motoboy.",
+  ]);
+});

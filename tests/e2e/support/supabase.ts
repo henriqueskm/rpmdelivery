@@ -40,6 +40,8 @@ type Options = {
   rpcError?: boolean;
   signupSession?: boolean;
   slow?: boolean;
+  /** The Edge Function ifood-sync (by default the store is not linked to iFood). */
+  ifood?: RpcHandler;
 };
 
 export async function mockSupabase(page: Page, options: Options = {}) {
@@ -127,6 +129,11 @@ export async function mockSupabase(page: Page, options: Options = {}) {
         await reply({ message: "Unexpected mock endpoint" }, 500);
         return;
       }
+      const answer = await handler(route.request().postDataJSON() ?? {});
+      if (answer === "abort") await route.abort("internetdisconnected");
+      else await reply(answer.json, answer.status ?? 200);
+    } else if (path === "/functions/v1/ifood-sync") {
+      const handler = options.ifood ?? ((): RpcReply => ({ json: { linked: false } }));
       const answer = await handler(route.request().postDataJSON() ?? {});
       if (answer === "abort") await route.abort("internetdisconnected");
       else await reply(answer.json, answer.status ?? 200);

@@ -4,7 +4,7 @@
 import type { DemoCourier, DemoOrder, DemoRoute, DemoState, RouteOutcome, RouteStatus, ShiftStatus } from "../model.ts";
 import type { AlertReceipt, DeliveryStatus, DemoIssue, IssueReason, IssueResolution } from "../issue-types.ts";
 import { formatBrazilianMobilePhone } from "../../../lib/brazilian-mobile-phone.ts";
-import type { OrderOrigin } from "../order-origin.ts";
+import { ORDER_SOURCES, type OrderOrigin } from "../order-origin.ts";
 import { readPaymentJson, validPayment, type OrderPayment } from "../payment.ts";
 
 type BoardOrder = {
@@ -115,7 +115,7 @@ export function parseBoard(value: unknown): Board | null {
       && isLatitude(p.latitude) && isLongitude(p.longitude) && isTime(p.recordedAt)))
     && (value.trackingTokens === undefined || list(value.trackingTokens, t => isText(t.deliveryId) && isText(t.token)))
     && (value.orderSources === undefined || list(value.orderSources, s => isText(s.deliveryId)
-      && oneOf(["PRINTER", "OPEN_DELIVERY"])(s.source) && isOptionalText(s.app) && isText(s.externalId)))
+      && oneOf(ORDER_SOURCES)(s.source) && isOptionalText(s.app) && isText(s.externalId)))
     && (value.customerContacts === undefined || list(value.customerContacts, c => isText(c.deliveryId) && isText(c.contact)))
     && (value.orderPayments === undefined || list(value.orderPayments, p => isText(p.deliveryId)))
     && (value.shiftArrivals === undefined || list(value.shiftArrivals, a => isText(a.shiftId) && isOptionalTime(a.arrivedAt)))
