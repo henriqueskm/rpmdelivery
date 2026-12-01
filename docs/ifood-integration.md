@@ -68,16 +68,35 @@ Uma loja sem vínculo pergunta uma vez ao abrir o painel, recebe `linked: false`
 5. Faça o deploy do site, que agora chama a função.
 6. Teste: no portal, **Pedidos de teste → Gerar pedido de teste**; aceite no gestor, se ele pedir; abra o painel. Em até 30 s o pedido aparece com a etiqueta iFood. Os eventos recebidos ficam em **Meus aplicativos → Teste (C) → Logs de Eventos**.
 
+## Fase 2: o andamento da entrega volta para o iFood
+
+Migration `20261211120000_ifood_status.sql`. O iFood acompanha a entrega própria por chamadas numa ordem fixa:
+
+| Passo | Chamada | Quando o RpmDelivery manda |
+|---|---|---|
+| 1 | `assignDriver` (nome, celular e veículo do motoboy) | o motoboy desliza **Iniciar rota** |
+| 2 | `goingToOrigin` | logo depois do 1 |
+| 3 | `arrivedAtOrigin` | logo depois do 2 (o motoboy está na loja) |
+| 4 | `dispatch` | logo depois do 3: saiu para entregar |
+| 5 | `arrivedAtDestination` | o motoboy registra a parada na porta do cliente (entregue ou não) |
+
+- **Por que tudo na saída:** o iFood **não tem como trocar o motoboy** de um pedido; um segundo `assignDriver` responde 409. Antes de **Iniciar rota**, a loja ainda pode desfazer a liberação ou trocar o motoboy, então avisar antes poderia mostrar ao cliente o motoboy errado. Na saída, a rota está fechada e o motoboy está na loja.
+- **Fila no banco** (`private.ifood_order_actions`): os passos são gravados na mesma transação da rota, uma linha por pedido e passo. Nenhum passo se repete, e o passo seguinte só sai depois que o iFood aceitou o anterior.
+- **Quem envia:** a mesma Edge Function `ifood-sync`, a cada 30 s com o painel aberto. Cada rodada manda os passos em ordem: a saída chega ao iFood em até cerca de 30 s.
+- **Respostas:**
+  - 2xx ou 409 (o iFood já tinha): feito.
+  - 429, 5xx ou rede fora do ar: tenta de novo na próxima leitura, até 5 vezes.
+  - 400, 404 ou 422: desiste. Os passos seguintes daquele pedido também desistem, porque o iFood recusaria fora de ordem. O painel avisa: "O iFood não aceitou um aviso de andamento da entrega. Confira o pedido no gestor do iFood."
+- **Prazo:** um passo parado há mais de 6 horas é descartado (`EXPIRED`).
+- **Dados do motoboy:** o celular sai do cadastro dele, no formato DDD + número (`11912340071`). Ninguém lê a fila pela API. A política de privacidade (`/privacidade`) diz que nome e celular do motoboy vão para o iFood em pedidos do iFood.
+
 ## Ainda não verificado
 
-- **Se o pedido de teste chega pelo fluxo Logistics.** A loja de teste é do tipo Restaurante, e a documentação não diz com certeza qual evento traz um pedido novo para o Logistics. Por isso a função trata **qualquer** evento de um pedido que a loja ainda não tem: busca os detalhes e importa. Se o GET do Logistics responder 403/404 para o pedido de teste, a resposta da função conta `skipped`, e vamos olhar os Logs de Eventos juntos.
-- **Envio real ao iFood:** nada foi testado contra a API de verdade. Só contra a documentação, com testes de unidade e de banco.
+- **Envio real dos passos ao iFood:** testado contra a documentação, com testes de unidade e de banco. A primeira rota de verdade com um pedido de teste vai confirmar.
+- **Pedido ainda não confirmado no gestor:** se a loja não aceitou o pedido no gestor do iFood, o `assignDriver` pode ser recusado. O painel avisa.
 
 ## Próximas fases
 
-1. **Status de volta ao iFood:**
-   - `assignDriver`, que envia nome e telefone do motoboy ao iFood e exige atualizar a política de privacidade e o cadastro do motoboy;
-   - `goingToOrigin`, `arrivedAtOrigin`, `dispatch` e `arrivedAtDestination`, ligados às ações que o motoboy já faz no app.
-2. **Código de entrega** (`DELIVERY_DROP_CODE_REQUESTED`, obrigatório quando o iFood pede): um campo no app do motoboy, com nova tentativa no erro 422.
-3. **Homologação:** chamado "Solicitação de Homologação - Logistics API" e sessão ao vivo com o iFood.
-4. **Vínculo de lojas** sem o operador editar o segredo, quando houver mais de uma loja real.
+1. **Código de entrega** (`DELIVERY_DROP_CODE_REQUESTED`, obrigatório quando o iFood pede): um campo no app do motoboy antes de "Entregue", com nova tentativa no erro 422. Exige uma versão nova do app.
+2. **Homologação:** chamado "Solicitação de Homologação - Logistics API" e sessão ao vivo com o iFood.
+3. **Vínculo de lojas** sem o operador editar o segredo, quando houver mais de uma loja real.

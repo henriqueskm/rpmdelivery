@@ -211,3 +211,53 @@ export function orderToImport(payload: unknown): OrderPlan {
 
 /** iFood answers worth trying again on the next read (the events are not acknowledged). */
 export const isTransient = (status: number) => status === 401 || status === 408 || status === 429 || status >= 500;
+
+// ---------------------------------------------------------------------------------------------
+// Phase 2: the order's progress, told to iFood (claim_ifood_actions / complete_ifood_action).
+// ---------------------------------------------------------------------------------------------
+
+export const ACTIONS = ["assignDriver", "goingToOrigin", "arrivedAtOrigin", "dispatch", "arrivedAtDestination"] as const;
+export type IfoodAction = typeof ACTIONS[number];
+
+export type ClaimedAction = {
+  actionId: string;
+  action: IfoodAction;
+  /** iFood's order id. */
+  orderId: string;
+  /** Only with assignDriver: the courier as iFood shows them to the customer. */
+  worker: { name: string | null; phone: string | null; vehicle: string } | null;
+};
+
+export type ActionOutcome = { outcome: "SENT" | "RETRY" | "FAILED"; error?: string };
+
+/** "+5511912340071" → "11912340071" (DDD and number, as iFood takes it); null when it is not a BR mobile. */
+export function workerPhone(phone: string | null | undefined): string | null {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  const local = digits.length === 13 && digits.startsWith("55") ? digits.slice(2) : digits;
+  return /^[1-9]\d9\d{8}$/.test(local) ? local : null;
+}
+
+/** POST /logistics/v1.0/orders/{id}/{action}; assignDriver carries the courier. Throws INVALID_ACTION when it cannot be said. */
+export function actionRequest(item: ClaimedAction): { url: string; init: RequestInit } {
+  if (!ACTIONS.includes(item.action) || typeof item.orderId !== "string" || !item.orderId.trim()) throw new Error("INVALID_ACTION");
+  const url = `${orderUrl(item.orderId.trim())}/${item.action}`;
+  if (item.action !== "assignDriver") return { url, init: { method: "POST" } };
+  const name = clip(item.worker?.name, 80);
+  const phone = workerPhone(item.worker?.phone);
+  if (!name || !phone) throw new Error("INVALID_ACTION");
+  return { url, init: {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ workerName: name, workerPhone: phone, workerVehicleType: item.worker?.vehicle || "MOTORCYCLE" }),
+  } };
+}
+
+/**
+ * 2xx: done. 409: iFood already has it (a courier already set, a step already passed): done, never
+ * repeated. 401/408/429/5xx: try again on the next read. Anything else (400, 404, 422): given up.
+ */
+export function classifyActionResponse(status: number): ActionOutcome {
+  if ((status >= 200 && status < 300) || status === 409) return { outcome: "SENT" };
+  if (isTransient(status)) return { outcome: "RETRY", error: `HTTP ${status}` };
+  return { outcome: "FAILED", error: `HTTP ${status}` };
+}
