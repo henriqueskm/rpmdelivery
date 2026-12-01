@@ -1,0 +1,212 @@
+// iFood (módulo Logistics), fase 1: receber os pedidos de entrega própria da loja.
+// Pure helpers for the Edge Function ifood-sync, kept apart so the unit tests run them without Deno.
+// Docs: developer.ifood.com.br → Authentication (centralized), Events (polling) and Logistics
+// (order structure). Nothing here logs or returns a customer's name, phone or address.
+
+export const IFOOD_API = "https://merchant-api.ifood.com.br";
+export const TOKEN_URL = `${IFOOD_API}/authentication/v1.0/oauth/token`;
+// excludeHeartbeat: polling must not keep the store open in iFood (required for logistics apps).
+export const POLLING_URL = `${IFOOD_API}/events/v1.0/events:polling?excludeHeartbeat=true`;
+export const ACK_URL = `${IFOOD_API}/events/v1.0/events/acknowledgment`;
+export const orderUrl = (orderId: string) => `${IFOOD_API}/logistics/v1.0/orders/${encodeURIComponent(orderId)}`;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type IfoodConfig = {
+  clientId: string;
+  clientSecret: string;
+  /** RpmDelivery store id → iFood merchant id. Set by the platform operator, never by a store. */
+  merchants: Map<string, string>;
+};
+
+/**
+ * IFOOD_CLIENT_ID, IFOOD_CLIENT_SECRET and IFOOD_MERCHANTS ("storeUuid:merchantUuid,…").
+ * Null when any is missing; a malformed pair is left out.
+ */
+export function readIfoodConfig(get: (name: string) => string | undefined): IfoodConfig | null {
+  const clientId = get("IFOOD_CLIENT_ID")?.trim();
+  const clientSecret = get("IFOOD_CLIENT_SECRET")?.trim();
+  const merchants = new Map<string, string>();
+  for (const pair of (get("IFOOD_MERCHANTS") ?? "").split(",")) {
+    const [store, merchant, extra] = pair.trim().split(":").map(part => part.trim().toLowerCase());
+    if (extra === undefined && store && merchant && UUID.test(store) && UUID.test(merchant)) merchants.set(store, merchant);
+  }
+  return clientId && clientSecret && merchants.size ? { clientId, clientSecret, merchants } : null;
+}
+
+export function tokenRequest(config: IfoodConfig): RequestInit {
+  return {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grantType: "client_credentials", clientId: config.clientId, clientSecret: config.clientSecret }).toString(),
+  };
+}
+
+/** { accessToken, expiresIn } → the token and when to stop using it (5 min early). */
+export function parseToken(payload: unknown, now: number): { token: string; expiresAt: number } | null {
+  const p = payload as { accessToken?: unknown; expiresIn?: unknown } | null;
+  if (typeof p?.accessToken !== "string" || !p.accessToken) return null;
+  const seconds = typeof p.expiresIn === "number" && p.expiresIn > 0 ? p.expiresIn : 3600;
+  return { token: p.accessToken, expiresAt: now + Math.max(seconds - 300, 60) * 1000 };
+}
+
+export type IfoodEvent = { id: string; code: string; fullCode: string | null; orderId: string | null; merchantId: string | null };
+
+/** The polling answer (200: array of events; 204: none). Anything without an id is dropped. */
+export function parseEvents(payload: unknown): IfoodEvent[] {
+  if (!Array.isArray(payload)) return [];
+  const text = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : null;
+  return payload.flatMap(raw => {
+    const e = raw as Record<string, unknown> | null;
+    const id = text(e?.id);
+    return id ? [{ id, code: text(e?.code) ?? "", fullCode: text(e?.fullCode), orderId: text(e?.orderId), merchantId: text(e?.merchantId) }] : [];
+  });
+}
+
+export const isCancellation = (event: IfoodEvent) =>
+  event.code === "CAN" || event.fullCode === "CANCELLED" || event.fullCode === "CANCELLATION_REQUEST_ACCEPTED";
+
+/**
+ * What a batch of events asks for this store: orders to bring in (in the order they appeared) and
+ * orders cancelled. An order cancelled in the same batch is not brought in. Events of another
+ * merchant are ignored (the request is filtered by merchant, this is a second lock).
+ */
+export function planEvents(events: IfoodEvent[], merchantId: string) {
+  const mine = events.filter(e => e.orderId && (!e.merchantId || e.merchantId.toLowerCase() === merchantId.toLowerCase()));
+  const cancelled = [...new Set(mine.filter(isCancellation).map(e => e.orderId!))];
+  const toImport = [...new Set(mine.filter(e => !isCancellation(e)).map(e => e.orderId!))].filter(id => !cancelled.includes(id));
+  return { toImport, cancelled };
+}
+
+const clip = (value: unknown, max: number): string | null => {
+  if (typeof value !== "string") return null;
+  // Control characters are refused by the database; a line break becomes a space.
+  const clean = value.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  return clean ? clean.slice(0, max).trim() : null;
+};
+const money = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.round(value * 100) : null;
+
+/**
+ * The contact the store calls. Marketplace customers are never messaged by us (iFood's terms), so
+ * even a real mobile goes here and never into customer_phone: "0800 123 4567 · ID 12345678".
+ */
+export function contactFor(phone: unknown): string {
+  const p = phone as { number?: unknown; localizer?: unknown } | null;
+  const number = clip(p?.number, 40);
+  const localizer = clip(p?.localizer, 30);
+  if (!number) return "Pelo app do iFood";
+  return clip(localizer ? `${number} · ID ${localizer}` : number, 80)!;
+}
+
+export type Payment = { method: "PAID" | "CASH" | "CARD" | "PIX"; amountDueCents: number | null; changeForCents: number | null } | null;
+
+/**
+ * pending = what the courier collects. Nothing pending: PAID. Pending with one way to pay at the door:
+ * cash (with change), card machine or Pix. Anything else stays "não informado" (null), never a guess.
+ */
+export function paymentFor(payments: unknown): Payment {
+  const p = payments as { pending?: unknown; methods?: unknown } | null;
+  if (!p || typeof p !== "object") return null;
+  const pending = money(p.pending);
+  if (pending === null || pending < 0) return null;
+  if (pending === 0) return { method: "PAID", amountDueCents: null, changeForCents: null };
+  if (pending > 10_000_000) return null;
+  const offline = (Array.isArray(p.methods) ? p.methods : []).filter(m => {
+    const method = m as { prepaid?: unknown; type?: unknown } | null;
+    return method && method.prepaid !== true && method.type !== "ONLINE";
+  }) as { method?: unknown; cash?: { changeFor?: unknown } }[];
+  const kinds = new Set(offline.map(m => m.method));
+  if (kinds.size !== 1) return null;
+  const [kind] = kinds;
+  if (kind === "CASH") {
+    const change = money(offline[0].cash?.changeFor);
+    return { method: "CASH", amountDueCents: pending, changeForCents: change !== null && change > pending && change <= 10_000_000 ? change : null };
+  }
+  if (kind === "CREDIT" || kind === "DEBIT" || kind === "MEAL_VOUCHER" || kind === "FOOD_VOUCHER") {
+    return { method: "CARD", amountDueCents: pending, changeForCents: null };
+  }
+  if (kind === "PIX") return { method: "PIX", amountDueCents: pending, changeForCents: null };
+  return null;
+}
+
+export type ImportArgs = {
+  p_source: "IFOOD";
+  p_source_app: "iFood";
+  p_external_id: string;
+  p_customer_name: string;
+  p_customer_phone: null;
+  p_customer_contact: string;
+  p_delivery_address: string;
+  p_complement: string | null;
+  p_neighborhood: string | null;
+  p_reference: string | null;
+  p_notes: string | null;
+  p_latitude: number | null;
+  p_longitude: number | null;
+  p_ordered_at: string | null;
+  p_promised_minutes: number | null;
+  p_payment_method: string | null;
+  p_amount_due_cents: number | null;
+  p_change_for_cents: number | null;
+};
+
+export type OrderPlan = { import: ImportArgs } | { skip: "TAKEOUT" | "IFOOD_DELIVERY" | "INVALID" };
+
+/** GET /logistics/v1.0/orders/{id} → import_order's arguments (without the store). */
+type Json = Record<string, unknown>;
+const obj = (value: unknown): Json => (value && typeof value === "object" && !Array.isArray(value) ? value as Json : {});
+
+export function orderToImport(payload: unknown): OrderPlan {
+  const o = obj(payload);
+  const id = typeof o.id === "string" && o.id.trim() ? o.id.trim() : null;
+  if (!id || id.length > 80) return { skip: "INVALID" };
+  if (o.orderType && o.orderType !== "DELIVERY") return { skip: "TAKEOUT" };
+  const delivery = obj(o.delivery);
+  // Only the store's own couriers: iFood's couriers are iFood's to route.
+  if (delivery.deliveredBy && delivery.deliveredBy !== "MERCHANT") return { skip: "IFOOD_DELIVERY" };
+  const address = obj(delivery.deliveryAddress);
+  const customer = obj(o.customer);
+
+  const street = clip(address.streetName, 300);
+  const number = clip(address.streetNumber, 30);
+  const line = street ? (number ? `${street}, ${number}` : street) : clip(address.formattedAddress, 500);
+  const name = clip(customer.name, 120) ?? "Cliente iFood";
+  if (!line) return { skip: "INVALID" };
+
+  const lat = obj(address.coordinates).latitude, lng = obj(address.coordinates).longitude;
+  const located = typeof lat === "number" && typeof lng === "number" && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+    && !(lat === 0 && lng === 0);
+
+  const createdAt = typeof o.createdAt === "string" && !Number.isNaN(Date.parse(o.createdAt)) ? o.createdAt : null;
+  const due = typeof delivery.deliveryDateTime === "string" ? Date.parse(delivery.deliveryDateTime) : NaN;
+  const promise = createdAt && !Number.isNaN(due) ? Math.round((due - Date.parse(createdAt)) / 60_000) : NaN;
+
+  // The store finds the order in iFood's gestor by this number; the customer's own notes follow.
+  const display = clip(o.displayId, 20);
+  const notes = clip([display ? `iFood nº ${display}` : null, clip(delivery.observations, 400)].filter(Boolean).join(" · "), 500);
+  const payment = paymentFor(o.payments);
+
+  return { import: {
+    p_source: "IFOOD",
+    p_source_app: "iFood",
+    p_external_id: id,
+    p_customer_name: name,
+    p_customer_phone: null,
+    p_customer_contact: contactFor(customer.phone),
+    p_delivery_address: line,
+    p_complement: clip(address.complement, 120),
+    p_neighborhood: clip(address.neighborhood, 120),
+    p_reference: clip(address.reference, 200),
+    p_notes: notes,
+    p_latitude: located ? lat as number : null,
+    p_longitude: located ? lng as number : null,
+    p_ordered_at: createdAt,
+    p_promised_minutes: promise >= 1 && promise <= 240 ? promise : null,
+    p_payment_method: payment?.method ?? null,
+    p_amount_due_cents: payment?.amountDueCents ?? null,
+    p_change_for_cents: payment?.changeForCents ?? null,
+  } };
+}
+
+/** iFood answers worth trying again on the next read (the events are not acknowledged). */
+export const isTransient = (status: number) => status === 401 || status === 408 || status === 429 || status >= 500;

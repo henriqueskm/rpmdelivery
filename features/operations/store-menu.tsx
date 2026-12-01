@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRef, type MouseEvent, type ReactNode } from "react";
 import { Brand } from "@/components/brand";
 import type { PrinterStatus } from "./live/use-printer-inbox";
+import type { IfoodStatus } from "@/lib/ifood/sync";
 
 /**
  * The store's side menu, where "Sair" used to be: who is signed in, the other pages of the store and
@@ -16,7 +17,15 @@ const PRINTER_STATUS: Record<PrinterStatus, string> = {
   unreachable: "O programa da impressora não está aberto neste computador. Abra com npm run print:capture.",
 };
 
-export function StoreMenu({ restaurantName, email, storeHref, courierManagementHref, onPay, onDayClose, signOut, printer }: {
+/** "Recebendo pedidos do iFood · última leitura às 14:32". Shown only for a store linked to iFood. */
+function ifoodText(status: Exclude<IfoodStatus, "off">, lastAt: number | null) {
+  if (status === "waiting") return "Conectando ao iFood…";
+  if (status === "error") return "Sem resposta do iFood agora. O painel tenta de novo sozinho; confira os pedidos no gestor do iFood.";
+  const time = lastAt ? new Date(lastAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : null;
+  return `Recebendo os pedidos de entrega própria do iFood${time ? ` · última leitura às ${time}` : ""}.`;
+}
+
+export function StoreMenu({ restaurantName, email, storeHref, courierManagementHref, onPay, onDayClose, signOut, printer, ifood }: {
   restaurantName: string;
   email?: string;
   storeHref?: string;
@@ -31,6 +40,8 @@ export function StoreMenu({ restaurantName, email, storeHref, courierManagementH
   printer?: { enabled: boolean; status: PrinterStatus; onToggle: (enabled: boolean) => void;
     /** Automatic mode: saved alone when the receipt and the map agree. */
     auto: boolean; onAuto: (auto: boolean) => void };
+  /** Real data: orders brought from iFood (only stores linked by the platform). */
+  ifood?: { status: IfoodStatus; lastAt: number | null };
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
@@ -81,6 +92,10 @@ export function StoreMenu({ restaurantName, email, storeHref, courierManagementH
               com bairro e celular. Senão, ele espera você conferir.
             </span>
           </>}
+        </div>}
+        {ifood && ifood.status !== "off" && <div className="ops-drawer-printer">
+          <strong>Pedidos do iFood</strong>
+          <span className="ops-drawer-printer-status" role="status">{ifoodText(ifood.status, ifood.lastAt)}</span>
         </div>}
         <div className="ops-drawer-foot">
           <button type="button" onClick={() => confirm.current?.showModal()}>Sair</button>

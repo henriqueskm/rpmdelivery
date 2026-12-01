@@ -1468,6 +1468,11 @@
 /* Not a <small>: the drawer sits inside .ops-account, whose small text is hidden on phones. */
 .ops-drawer-printer-status { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .ops-drawer-printer .ops-drawer-printer-auto { margin-top: 6px; }
+.ops-drawer-printer > strong { font-size: 15px; font-weight: 600; padding: 4px 0; }
+.ops-demo-banner.ops-ifood-banner { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.ops-ifood-banner > span { display: grid; gap: 4px; min-width: min(100%, 240px); }
+.ops-ifood-alert { overflow-wrap: anywhere; }
+.ops-ifood-banner button { min-height: 44px; flex-shrink: 0; }
 .ops-signout-dialog { max-width: 360px; }
 .ops-signout-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .ops-signout-actions > div { display: contents; }

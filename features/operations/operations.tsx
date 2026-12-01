@@ -24,6 +24,7 @@ import { CourierCardDialog } from "./live/courier-card-dialog";
 import { RouteSuggestions } from "./live/route-suggestions";
 import { freeCourierNotice } from "./live/free-courier";
 import { usePrinterInbox } from "./live/use-printer-inbox";
+import { useIfoodSync } from "./live/use-ifood-sync";
 import { useAutoPrinted } from "./live/use-auto-printed";
 import { printedSummary, printedToIncoming, type IncomingOrder } from "./live/printed-order";
 import { StoreMenu } from "./store-menu";
@@ -36,6 +37,9 @@ import "./operations.css";
 import "./operations-deadlines.css";
 import "./automatic.css";
 import "./issues.css";
+
+/** The demo has no board to refresh (and never asks iFood). */
+const noRefresh = () => {};
 const AutomaticDialog = dynamic(() => import("./automatic-dialog").then(m=>m.AutomaticDialog), {
   loading: () => <p role="status">Abrindo montagem automática…</p>,
 });
@@ -227,6 +231,8 @@ function OperationsWorkspace({
   const toRelease = routesToRelease(state);
   /** Real data: orders read from the printer on this computer, checked one at a time in the new-order form. */
   const printer = usePrinterInbox(!!live);
+  /** Real data: new iFood orders come in on their own (stores the platform linked to iFood). */
+  const ifood = useIfoodSync(live?.restaurantId ?? null, live?.refresh ?? noRefresh);
   const printed = live ? printer.orders : [];
   // Automatic mode: what checks out is saved alone; the banner keeps only what the store must check.
   const autoOn = !!live && printer.auto;
@@ -285,7 +291,8 @@ function OperationsWorkspace({
               onPay={live ? () => payMenu.current?.open() : undefined}
               onDayClose={live ? () => dayCloseMenu.current?.open() : undefined}
               printer={live ? { enabled: printer.enabled, status: printer.status, onToggle: printer.setEnabled,
-                auto: printer.auto, onAuto: printer.setAuto } : undefined} />
+                auto: printer.auto, onAuto: printer.setAuto } : undefined}
+              ifood={live ? { status: ifood.status, lastAt: ifood.lastAt } : undefined} />
           </> : <>
             <div>
               <strong>{restaurantName}</strong>
@@ -336,6 +343,13 @@ function OperationsWorkspace({
             </label>
           )}
         </div>}
+        {/* iFood: an order that did not come in, or was cancelled with the courier already out. */}
+        {live && ifood.alerts.length > 0 && (
+          <div className="ops-demo-banner ops-offline-banner ops-ifood-banner" role="alert">
+            <span>{ifood.alerts.map((text, index) => <span key={index} className="ops-ifood-alert">{text}</span>)}</span>
+            <button type="button" onClick={ifood.dismiss}>Entendi</button>
+          </div>
+        )}
         {/* A route waiting for its release holds a courier at the counter: impossible to miss, one click away. */}
         {toRelease.length>0&&<div className="ops-release-alert" role="region" aria-label="Retiradas para liberar">
           <span className="ops-release-alert-icon" aria-hidden="true">!</span>
