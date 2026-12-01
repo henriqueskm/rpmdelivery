@@ -59,7 +59,7 @@ reset role;
 set role service_role;
 select core_test.check('a route only gives its own orders',
  not exists (select 1 from jsonb_array_elements(
-   public.claim_ifood_route_actions(core_test.id(71),core_test.s('route_i')::uuid)) c where c->>'orderId'='ifood-j'));
+   public.claim_ifood_route_actions(core_test.id(71),(select r.id from public.routes r where r.restaurant_id=core_test.id(111) order by r.created_at limit 1))) c where c->>'orderId'='ifood-j'));
 reset role;
 
 select core_test.check('only the Edge Functions claim a route''s steps',
