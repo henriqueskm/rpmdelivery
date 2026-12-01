@@ -27,9 +27,23 @@ class ShiftServiceTest {
         val controller = Robolectric.buildService(ShiftService::class.java).create()
         val manager = RuntimeEnvironment.getApplication().getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         assertNotNull(manager.getNotificationChannel("turno"))
-        assertNotNull(manager.getNotificationChannel("avisos"))
-        assertEquals(NotificationManager.IMPORTANCE_HIGH, manager.getNotificationChannel("avisos").importance)
+        val alerts = manager.getNotificationChannel("avisos_rpm")
+        assertNotNull(alerts)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, alerts.importance)
         controller.destroy()
+    }
+
+    @Test fun alertsRingWithRpmDeliverysOwnSoundAndTheOldChannelGoes() {
+        val app = RuntimeEnvironment.getApplication()
+        val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // A phone that had 1.0.2: the old channel with the phone's default sound.
+        manager.createNotificationChannel(android.app.NotificationChannel("avisos", "Avisos da loja", NotificationManager.IMPORTANCE_HIGH))
+        ShiftNotifications.createChannels(app)
+        val alerts = manager.getNotificationChannel("avisos_rpm")
+        assertEquals(ShiftNotifications.alertSound(app), alerts.sound)
+        assertTrue("the sound is the app's own file", alerts.sound.toString().endsWith("/${com.rpmdelivery.courier.R.raw.rpm_aviso}"))
+        assertEquals(android.media.AudioAttributes.USAGE_NOTIFICATION, alerts.audioAttributes.usage)
+        assertNull("the old channel is gone", manager.getNotificationChannel("avisos"))
     }
 
     /**

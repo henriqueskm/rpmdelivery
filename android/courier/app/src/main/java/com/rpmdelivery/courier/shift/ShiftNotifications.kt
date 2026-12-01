@@ -5,7 +5,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -16,18 +19,34 @@ import com.rpmdelivery.courier.work.CourierHome
 import com.rpmdelivery.courier.work.ShiftAlert
 import com.rpmdelivery.courier.work.alertText
 
-/** The two channels: the quiet "in shift" line, and the alerts that ring. */
+/** The two channels: the quiet "in shift" line, and the alerts that ring with RpmDelivery's own sound. */
 object ShiftNotifications {
     const val ONGOING_ID = 2000
     private const val ONGOING_CHANNEL = "turno"
-    private const val ALERT_CHANNEL = "avisos"
+    /**
+     * Since 1.0.3 the alerts ring with RpmDelivery's sound (res/raw/rpm_aviso.wav, made by
+     * scripts/generate-notification-sound.mjs), so the courier knows it is the store without looking.
+     * Android never changes the sound of an existing channel: this is a new one, and the old one goes.
+     */
+    private const val ALERT_CHANNEL = "avisos_rpm"
+    private const val OLD_ALERT_CHANNEL = "avisos"
+
+    fun alertSound(context: Context): Uri = "android.resource://${context.packageName}/${R.raw.rpm_aviso}".toUri()
+    private val alertAudio: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
 
     fun createChannels(context: Context) {
         val manager = NotificationManagerCompat.from(context)
         manager.createNotificationChannel(NotificationChannelCompat.Builder(ONGOING_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName("Turno em andamento").setDescription("Mostra a fila ou a rota enquanto o turno está aberto.").build())
         manager.createNotificationChannel(NotificationChannelCompat.Builder(ALERT_CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
-            .setName("Avisos da loja").setDescription("Turno aprovado, próximo da fila e rota pronta para retirada.").build())
+            .setName("Avisos da loja").setDescription("Turno aprovado, próximo da fila e rota pronta para retirada.")
+            .setSound(alertSound(context), alertAudio)
+            .setVibrationEnabled(true)
+            .build())
+        manager.deleteNotificationChannel(OLD_ALERT_CHANNEL)
     }
 
     private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(context, 0,
