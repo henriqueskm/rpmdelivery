@@ -13,7 +13,8 @@ export const QUEUE_LIMIT = 500;
 /** Sent on every request of the panel. A custom header makes browsers ask first (CORS preflight). */
 export const PANEL_HEADER = "x-rpm-painel";
 /** The pages allowed to read printed orders, besides those given with --origem. */
-export const PANEL_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000", "https://rpmdelivery.vercel.app"];
+export const PANEL_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000", "https://rpmdelivery.vercel.app",
+  "https://www.rpmdelivery.com.br", "https://rpmdelivery.com.br"];
 
 export type PrintedOrder = {
   id: string;

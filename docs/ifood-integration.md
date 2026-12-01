@@ -31,6 +31,19 @@ painel (a cada 30 s, com o JWT do usuário) ──▶ Edge Function ifood-sync
 - **Falhas do iFood:** 401, 429, 5xx ou rede fora do ar não confirmam os eventos do pedido. Ele volta na próxima leitura.
 - **Sem dados pessoais nos registros:** a função devolve só contagens.
 
+## Impressora ligada ao mesmo tempo
+
+O gestor do iFood continua imprimindo cada pedido. Sem cuidado, o mesmo pedido entraria duas vezes: pela impressora (origem PRINTER, com o número do cupom) e pelo iFood direto (origem IFOOD, com o id do iFood).
+
+Enquanto a ligação com o iFood responde, o painel separa os cupons assim (`features/operations/live/printed-ifood.ts`):
+
+- **Cupom com contato do app e sem celular, cujo número é de um pedido do iFood que já está no quadro:** é o mesmo pedido. Sai da fila da impressora sem ser salvo.
+- **Cupom assim cujo pedido do iFood ainda não chegou:** a impressora foi mais rápida. Ele espera até 90 s, escondido e sem ser salvo sozinho. Se o iFood trouxer o pedido nesse tempo, o cupom some. Se não trouxer, o cupom aparece para conferir, como qualquer outro, e nenhum pedido se perde.
+- **Cupom com o celular do cliente** (site da loja, balcão): nunca é segurado.
+- **Loja sem iFood direto, ou com a ligação falhando:** a impressora funciona como antes.
+
+No menu da loja, com a impressora e o iFood ligados, aparece: "Cupons do iFood não entram pela impressora: o pedido já chega direto do iFood".
+
 ## Qual loja do RpmDelivery é qual loja do iFood
 
 Quem liga as duas é **o operador da plataforma**, no segredo `IFOOD_MERCHANTS`, nunca a própria loja. Com um app centralizado, as credenciais do RpmDelivery leem os pedidos de **todas** as lojas que autorizaram o app. Se uma loja pudesse digitar o id de outra, veria os clientes da outra.

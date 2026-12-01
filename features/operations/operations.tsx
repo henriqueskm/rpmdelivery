@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import dynamic from "next/dynamic";
 import { Brand } from "@/components/brand";
 import { optimizationScenarios, automaticScenarios, issueScenarios, type Scenario } from "./fixtures";
@@ -25,6 +25,7 @@ import { RouteSuggestions } from "./live/route-suggestions";
 import { freeCourierNotice } from "./live/free-courier";
 import { usePrinterInbox } from "./live/use-printer-inbox";
 import { useIfoodSync } from "./live/use-ifood-sync";
+import { sortPrinted } from "./live/printed-ifood";
 import { useAutoPrinted } from "./live/use-auto-printed";
 import { printedSummary, printedToIncoming, type IncomingOrder } from "./live/printed-order";
 import { StoreMenu } from "./store-menu";
@@ -233,7 +234,17 @@ function OperationsWorkspace({
   const printer = usePrinterInbox(!!live);
   /** Real data: new iFood orders come in on their own (stores the platform linked to iFood). */
   const ifood = useIfoodSync(live?.restaurantId ?? null, live?.refresh ?? noRefresh);
-  const printed = live ? printer.orders : [];
+  // An iFood order the panel already gets from iFood is not saved again from its printed receipt.
+  const ifoodNumbers = state.orders.filter(order => order.origin?.source === "IFOOD").map(order => order.reference).join("\n");
+  const ifoodActive = ifood.status === "connected" || ifood.status === "waiting";
+  const sortedPrinted = useMemo(() => sortPrinted(live ? printer.orders : [], ifoodActive,
+    ifoodNumbers ? ifoodNumbers.split("\n") : [], now), [live, printer.orders, ifoodActive, ifoodNumbers, now]);
+  const printed = sortedPrinted.offer;
+  const duplicateIds = sortedPrinted.duplicates.map(item => item.id).join(",");
+  const takePrinted = printer.take;
+  useEffect(() => {
+    if (duplicateIds) for (const id of duplicateIds.split(",")) void takePrinted(id);
+  }, [duplicateIds, takePrinted]);
   // Automatic mode: what checks out is saved alone; the banner keeps only what the store must check.
   const autoOn = !!live && printer.auto;
   const printedAuto = useAutoPrinted({ active: autoOn, orders: printed, busy: saving,

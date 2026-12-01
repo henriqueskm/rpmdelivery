@@ -1162,6 +1162,52 @@ test("iFood: loja ligada recebe os pedidos sozinha e avisa o que pede ação", a
   expect(errors).toEqual([]);
 });
 
+test("iFood: cupom impresso de pedido que já chegou do iFood não entra de novo", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = storeBackend();
+  const read = backend.handlers.get_operations_board;
+  // #1049 came straight from iFood.
+  const handlers = { ...backend.handlers, get_operations_board: async (body: Record<string, unknown>) => {
+    const reply = await read(body);
+    return reply === "abort" ? reply : { json: { ...(reply.json as object), orderSources: [
+      { deliveryId: "d-1049", source: "IFOOD", app: "iFood", externalId: "9c964c28-c833-44bb-9457-9b9accca3a6c" },
+    ] } };
+  } };
+  await mockSupabase(page, { existing: true, rpc: handlers,
+    ifood: () => ({ json: { linked: true, polled: true, events: 0, imported: 0, failed: 0, cancelled: 0, cancelledOnRoute: 0 } }) });
+  const receivedAt = new Date(Date.now() - 60_000).toISOString();
+  // The gestor printed #1049 too (masked contact); the store's own site printed #77 with the mobile.
+  let inbox = [
+    { id: "job-ifood", receivedAt, externalId: "1049 · 30/11/2026", app: "Gestor iFood",
+      order: { customer: "Igor Nunes", contact: "0800 718 2283 ID: 12345678", address: "Rua Augusta, 900", reference: "#1049" },
+      found: ["customer", "contact", "address", "reference"] },
+    { id: "job-site", receivedAt, externalId: "77 · 30/11/2026", app: "Gestor iFood",
+      order: { customer: "Maria Souza teste 01", phone: "11912345678", address: "Rua das Flores, 100", reference: "77" },
+      found: ["customer", "phone", "address", "reference"] },
+  ];
+  const taken: string[] = [];
+  const cors = { "Access-Control-Allow-Origin": "*" };
+  await page.route("http://127.0.0.1:9180/pedidos", route => route.fulfill({ json: { orders: inbox }, headers: cors }));
+  await page.route("http://127.0.0.1:9180/pedidos/*/concluido", route => {
+    const id = route.request().url().split("/").at(-2)!;
+    taken.push(id);
+    inbox = inbox.filter(item => item.id !== id);
+    return route.fulfill({ status: 204, headers: cors });
+  });
+  await openPanel(page);
+  await page.getByRole("button", { name: /abrir menu/ }).click();
+  const menu = page.getByRole("dialog", { name: "Menu da loja" });
+  await menu.getByRole("checkbox", { name: "Pedidos da impressora neste computador" }).check();
+  await expect(menu.getByText("Cupons do iFood não entram pela impressora: o pedido já chega direto do iFood.")).toBeVisible();
+  await menu.getByRole("button", { name: "Fechar menu" }).click();
+
+  await expect.poll(() => taken).toEqual(["job-ifood"]);
+  const banner = page.getByRole("region", { name: "Pedidos da impressora" });
+  await expect(banner).toContainText("Maria Souza teste 01 · #77");
+  await expect(banner).not.toContainText("Igor Nunes");
+  expect(errors).toEqual([]);
+});
+
 test("iFood: loja sem vínculo não mostra nada do iFood e para de perguntar", async ({ page }) => {
   const errors = watchErrors(page);
   const backend = storeBackend();
