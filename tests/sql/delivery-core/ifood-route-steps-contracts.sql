@@ -56,10 +56,13 @@ select core_test.raises('nor a route that does not exist',
 reset role;
 
 -- Store I's courier route (ifood-status-contracts.sql) gives only its own orders, never store J's.
+-- Read here, as the test's owner role: each file runs in its own session on PostgreSQL 17.
+select set_config('core.route_of_i',(select r.id from public.routes r
+ where r.restaurant_id=core_test.id(111) and r.courier_id=core_test.id(271) order by r.created_at limit 1)::text,false);
 set role service_role;
 select core_test.check('a route only gives its own orders',
  not exists (select 1 from jsonb_array_elements(
-   public.claim_ifood_route_actions(core_test.id(71),(select r.id from public.routes r where r.restaurant_id=core_test.id(111) order by r.created_at limit 1))) c where c->>'orderId'='ifood-j'));
+   public.claim_ifood_route_actions(core_test.id(71),core_test.s('route_of_i')::uuid)) c where c->>'orderId'='ifood-j'));
 reset role;
 
 select core_test.check('only the Edge Functions claim a route''s steps',
