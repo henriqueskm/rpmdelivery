@@ -181,9 +181,10 @@ export function orderToImport(payload: unknown): OrderPlan {
   const due = typeof delivery.deliveryDateTime === "string" ? Date.parse(delivery.deliveryDateTime) : NaN;
   const promise = createdAt && !Number.isNaN(due) ? Math.round((due - Date.parse(createdAt)) / 60_000) : NaN;
 
-  // The store finds the order in iFood's gestor by this number; the customer's own notes follow.
-  const display = clip(o.displayId, 20);
-  const notes = clip([display ? `iFood nº ${display}` : null, clip(delivery.observations, 400)].filter(Boolean).join(" · "), 500);
+  // orders.reference is the panel's "Nº do pedido": iFood's number, the one the store sees in the
+  // gestor (#4468). The address's landmark goes to the notes, before the customer's own notes.
+  const landmark = clip(address.reference, 200);
+  const notes = clip([landmark ? `Ref.: ${landmark}` : null, clip(delivery.observations, 400)].filter(Boolean).join(" · "), 500);
   const payment = paymentFor(o.payments);
 
   return { import: {
@@ -196,7 +197,7 @@ export function orderToImport(payload: unknown): OrderPlan {
     p_delivery_address: line,
     p_complement: clip(address.complement, 120),
     p_neighborhood: clip(address.neighborhood, 120),
-    p_reference: clip(address.reference, 200),
+    p_reference: clip(o.displayId, 40),
     p_notes: notes,
     p_latitude: located ? lat as number : null,
     p_longitude: located ? lng as number : null,

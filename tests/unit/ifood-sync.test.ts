@@ -55,8 +55,8 @@ test("pedido: entrega própria vira import_order com origem IFOOD, sem celular d
   assert.deepEqual(orderToImport(order), { import: {
     p_source: "IFOOD", p_source_app: "iFood", p_external_id: order.id,
     p_customer_name: "João Silva", p_customer_phone: null, p_customer_contact: "0800 123 4567 · ID 12345678",
-    p_delivery_address: "Rua Exemplo, 123", p_complement: "Apto 501", p_neighborhood: "Centro", p_reference: "Perto da praça",
-    p_notes: "iFood nº 1234 · Interfone quebrado", p_latitude: -23.5505, p_longitude: -46.6333,
+    p_delivery_address: "Rua Exemplo, 123", p_complement: "Apto 501", p_neighborhood: "Centro", p_reference: "1234",
+    p_notes: "Ref.: Perto da praça · Interfone quebrado", p_latitude: -23.5505, p_longitude: -46.6333,
     p_ordered_at: order.createdAt, p_promised_minutes: 45,
     p_payment_method: "CASH", p_amount_due_cents: 8999, p_change_for_cents: 10000,
   } });
@@ -77,7 +77,8 @@ test("pedido: endereço formatado, sem ponto no mapa (0,0) e prazo fora de 1–2
   assert.equal(plan.import.p_delivery_address, "Av. Brasil, 50 - Centro");
   assert.equal(plan.import.p_latitude, null);
   assert.equal(plan.import.p_promised_minutes, null);
-  assert.equal(plan.import.p_notes, "iFood nº 1234");
+  assert.equal(plan.import.p_notes, null);
+  assert.equal(plan.import.p_reference, "1234");
 });
 
 test("contato: sempre o do app, nunca como celular (não mandamos WhatsApp a cliente do iFood)", () => {
