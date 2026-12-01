@@ -44,6 +44,8 @@ test("o programa só atende o painel, no próprio endereço", () => {
   const panel = { host: "127.0.0.1:9180", origin: "http://localhost:3000", panel: "1" };
   assert.equal(allowedRequest(panel, port, PANEL_ORIGINS), true);
   assert.equal(allowedRequest({ ...panel, origin: "https://rpmdelivery.vercel.app" }, port, PANEL_ORIGINS), true);
+  assert.equal(allowedRequest({ ...panel, origin: "https://www.rpmdelivery.com.br" }, port, PANEL_ORIGINS), true, "the store's domain");
+  assert.equal(allowedRequest({ ...panel, origin: "https://rpmdelivery.com.br.evil.example" }, port, PANEL_ORIGINS), false);
   assert.equal(allowedRequest({ ...panel, host: "localhost:9180" }, port, PANEL_ORIGINS), true);
   assert.equal(allowedRequest({ ...panel, origin: undefined }, port, PANEL_ORIGINS), true, "a local tool, without a browser");
   assert.equal(allowedRequest({ ...panel, origin: "https://site-qualquer.example" }, port, PANEL_ORIGINS), false);

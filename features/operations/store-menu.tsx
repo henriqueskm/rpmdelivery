@@ -91,6 +91,9 @@ export function StoreMenu({ restaurantName, email, storeHref, courierManagementH
               O pedido vai direto para Aguardando despacho quando o mapa acha a mesma rua e número do cupom, perto da loja,
               com bairro e celular. Senão, ele espera você conferir.
             </span>
+            {ifood && ifood.status !== "off" && <span className="ops-drawer-printer-status">
+              Cupons do iFood não entram pela impressora: o pedido já chega direto do iFood.
+            </span>}
           </>}
         </div>}
         {ifood && ifood.status !== "off" && <div className="ops-drawer-printer">
