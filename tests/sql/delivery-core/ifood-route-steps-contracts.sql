@@ -13,17 +13,17 @@ insert into public.couriers(id,user_id,motorcycle_model,motorcycle_plate,motorcy
 insert into public.restaurant_couriers(id,restaurant_id,courier_id,status) values
  (core_test.id(375),core_test.id(113),core_test.id(275),'ACTIVE');
 
-select set_config('core.ja',core_test.as_actor(72,format($s$select public.import_order(p_restaurant_id=>core_test.id(113),
+select set_config('core.ja',core_test.as_actor(75,format($s$select public.import_order(p_restaurant_id=>core_test.id(113),
  p_source=>'IFOOD',p_external_id=>'ifood-j',p_customer_name=>'Cliente iFood J',p_customer_phone=>null,
  p_delivery_address=>'Rua iFood J',p_source_app=>'iFood',p_latitude=>-23.0148,p_longitude=>-46.8389,
  p_customer_contact=>'0800 123 4567')$s$))->>'deliveryId',false);
-select set_config('core.shift_j',core_test.as_actor(73,$s$select public.request_shift(core_test.id(113))$s$)->>'shiftId',false);
-select core_test.as_actor(72,format($s$select to_jsonb(public.review_shift(core_test.id(113),%L,true))$s$,core_test.s('shift_j')));
-select set_config('core.route_j',core_test.as_actor(72,format(
+select set_config('core.shift_j',core_test.as_actor(76,$s$select public.request_shift(core_test.id(113))$s$)->>'shiftId',false);
+select core_test.as_actor(75,format($s$select to_jsonb(public.review_shift(core_test.id(113),%L,true))$s$,core_test.s('shift_j')));
+select set_config('core.route_j',core_test.as_actor(75,format(
  $s$select public.create_route(core_test.id(113),core_test.id(9950),%L,array[%L]::uuid[])$s$,
  core_test.s('shift_j'),core_test.s('ja')))->>'routeId',false);
-select core_test.as_actor(72,format($s$select public.release_route_pickup(core_test.id(113),%L,1)$s$,core_test.s('route_j')));
-select core_test.as_actor(73,format($s$select public.start_route(%L,1)$s$,core_test.s('route_j')));
+select core_test.as_actor(75,format($s$select public.release_route_pickup(core_test.id(113),%L,1)$s$,core_test.s('route_j')));
+select core_test.as_actor(76,format($s$select public.start_route(%L,1)$s$,core_test.s('route_j')));
 
 -- ---------------------------------------------------------
 -- The courier's app sends them (service_role: dispatch-notifications / ifood-delivery-code)

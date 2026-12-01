@@ -186,8 +186,16 @@ test("código de entrega: 4 dígitos, chegada antes e a resposta do iFood", () =
   assert.equal(classifyVerification(200, { success: true }), "VERIFIED");
   assert.equal(classifyVerification(200, { success: false }), "WRONG");
   assert.equal(classifyVerification(422, null), "WRONG");
+  assert.equal(classifyVerification(400, null), "WRONG", "iFood answered 400 to a made-up code (test order 7160)");
   assert.equal(classifyVerification(200, null), "RETRY");
   assert.equal(classifyVerification(429, null), "RETRY");
   assert.equal(classifyVerification(500, null), "RETRY");
   assert.equal(classifyVerification(404, null), "REFUSED");
+});
+
+test("log da recusa: status e mensagem do iFood, nunca o código digitado", async () => {
+  const { refusal } = await import("../../supabase/functions/_shared/ifood-steps.ts");
+  const said = await refusal(new Response(JSON.stringify({ message: "Invalid code 2580 for order" }), { status: 400 }), "2580");
+  assert.equal(said, '400 {"message":"Invalid code **** for order"}');
+  assert.equal(await refusal(new Response("", { status: 503 })), "503");
 });

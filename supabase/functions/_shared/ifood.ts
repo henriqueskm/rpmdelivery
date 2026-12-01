@@ -288,11 +288,13 @@ export function classifyArrival(status: number): "DONE" | "RETRY" | "REFUSED" {
 }
 
 /**
- * verifyDeliveryCode's answer: {"success":true} → VERIFIED; {"success":false} or 422 → WRONG (the courier
+ * verifyDeliveryCode's answer: {"success":true} → VERIFIED; {"success":false}, 400 or 422 → WRONG (the courier
  * types it again); 401/408/429/5xx → RETRY (keep the digits); anything else → REFUSED.
  */
 export function classifyVerification(status: number, payload: unknown): "VERIFIED" | "WRONG" | "RETRY" | "REFUSED" {
-  if (status === 422) return "WRONG";
+  // The test order 7160 answered 400 (in 8 ms) to a made-up code: iFood says "wrong" with 400 too, not only
+  // the documented 422 / success:false. The function's log keeps iFood's message to confirm it.
+  if (status === 422 || status === 400) return "WRONG";
   if (status >= 200 && status < 300) {
     const success = (payload as { success?: unknown } | null)?.success;
     if (success === true) return "VERIFIED";
