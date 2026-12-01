@@ -3,7 +3,9 @@
 // result:
 //   - WhatsApp through Meta's Cloud API ("saiu para entrega", "você é o próximo");
 //   - browser notifications (web push) to the customers who turned them on in
-//     the tracking page ("saiu", "você é o próximo", "está chegando", "entregue").
+//     the tracking page ("saiu", "você é o próximo", "está chegando", "entregue");
+//   - the progress of the route's iFood orders (courier, pickup, on the way, at the door), so they reach
+//     iFood when the courier acts, not only when a store panel next reads iFood.
 // Each channel runs only when its settings exist. The response carries only
 // counts: never a customer phone or browser address.
 import {
@@ -24,6 +26,8 @@ import {
   type PushConfig,
   type PushOutcome,
 } from "../_shared/webpush.ts";
+import { readIfoodConfig } from "../_shared/ifood.ts";
+import { sendIfoodSteps } from "../_shared/ifood-steps.ts";
 
 type DenoRuntime = {
   env: { get(name: string): string | undefined };
@@ -106,7 +110,8 @@ runtime.serve(async (request) => {
   const serviceKey = runtime.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const whatsapp = readWhatsAppConfig((name) => runtime.env.get(name));
   const push = readPushConfig((name) => runtime.env.get(name));
-  if (!baseUrl || !serviceKey || (!whatsapp && !push)) return reply(503, { error: "NOTIFICATIONS_NOT_CONFIGURED" });
+  const ifoodConfig = readIfoodConfig((name) => runtime.env.get(name));
+  if (!baseUrl || !serviceKey || (!whatsapp && !push && !ifoodConfig)) return reply(503, { error: "NOTIFICATIONS_NOT_CONFIGURED" });
 
   const jwt = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!jwt) return reply(401, { error: "RPM_AUTH_REQUIRED" });
@@ -118,7 +123,15 @@ runtime.serve(async (request) => {
   const routeId = input?.routeId;
   if (typeof routeId !== "string" || !UUID.test(routeId)) return reply(400, { error: "RPM_ROUTE_FIELDS" });
 
-  const counts = { sent: 0, retry: 0, failed: 0 };
+  const counts = { sent: 0, retry: 0, failed: 0, ifoodSent: 0, ifoodRetry: 0, ifoodFailed: 0 };
+
+  // iFood orders on this route: the courier's swipe reaches iFood now, not when a panel next reads.
+  if (ifoodConfig) {
+    const steps = await sendIfoodSteps(ifoodConfig,
+      async (name, args) => { const answer = await rpc(baseUrl, serviceKey, name, args); return { ok: answer.ok, payload: answer.payload }; },
+      { name: "claim_ifood_route_actions", args: { p_user_id: user.id, p_route_id: routeId } }, "dispatch-notifications");
+    counts.ifoodSent = steps.sent; counts.ifoodRetry = steps.retry; counts.ifoodFailed = steps.failed;
+  }
   const record = async (notificationId: string, result: SendOutcome) => {
     await rpc(baseUrl, serviceKey, "complete_notification", {
       p_notification_id: notificationId,

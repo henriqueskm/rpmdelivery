@@ -82,7 +82,12 @@ Migration `20261211120000_ifood_status.sql`. O iFood acompanha a entrega própri
 
 - **Por que tudo na saída:** o iFood **não tem como trocar o motoboy** de um pedido; um segundo `assignDriver` responde 409. Antes de **Iniciar rota**, a loja ainda pode desfazer a liberação ou trocar o motoboy, então avisar antes poderia mostrar ao cliente o motoboy errado. Na saída, a rota está fechada e o motoboy está na loja.
 - **Fila no banco** (`private.ifood_order_actions`): os passos são gravados na mesma transação da rota, uma linha por pedido e passo. Nenhum passo se repete, e o passo seguinte só sai depois que o iFood aceitou o anterior.
-- **Quem envia:** a mesma Edge Function `ifood-sync`, a cada 30 s com o painel aberto. Cada rodada manda os passos em ordem: a saída chega ao iFood em até cerca de 30 s.
+- **Quem envia** (migration `20261213120000`): três caminhos, todos da mesma fila, então nenhum passo sai duas vezes.
+  - **O app do motoboy:** pela `dispatch-notifications`, que ele já chama ao iniciar a rota, depois de cada parada e a cada 30 s em rota. Usa `claim_ifood_route_actions` e manda só os pedidos daquela rota. É o caminho principal: a saída chega ao iFood em segundos, **mesmo com o painel fechado**.
+  - **O painel:** pela `ifood-sync`, a cada 30 s enquanto está visível, com todos os pedidos da loja.
+  - **A função do código:** antes do "chegou no cliente", manda os passos 1–4 que ainda estiverem na fila.
+  - No teste do pedido 7160, com o painel fechado, a saída chegou ao iFood 4 minutos depois. Foi isso que levou a mudança.
+- **Logs:** quando o iFood recusa uma chamada, as funções registram no log do Supabase o status e o começo da mensagem do iFood. O código de entrega aparece como `****`.
 - **Respostas:**
   - 2xx ou 409 (o iFood já tinha): feito.
   - 429, 5xx ou rede fora do ar: tenta de novo na próxima leitura, até 5 vezes.

@@ -6,18 +6,15 @@
 import {
   ACK_URL,
   POLLING_URL,
-  actionRequest,
-  classifyActionResponse,
   isTransient,
   orderToImport,
   orderUrl,
   parseEvents,
   planEvents,
   readIfoodConfig,
-  type ActionOutcome,
-  type ClaimedAction,
 } from "../_shared/ifood.ts";
 import { ifood } from "../_shared/ifood-client.ts";
+import { sendIfoodSteps } from "../_shared/ifood-steps.ts";
 
 type DenoRuntime = {
   env: { get(name: string): string | undefined };
@@ -90,29 +87,12 @@ runtime.serve(async (request) => {
     return { ok: response.ok, payload: await response.json().catch(() => null) };
   };
 
-  // Phase 2: tell iFood how its orders are going (courier, pickup, on the way, at the door), each order's
-  // steps in order. A few rounds: each round sends the next step of every order.
+  // Phase 2: tell iFood how its orders are going (courier, pickup, on the way, at the door). The courier's
+  // app sends its route's steps too (dispatch-notifications); the queue never hands one out twice.
   const sendSteps = async () => {
-    for (let round = 0; round < 6; round += 1) {
-      const claimedSteps = await service("claim_ifood_actions", { p_user_id: user.id, p_restaurant_id: restaurantId });
-      const items = claimedSteps.ok && Array.isArray(claimedSteps.payload) ? claimedSteps.payload as ClaimedAction[] : [];
-      if (!items.length) return;
-      for (const item of items) {
-        let outcome: ActionOutcome;
-        try {
-          const request = actionRequest(item);
-          const response = await ifood(config, request.url, request.init);
-          await response.body?.cancel();
-          outcome = classifyActionResponse(response.status);
-        } catch (error) {
-          outcome = error instanceof Error && error.message === "INVALID_ACTION"
-            ? { outcome: "FAILED", error: "INVALID_ACTION" } : { outcome: "RETRY", error: "IFOOD_UNREACHABLE" };
-        }
-        await service("complete_ifood_action", { p_action_id: item.actionId, p_outcome: outcome.outcome, p_error: outcome.error ?? null });
-        counts[outcome.outcome === "SENT" ? "statusSent" : outcome.outcome === "RETRY" ? "statusRetry" : "statusFailed"] += 1;
-      }
-      if (counts.statusRetry) return;
-    }
+    const steps = await sendIfoodSteps(config, service,
+      { name: "claim_ifood_actions", args: { p_user_id: user.id, p_restaurant_id: restaurantId } }, "ifood-sync");
+    counts.statusSent = steps.sent; counts.statusRetry = steps.retry; counts.statusFailed = steps.failed;
   };
 
   const eventsError = await readEvents();

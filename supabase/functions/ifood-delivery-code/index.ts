@@ -9,7 +9,9 @@
 //   503 IFOOD_UNAVAILABLE / IFOOD_NOT_READY: nothing changed; try again with the same digits.
 //   502 IFOOD_REFUSED: iFood refused the call for another reason.
 //   409 RPM_*: the stop changed (cancelled, another courier, too many wrong codes…).
-// The code is never stored, logged or returned.
+// Steps 1-4 still queued are sent here first (the courier may have no panel or signal behind them).
+// The code is never stored or returned; when iFood refuses a call, the log keeps iFood's status and
+// message with the typed code replaced by ****.
 import {
   arrivedUrl,
   classifyArrival,
@@ -20,6 +22,7 @@ import {
   verifyCodeUrl,
 } from "../_shared/ifood.ts";
 import { ifood } from "../_shared/ifood-client.ts";
+import { refusal, sendIfoodSteps } from "../_shared/ifood-steps.ts";
 
 type DenoRuntime = {
   env: { get(name: string): string | undefined };
@@ -86,22 +89,34 @@ runtime.serve(async (request) => {
   };
 
   const begin = await service("begin_ifood_delivery_code", { p_user_id: user.id, p_delivery_id: deliveryId });
-  const started = begin.payload as Begin | null;
+  let started = begin.payload as Begin | null;
   if (!begin.ok || typeof started?.orderId !== "string") return refused(begin.payload);
+
+  // iFood takes arrivedAtDestination only after the courier, the pickup and the dispatch. Steps still
+  // queued (no app or panel sent them yet) are sent now, in order, then the stop is read again.
+  if (!started.verified && !started.arrivedSent && started.stepsPending) {
+    await sendIfoodSteps(config, service,
+      { name: "claim_ifood_route_actions", args: { p_user_id: user.id, p_route_id: started.routeId } }, "ifood-delivery-code");
+    const again = await service("begin_ifood_delivery_code", { p_user_id: user.id, p_delivery_id: deliveryId });
+    started = again.payload as Begin | null;
+    if (!again.ok || typeof started?.orderId !== "string") return refused(again.payload);
+    if (started.stepsPending) return reply(503, { error: "IFOOD_NOT_READY" });
+  }
+  const routeId = started.routeId;
   const finish = (outcome: "ARRIVED" | "WRONG" | "VERIFIED") =>
-    service("finish_ifood_delivery_code", { p_delivery_id: deliveryId, p_route_id: started.routeId, p_outcome: outcome });
+    service("finish_ifood_delivery_code", { p_delivery_id: deliveryId, p_route_id: routeId, p_outcome: outcome });
 
   if (!started.verified) {
-    // iFood takes arrivedAtDestination only after the courier, the pickup and the dispatch.
     if (!started.arrivedSent) {
-      if (started.stepsPending) return reply(503, { error: "IFOOD_NOT_READY" });
       let arrival: "DONE" | "RETRY" | "REFUSED";
       try {
         const response = await ifood(config, arrivedUrl(started.orderId), { method: "POST" });
-        await response.body?.cancel();
         arrival = classifyArrival(response.status);
+        if (arrival === "DONE") await response.body?.cancel();
+        else console.warn(`ifood-delivery-code: iFood arrivedAtDestination → ${await refusal(response)}`);
       } catch {
         arrival = "RETRY";
+        console.warn("ifood-delivery-code: iFood arrivedAtDestination → unreachable");
       }
       if (arrival === "RETRY") return reply(503, { error: "IFOOD_UNAVAILABLE" });
       if (arrival === "REFUSED") return reply(502, { error: "IFOOD_REFUSED" });
@@ -112,10 +127,13 @@ runtime.serve(async (request) => {
     try {
       const response = await ifood(config, verifyCodeUrl(started.orderId), verifyCodeRequest(code));
       const payload = response.ok ? await response.json().catch(() => null) : null;
-      if (!response.ok) await response.body?.cancel();
       verification = classifyVerification(response.status, payload);
+      // The function's log says why iFood refused, with the typed code hidden.
+      if (!response.ok) console.warn(`ifood-delivery-code: iFood verifyDeliveryCode → ${await refusal(response, code)}`);
+      else if (verification !== "VERIFIED") console.warn(`ifood-delivery-code: iFood verifyDeliveryCode → ${response.status} ${JSON.stringify(payload).slice(0, 200)}`);
     } catch {
       verification = "RETRY";
+      console.warn("ifood-delivery-code: iFood verifyDeliveryCode → unreachable");
     }
     if (verification === "WRONG") {
       await finish("WRONG");
