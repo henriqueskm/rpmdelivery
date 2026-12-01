@@ -20,7 +20,8 @@ painel (a cada 30 s, com o JWT do usuário) ──▶ Edge Function ifood-sync
 - **Cliente:** o iFood mascara o telefone (0800 + código). Ele vai em "contato do app" (`customer_contact`), **nunca** como celular. O RpmDelivery não manda WhatsApp nem link para cliente do iFood: os termos do iFood proíbem contato fora da plataforma, e o cliente acompanha pelo app do iFood.
 - **O que entra:** pedidos `DELIVERY` com `deliveredBy: MERCHANT`. Retirada no balcão e pedidos levados pelos entregadores do iFood ficam de fora.
 - **Endereço:** rua e número, complemento, bairro, referência e o ponto no mapa que o iFood manda.
-- **Observações:** começam com "iFood nº 1234", o número que a loja vê no gestor, seguido das observações do cliente.
+- **Nº do pedido:** o número do iFood (#4468), o mesmo que a loja vê no gestor.
+- **Observações:** o ponto de referência do endereço ("Ref.: perto da praça") e depois as observações do cliente.
 - **Pagamento:** se nada falta pagar, "Pago". Se falta, dinheiro (com troco), cartão ou Pix. Qualquer outra situação fica "não informado", sem chute.
 - **Prazo:** o horário de entrega que o iFood promete, se ficar entre 1 e 240 minutos. Senão vale o prazo padrão da loja.
 - **Avisos no painel:**
