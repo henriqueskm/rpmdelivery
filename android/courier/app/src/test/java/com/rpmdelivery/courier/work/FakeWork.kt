@@ -81,6 +81,19 @@ internal class FakeWork : CourierWorkRepository {
         farFromAddress?.let { if (position != null && !confirmFar) throw WorkProblem.fromServer("RPM_FAR_FROM_ADDRESS $it") }
         update(deliveryId, "DELIVERED")
     }
+    /** iFood's code for each stop that asked for one; [ifoodDown] answers nothing. */
+    val deliveryCodes = mutableMapOf<String, String>()
+    var ifoodDown = false
+    val codesTyped = mutableListOf<String>()
+    override suspend fun verifyDeliveryCode(requestId: String, deliveryId: String, code: String, position: GpsPoint?) {
+        requestIds += requestId
+        positions += position
+        codesTyped += code
+        record("ifood_delivery_code:$deliveryId")
+        if (ifoodDown) throw WorkProblem.refused(IFOOD_UNAVAILABLE)
+        if (deliveryCodes[deliveryId] != code) throw WorkProblem.refused(IFOOD_CODE_WRONG)
+        update(deliveryId, "DELIVERED")
+    }
     override suspend fun reportFailure(requestId: String, routeId: String, deliveryId: String, reason: FailureReason, notes: String) {
         requestIds += requestId
         record("report_delivery_failure:$deliveryId:${reason.name}:$notes")

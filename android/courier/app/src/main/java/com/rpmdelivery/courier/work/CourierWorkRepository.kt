@@ -38,6 +38,12 @@ interface CourierWorkRepository {
     suspend fun completeDelivery(requestId: String, routeId: String, deliveryId: String,
         position: GpsPoint? = null, confirmFar: Boolean = false)
     suspend fun reportFailure(requestId: String, routeId: String, deliveryId: String, reason: FailureReason, notes: String)
+    /**
+     * An iFood stop that asked for the customer's code (Edge Function ifood-delivery-code): iFood checks the
+     * [code] and, when it matches, the delivery is completed with [requestId]. Wrong code: IFOOD_CODE_WRONG.
+     * No answer from iFood or the internet: IFOOD_UNAVAILABLE (nothing changed, try again).
+     */
+    suspend fun verifyDeliveryCode(requestId: String, deliveryId: String, code: String, position: GpsPoint? = null)
     /** More than 300 m from the store: refused with RPM_FAR_FROM_STORE. */
     suspend fun arriveAtStore(routeId: String, position: GpsPoint? = null)
     /**
@@ -98,6 +104,11 @@ class WorkProblem(val safeMessage: String, val code: String? = null, val meters:
     }
 }
 
+/** The iFood delivery code did not match: the card stays open and clears the digits. */
+const val IFOOD_CODE_WRONG = "IFOOD_CODE_WRONG"
+/** iFood or the internet did not answer: the card keeps the digits for another try. */
+const val IFOOD_UNAVAILABLE = "IFOOD_UNAVAILABLE"
+
 object WorkCopy {
     const val GENERIC = "Não foi possível concluir. Tente novamente."
     const val UNEXPECTED = "O aplicativo recebeu uma resposta inesperada. Atualize e tente de novo."
@@ -121,6 +132,11 @@ object WorkCopy {
         "DELETE_UNAVAILABLE" -> "Não foi possível excluir a conta agora. Tente de novo mais tarde."
         "PHOTO_UNAVAILABLE" -> "Não foi possível salvar a foto agora. Confira a internet e tente de novo."
         "PHOTO_UNREADABLE" -> "Não foi possível abrir esta imagem. Escolha outra foto."
+        IFOOD_CODE_WRONG -> "Código não confere. Peça de novo ao cliente."
+        IFOOD_UNAVAILABLE -> "Sem resposta do iFood. Confira a internet e toque em Confirmar de novo."
+        "IFOOD_REFUSED" -> "O iFood não aceitou o código agora. Fale com a loja."
+        "RPM_IFOOD_CODE_LOCKED" -> "Muitas tentativas com código errado. Fale com a loja ou use \"Não consegui entregar\"."
+        "RPM_IFOOD_CODE_NOT_REQUESTED" -> "O iFood não pediu código para esta entrega. Atualize a rota."
         else -> GENERIC
     }
     fun far(code: String, meters: Int): String = if (code == WorkProblem.FAR_FROM_STORE)
@@ -178,6 +194,60 @@ class SupabaseCourierWork(
             put("p_reason", reason.name); put("p_notes", notes.trim().ifEmpty { null })
         })
     }
+    override suspend fun verifyDeliveryCode(requestId: String, deliveryId: String, code: String, position: GpsPoint?) {
+        val body = buildJsonObject {
+            put("deliveryId", deliveryId); put("requestId", requestId); put("code", code)
+            if (position != null) {
+                put("latitude", position.latitude); put("longitude", position.longitude)
+                position.accuracy?.let { put("accuracy", it) }
+            }
+        }.toString().toByteArray()
+        client.auth.awaitInitialization()
+        val token = client.auth.currentSessionOrNull()?.accessToken ?: throw WorkProblem.expired()
+        var (status, answer) = codeCall(token, body)
+        if (status == 401) {
+            // Expired access token: renew it once (under the gate, like the RPCs), then repeat.
+            val renewed = gate.withLock {
+                try { client.auth.refreshCurrentSession() }
+                catch (error: CancellationException) { throw error }
+                catch (_: Exception) { client.auth.clearSession(); throw WorkProblem.expired() }
+                client.auth.currentSessionOrNull()?.accessToken ?: throw WorkProblem.expired()
+            }
+            val retry = codeCall(renewed, body)
+            status = retry.first; answer = retry.second
+        }
+        when (status) {
+            in 200..299 -> return
+            401 -> { client.auth.clearSession(); throw WorkProblem.expired() }
+            422 -> throw WorkProblem.refused(IFOOD_CODE_WRONG)
+            409 -> throw WorkProblem.fromServer(answer)
+            502 -> throw WorkProblem.refused("IFOOD_REFUSED")
+            else -> throw WorkProblem.refused(IFOOD_UNAVAILABLE)
+        }
+    }
+
+    /** One POST to ifood-delivery-code. No connection counts as iFood not answering: the digits stay. */
+    private suspend fun codeCall(token: String, body: ByteArray): Pair<Int, String> = try {
+        withContext(Dispatchers.IO) {
+            val connection = URL("$projectUrl/functions/v1/ifood-delivery-code").openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "POST"
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 45_000
+                connection.doOutput = true
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                connection.setRequestProperty("apikey", publishableKey)
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(body) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                code to (stream?.bufferedReader()?.use { it.readText() }.orEmpty())
+            } finally { connection.disconnect() }
+        }
+    } catch (error: CancellationException) { throw error }
+    catch (_: IOException) { throw WorkProblem.refused(IFOOD_UNAVAILABLE) }
+
     override suspend fun arriveAtStore(routeId: String, position: GpsPoint?) {
         rpc("arrive_at_store", buildJsonObject { put("p_route_id", routeId); position(position) })
     }
@@ -398,6 +468,7 @@ class UnconfiguredWork : CourierWorkRepository {
     override suspend fun completeDelivery(requestId: String, routeId: String, deliveryId: String,
         position: GpsPoint?, confirmFar: Boolean) = refuse()
     override suspend fun reportFailure(requestId: String, routeId: String, deliveryId: String, reason: FailureReason, notes: String) = refuse()
+    override suspend fun verifyDeliveryCode(requestId: String, deliveryId: String, code: String, position: GpsPoint?) = refuse()
     override suspend fun arriveAtStore(routeId: String, position: GpsPoint?) = refuse()
     override suspend fun arriveForShift(position: GpsPoint?, auto: Boolean) = refuse()
     override suspend fun recordLocations(routeId: String, points: List<GpsPoint>) = refuse()

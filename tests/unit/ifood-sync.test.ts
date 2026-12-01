@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionRequest, classifyActionResponse, contactFor, orderToImport, parseEvents, parseToken, paymentFor, planEvents,
+  actionRequest, arrivedUrl, classifyActionResponse, classifyArrival, classifyVerification, contactFor, isDeliveryCode,
+  verifyCodeRequest, verifyCodeUrl, orderToImport, parseEvents, parseToken, paymentFor, planEvents,
   readIfoodConfig, tokenRequest, workerPhone,
 } from "../../supabase/functions/_shared/ifood.ts";
 import { readSyncAnswer, syncAlerts } from "../../lib/ifood/sync.ts";
@@ -37,7 +38,7 @@ test("eventos: pedidos novos para trazer e cancelados; outra loja é ignorada", 
     "lixo",
   ]);
   assert.equal(events.length, 6);
-  assert.deepEqual(planEvents(events, MERCHANT), { toImport: ["o1"], cancelled: ["o2", "o3"] });
+  assert.deepEqual(planEvents(events, MERCHANT), { toImport: ["o1"], cancelled: ["o2", "o3"], codeRequested: [] });
   assert.deepEqual(parseEvents(null), []);
 });
 
@@ -158,4 +159,35 @@ test("andamento: 2xx e 409 (iFood já tinha) estão feitos; 429/5xx tentam de no
   assert.deepEqual(classifyActionResponse(503), { outcome: "RETRY", error: "HTTP 503" });
   assert.deepEqual(classifyActionResponse(422), { outcome: "FAILED", error: "HTTP 422" });
   assert.deepEqual(classifyActionResponse(404), { outcome: "FAILED", error: "HTTP 404" });
+});
+
+test("código de entrega: DDCR marca o pedido; pedido cancelado no mesmo lote não pede código", () => {
+  const events = parseEvents([
+    { id: "e1", code: "DDCR", fullCode: "DELIVERY_DROP_CODE_REQUESTED", orderId: "o1", merchantId: MERCHANT },
+    { id: "e2", fullCode: "DELIVERY_DROP_CODE_REQUESTED", orderId: "o2", merchantId: MERCHANT },
+    { id: "e3", code: "DDCR", orderId: "o2", merchantId: MERCHANT },
+    { id: "e4", code: "DDCR", orderId: "o3", merchantId: MERCHANT },
+    { id: "e5", code: "CAN", orderId: "o3", merchantId: MERCHANT },
+    { id: "e6", code: "DDCR", orderId: "o4", merchantId: "outra" },
+  ]);
+  assert.deepEqual(planEvents(events, MERCHANT).codeRequested, ["o1", "o2"]);
+});
+
+test("código de entrega: 4 dígitos, chegada antes e a resposta do iFood", () => {
+  assert.equal(isDeliveryCode("0123"), true);
+  for (const bad of ["123", "12345", "12a4", " 1234", 1234, null]) assert.equal(isDeliveryCode(bad), false);
+  assert.equal(arrivedUrl("abc"), "https://merchant-api.ifood.com.br/logistics/v1.0/orders/abc/arrivedAtDestination");
+  assert.equal(verifyCodeUrl("a/b"), "https://merchant-api.ifood.com.br/logistics/v1.0/orders/a%2Fb/verifyDeliveryCode");
+  assert.deepEqual(verifyCodeRequest("9999"), { method: "POST", headers: { "content-type": "application/json" }, body: "{\"code\":\"9999\"}" });
+  assert.equal(classifyArrival(202), "DONE");
+  assert.equal(classifyArrival(409), "DONE");
+  assert.equal(classifyArrival(503), "RETRY");
+  assert.equal(classifyArrival(400), "REFUSED");
+  assert.equal(classifyVerification(200, { success: true }), "VERIFIED");
+  assert.equal(classifyVerification(200, { success: false }), "WRONG");
+  assert.equal(classifyVerification(422, null), "WRONG");
+  assert.equal(classifyVerification(200, null), "RETRY");
+  assert.equal(classifyVerification(429, null), "RETRY");
+  assert.equal(classifyVerification(500, null), "RETRY");
+  assert.equal(classifyVerification(404, null), "REFUSED");
 });

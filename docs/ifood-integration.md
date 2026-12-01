@@ -90,13 +90,54 @@ Migration `20261211120000_ifood_status.sql`. O iFood acompanha a entrega própri
 - **Prazo:** um passo parado há mais de 6 horas é descartado (`EXPIRED`).
 - **Dados do motoboy:** o celular sai do cadastro dele, no formato DDD + número (`11912340071`). Ninguém lê a fila pela API. A política de privacidade (`/privacidade`) diz que nome e celular do motoboy vão para o iFood em pedidos do iFood.
 
+## Fase 3: o código de entrega
+
+Migration `20261212120000_ifood_delivery_code.sql`, Edge Function nova `ifood-delivery-code` e uma versão nova do app do motoboy.
+
+Quando o pedido exige, o iFood manda o evento `DELIVERY_DROP_CODE_REQUESTED` (`DDCR`). O cliente lê 4 números no app do iFood e o motoboy digita. Sem isso o pedido fica "entrega pendente" no iFood.
+
+```
+painel (a cada 30 s) ──▶ ifood-sync: DDCR → mark_ifood_code_requested (private.ifood_delivery_codes)
+app do motoboy ──▶ get_courier_route: a parada traz codeRequired
+motoboy toca "Digitar código de entrega", digita e confirma ──▶ Edge Function ifood-delivery-code (JWT do motoboy)
+   begin_ifood_delivery_code: é o motoboy da rota em andamento, é a parada atual, o iFood pediu código
+   POST arrivedAtDestination (se ainda não foi; o passo 5 fica SENT e o ifood-sync não manda de novo)
+   POST verifyDeliveryCode {"code":"9999"}
+   aceito → complete_delivery como o motoboy (a parada fica Entregue, como no deslize)
+```
+
+- **No app:** na parada que pede código, o botão verde **"Digitar código de entrega"** fica no lugar do deslize "Entregue", do mesmo tamanho. "Não consegui entregar" continua onde estava. Pedidos sem código seguem iguais.
+- **O card:** abre no meio da tela, com o fundo escurecido (não sobe de baixo: a lista da rota já usa esse gesto). Título "Código de entrega do iFood", 4 quadrados grandes, teclado numérico abrindo sozinho, **Confirmar** e **Cancelar**. Voltar ou tocar fora não fecha: só Cancelar.
+- **Código errado** (`{"success":false}` ou 422): o card continua aberto, apaga os números e diz "Código não confere. Peça de novo ao cliente."
+- **Sem internet ou iFood fora** (rede, 429, 5xx): mantém os números e diz para tocar em Confirmar de novo. Nada foi marcado.
+- **Passos 1 a 4 ainda na fila** (o painel ainda não mandou a saída ao iFood): a função não manda a chegada fora de ordem e pede para tentar de novo em instantes.
+- **10 códigos errados** na mesma parada: a parada recusa novas tentativas (um código de 4 números não pode ser chutado). O motoboy fala com a loja ou usa "Não consegui entregar".
+- **Resposta perdida:** o código aceito fica registrado antes de marcar a entrega. Repetir só conclui a entrega, com o mesmo pedido de "Entregue" (nunca duas vezes).
+- **Distância:** o código prova que o motoboy estava na porta, então a entrega é aceita mesmo com o GPS longe do pino; a loja continua vendo a distância.
+- **Privacidade:** o código não é gravado nem registrado em log. O motoboy continua sem ver telefone ou contato do cliente. A tabela `private.ifood_delivery_codes` e as funções novas não são acessíveis pela API (só as Edge Functions, com `service_role`).
+- **App antigo:** sem a versão nova, o motoboy continua vendo "Entregue". O banco não bloqueia: o pedido ficaria pendente no iFood como antes, até o motoboy atualizar o app.
+
+### Publicar a fase 3 (feito por você)
+
+1. Aplique a migration `20261212120000_ifood_delivery_code.sql` (com autorização).
+2. Publique as duas funções, na pasta do projeto:
+
+   ```bash
+   npx supabase functions deploy ifood-sync --workdir .
+   npx supabase functions deploy ifood-delivery-code --workdir .
+   ```
+
+3. Gere e publique a versão nova do app do motoboy.
+4. Teste com um pedido de teste que peça código: inicie a rota, espere a parada mostrar "Digitar código de entrega", digite um código errado e depois o certo.
+
 ## Ainda não verificado
 
 - **Envio real dos passos ao iFood:** testado contra a documentação, com testes de unidade e de banco. A primeira rota de verdade com um pedido de teste vai confirmar.
 - **Pedido ainda não confirmado no gestor:** se a loja não aceitou o pedido no gestor do iFood, o `assignDriver` pode ser recusado. O painel avisa.
+- **Quando o DDCR chega:** a fase 3 supõe que o iFood avisa o código **antes** do motoboy chegar (depois do `dispatch`). Se o iFood só mandar o DDCR depois do `arrivedAtDestination`, o motoboy já terá deslizado "Entregue" e o pedido fica pendente no iFood, como no pedido 4425. O primeiro teste real responde isso.
+- **Formato da resposta do `verifyDeliveryCode`:** seguimos a documentação (`{"success":true|false}`, 422 para código errado). Uma resposta 2xx sem `success` é tratada como "tente de novo".
 
 ## Próximas fases
 
-1. **Código de entrega** (`DELIVERY_DROP_CODE_REQUESTED`, obrigatório quando o iFood pede): um campo no app do motoboy antes de "Entregue", com nova tentativa no erro 422. Exige uma versão nova do app.
-2. **Homologação:** chamado "Solicitação de Homologação - Logistics API" e sessão ao vivo com o iFood.
-3. **Vínculo de lojas** sem o operador editar o segredo, quando houver mais de uma loja real.
+1. **Homologação:** chamado "Solicitação de Homologação - Logistics API" e sessão ao vivo com o iFood.
+2. **Vínculo de lojas** sem o operador editar o segredo, quando houver mais de uma loja real.

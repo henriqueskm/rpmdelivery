@@ -33,6 +33,8 @@ data class WorkState(
     val invite: InviteCard? = null,
     /** "Entregue" far from the address: the courier confirms or not. */
     val farPrompt: FarPrompt? = null,
+    /** The iFood delivery code card, open over the route. */
+    val codePrompt: CodePrompt? = null,
     /** Meu cadastro: the courier's photo (JPEG), read when the section opens; null without one. */
     val photo: ByteArray? = null,
     val photoLoading: Boolean = false,
@@ -44,6 +46,18 @@ data class WorkState(
 
 /** The question shown when "entregue" comes from too far: who the delivery is for and how far the phone was. */
 data class FarPrompt(val customerName: String, val meters: Int)
+
+/**
+ * "Código de entrega do iFood": [sending] while iFood checks it; [error] why the last try failed;
+ * [cleared] goes up each time the digits must be erased (a wrong code), so the card starts over.
+ */
+data class CodePrompt(
+    val deliveryId: String,
+    val customerName: String,
+    val sending: Boolean = false,
+    val error: String? = null,
+    val cleared: Int = 0,
+)
 
 /**
  * The side menu. [Home] follows the courier's moment: invite, stores, line or route.
@@ -295,6 +309,56 @@ class WorkController(
         completeDelivery(route, stop, position, confirmFar = true)
     }
     fun cancelFarDelivery() { farContext = null; mutable.update { it.copy(farPrompt = null) } }
+    /** "Digitar código de entrega": opens the card for the stop the courier is at. */
+    fun openDeliveryCode(stop: Stop) {
+        if (mutable.value.busy || !stop.codeRequired) return
+        mutable.update { it.copy(codePrompt = CodePrompt(stop.deliveryId, stop.customerName), message = null, notice = null) }
+    }
+    /** "Cancelar": back to the route, nothing marked. Not while iFood is checking. */
+    fun cancelDeliveryCode() {
+        if (mutable.value.codePrompt?.sending == true) return
+        mutable.update { it.copy(codePrompt = null) }
+    }
+
+    /**
+     * "Confirmar": iFood checks the 4 digits; when they match the delivery is completed. A wrong code keeps
+     * the card open and erases the digits; no answer keeps the digits for another try. The same request
+     * id as "Entregue" is reused until it works, so a lost answer never completes twice.
+     */
+    fun submitDeliveryCode(code: String, position: GpsPoint? = null) {
+        val prompt = mutable.value.codePrompt ?: return
+        if (mutable.value.busy || prompt.sending || code.length != 4 || !code.all(Char::isDigit)) return
+        mutable.update { it.copy(busy = true, codePrompt = prompt.copy(sending = true, error = null)) }
+        scope.launch {
+            val key = "complete:${prompt.deliveryId}"
+            val requestId = requestIds.getOrPut(key) { UUID.randomUUID().toString() }
+            var expired = false
+            var done = false
+            try {
+                repository.verifyDeliveryCode(requestId, prompt.deliveryId, code, position)
+                requestIds.remove(key)
+                done = true
+                mutable.update { it.copy(codePrompt = null, notice = "Entrega concluída.") }
+                mutable.value.home?.route?.routeId?.let(::notifyCustomers)
+            } catch (error: CancellationException) { throw error }
+            catch (error: WorkProblem) {
+                expired = error.expired
+                mutable.update {
+                    when {
+                        expired -> it
+                        error.code == IFOOD_CODE_WRONG -> it.copy(codePrompt = prompt.copy(error = error.safeMessage, cleared = prompt.cleared + 1))
+                        error.code == IFOOD_UNAVAILABLE || error.network -> it.copy(codePrompt = prompt.copy(error = error.safeMessage))
+                        // The stop changed (cancelled, too many tries…): back to the route, which says why.
+                        else -> { done = true; it.copy(codePrompt = null, message = error.safeMessage) }
+                    }
+                }
+            } catch (_: Exception) {
+                mutable.update { it.copy(codePrompt = prompt.copy(error = WorkCopy.GENERIC)) }
+            } finally { mutable.update { it.copy(busy = false) } }
+            if (expired) expire() else if (done) load(afterCommand = true)
+        }
+    }
+
     fun reportFailure(route: CourierRoute, stop: Stop, reason: FailureReason, notes: String) =
         act("Ocorrência enviada. A loja decide o que fazer com este pedido.") {
             once("failure:${stop.deliveryId}:${stop.attempts}") {
@@ -371,7 +435,9 @@ class WorkController(
                 // On the way back the route closed without a swipe: the GPS saw the courier at the store.
                 val arrivedByGps = !afterCommand && it.home?.route?.status == "RETURNING" &&
                     shown.route?.routeId != it.home?.route?.routeId
-                it.copy(home = shown, loading = false, offline = false,
+                // The card belongs to the stop the courier is at; once it is not the next one, it closes.
+                val prompt = it.codePrompt?.takeIf { p -> p.sending || shown.route?.nextDeliveryId == p.deliveryId }
+                it.copy(home = shown, loading = false, offline = false, codePrompt = prompt,
                     message = if (stale) null else it.message,
                     notice = if (arrivedByGps) ARRIVED_BY_GPS else if (stale) null else it.notice)
             }

@@ -6,21 +6,18 @@
 import {
   ACK_URL,
   POLLING_URL,
-  TOKEN_URL,
   actionRequest,
   classifyActionResponse,
   isTransient,
   orderToImport,
   orderUrl,
   parseEvents,
-  parseToken,
   planEvents,
   readIfoodConfig,
-  tokenRequest,
   type ActionOutcome,
   type ClaimedAction,
-  type IfoodConfig,
 } from "../_shared/ifood.ts";
+import { ifood } from "../_shared/ifood-client.ts";
 
 type DenoRuntime = {
   env: { get(name: string): string | undefined };
@@ -34,38 +31,8 @@ const CORS = {
   "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
   "access-control-allow-methods": "POST, OPTIONS",
 };
-const TIMEOUT = 10_000;
-
 function reply(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, "content-type": "application/json" } });
-}
-
-// The token lives as long as this instance (about 6 h at iFood; renewed 5 min early or after a 401).
-let cached: { token: string; expiresAt: number } | null = null;
-
-async function ifoodToken(config: IfoodConfig, renew = false): Promise<string | null> {
-  if (!renew && cached && cached.expiresAt > Date.now()) return cached.token;
-  cached = null;
-  const response = await fetch(TOKEN_URL, { ...tokenRequest(config), signal: AbortSignal.timeout(TIMEOUT) });
-  cached = response.ok ? parseToken(await response.json().catch(() => null), Date.now()) : null;
-  if (!response.ok) await response.body?.cancel();
-  return cached?.token ?? null;
-}
-
-/** An iFood call with the token; one renewal and retry on 401. */
-async function ifood(config: IfoodConfig, url: string, init: RequestInit = {}): Promise<Response> {
-  for (const renew of [false, true]) {
-    const token = await ifoodToken(config, renew);
-    if (!token) return new Response(null, { status: 401 });
-    const response = await fetch(url, {
-      ...init,
-      headers: { ...(init.headers as Record<string, string> | undefined), authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(TIMEOUT),
-    });
-    if (response.status !== 401 || renew) return response;
-    await response.body?.cancel();
-  }
-  throw new Error("unreachable");
 }
 
 runtime.serve(async (request) => {
@@ -113,7 +80,7 @@ runtime.serve(async (request) => {
   if (claimed !== true) return reply(200, { linked: true, polled: false });
 
   const counts = { linked: true, polled: true, events: 0, imported: 0, known: 0, skipped: 0, failed: 0, retry: 0, cancelled: 0,
-    cancelledOnRoute: 0, statusSent: 0, statusRetry: 0, statusFailed: 0 };
+    cancelledOnRoute: 0, statusSent: 0, statusRetry: 0, statusFailed: 0, codeRequested: 0 };
   const service = async (name: string, args: Record<string, unknown>) => {
     const response = await fetch(`${baseUrl}/rest/v1/rpc/${name}`, {
       method: "POST",
@@ -212,6 +179,16 @@ runtime.serve(async (request) => {
     if (result.ok) counts.cancelled += 1;
     else if (result.payload?.message === "RPM_ORDER_NOT_CANCELLABLE") counts.cancelledOnRoute += 1;
     else { keep.add(orderId); counts.retry += 1; }
+  }
+
+  // Phase 3: iFood wants the customer's code at the door. Recorded for the courier's app; kept
+  // unacknowledged when it could not be recorded, so it comes back on the next read.
+  if (plan.codeRequested.length) {
+    const marked = await service("mark_ifood_code_requested", {
+      p_user_id: user.id, p_restaurant_id: restaurantId, p_order_ids: plan.codeRequested,
+    });
+    if (marked.ok) counts.codeRequested += typeof marked.payload === "number" ? marked.payload : 0;
+    else for (const orderId of plan.codeRequested) { keep.add(orderId); counts.retry += 1; }
   }
 
   // Never another store's events: acknowledged here, that store would never see them.
