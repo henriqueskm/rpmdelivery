@@ -83,6 +83,7 @@ test("cliente conversa com o entregador: abre com a mensagem nova, ✓ enviada, 
   await conversation.getByRole("button", { name: "Fechar conversa" }).click();
   await expect(conversation).toBeHidden();
   await expect(page.getByRole("button", { name: /^Conversar com João, o entregador/ })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("tracking-chat-button.png"), fullPage: true });
 
   // Phone width: nothing scrolls sideways.
   await page.setViewportSize({ width: 360, height: 760 });

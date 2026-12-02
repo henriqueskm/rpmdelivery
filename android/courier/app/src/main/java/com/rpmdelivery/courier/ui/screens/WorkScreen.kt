@@ -87,8 +87,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Badge
-import com.rpmdelivery.courier.work.CustomerChatSummary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -226,8 +224,6 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
             dismiss = work::dismissInvite,
             retry = work::retryInvite,
         ),
-        customerChat = { stop -> state.customerChat(stop.deliveryId) },
-        openCustomerChat = { stop -> work.openCustomerChat(stop.deliveryId) },
     )
     if (scanning) InviteScanner(onInvite = { code -> scanning = false; work.receiveInvite(code) }, onClose = { scanning = false })
     // "Entregue" far from the address: confirm only if it really was delivered; the store sees the distance.
@@ -389,7 +385,8 @@ fun WorkHeader(work: WorkController, onMenu: () -> Unit) {
             if (today != null && state.home?.shift != null && !state.historyOpen) EarningsPill(today, work::openHistory)
         }
         // Same width as the ☰, so the middle stays centered. With a shift: the conversation with the store.
-        if (state.home?.shift != null) ChatButton(state.chatUnread, work::openChat) else Spacer(Modifier.size(48.dp))
+        if (state.home?.shift != null) ChatButton(state.chatUnread, work::openConversations, customers = state.hasCustomers)
+        else Spacer(Modifier.size(48.dp))
     }
 }
 
@@ -446,9 +443,6 @@ class WorkActions(
     val navigate: (String) -> Unit,
     val dial: (String) -> Unit,
     val invite: InviteActions = InviteActions(),
-    /** The customer conversation of a stop (null: none, as for iFood), and opening it. */
-    val customerChat: (Stop) -> CustomerChatSummary? = { null },
-    val openCustomerChat: (Stop) -> Unit = {},
 )
 
 /** A store's invite: read its QR Code, type its code, then ask that store for a link. */
@@ -982,7 +976,6 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                             NavigationButton("Abrir navegação", "Google Maps, Waze ou o aplicativo de mapas instalado") {
                                 actions.navigate(mapQuery(next.latitude, next.longitude, stopSearch(next.address, next.neighborhood)))
                             }
-                            actions.customerChat(next)?.let { chat -> CustomerChatButton(chat.unread) { actions.openCustomerChat(next) } }
                             // Every delivery still ahead in one Google Maps trip, in the route's order.
                             routeDirections(route)?.let { directions ->
                                 TextButton(onClick = { actions.navigate(directions) }, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -1015,23 +1008,6 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                 TextButton(onClick = { actions.dial(phone) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ligar para a loja") }
             }
         }
-    }
-}
-
-/** "Falar com o cliente": the conversation with this stop's customer, with what they sent unseen. */
-@Composable
-private fun CustomerChatButton(unread: Int, onOpen: () -> Unit) {
-    val label = when (unread) {
-        0 -> "Falar com o cliente"
-        1 -> "Falar com o cliente, 1 mensagem nova"
-        else -> "Falar com o cliente, $unread mensagens novas"
-    }
-    OutlinedButton(onClick = onOpen, shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = label }) {
-        Icon(painterResource(R.drawable.chat_bubble), contentDescription = null, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.size(10.dp))
-        Text("Falar com o cliente", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        if (unread > 0) Badge(containerColor = Green, contentColor = Color.White) { Text(if (unread > 9) "9+" else "$unread") }
     }
 }
 

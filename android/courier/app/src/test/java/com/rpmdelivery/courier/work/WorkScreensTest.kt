@@ -468,11 +468,19 @@ class WorkScreensTest {
         swipe("Deslize para iniciar a rota")
         fake.customerSays("d-1", "Pode deixar na portaria"); reload()
 
-        // On the stop: "Falar com o cliente" with what they sent.
-        val talk = compose.onNodeWithContentDescription("Falar com o cliente, 1 mensagem nova").performScrollTo()
-            .assertHeightIsAtLeast(56.dp)
+        // No button on the stop: the conversations button on the top line counts what the customer sent.
+        compose.onNodeWithContentDescription("Falar com o cliente", substring = true).assertDoesNotExist()
+        val conversations = compose.onNodeWithContentDescription("Conversas com a loja e os clientes, 1 mensagem nova")
+            .assertHeightIsAtLeast(48.dp)
         captureEvidence(compose, "work-customer-chat-00-stop-390")
-        talk.performClick()
+        // On the street it opens on "Clientes": the route's customers, with what waits.
+        conversations.performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Clientes, 1 mensagem nova").assertIsSelected()
+        compose.onNodeWithContentDescription("Loja").assertIsNotSelected()
+        val row = compose.onNodeWithContentDescription("Pode deixar na portaria", substring = true).assertHeightIsAtLeast(64.dp)
+        captureEvidence(compose, "work-customer-chat-00-list-390")
+        row.performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Conversa com o cliente").assertIsDisplayed()
         compose.onNodeWithContentDescription("Cliente: Pode deixar na portaria", substring = true).assertIsDisplayed()
@@ -503,8 +511,15 @@ class WorkScreensTest {
             assertEquals(1, fake.customerMessages["d-1"]!!.count { it.body == "Estou no portão azul" })
         } finally { Motion.record(0f, atMillis = 0) }
 
+        // "‹ Voltar" goes back to the customers; "Loja" is the shift's conversation; out again, the route.
         compose.onNodeWithText("‹ Voltar").performClick()
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Falar com o cliente").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Clientes").assertIsSelected()
+        compose.onNodeWithContentDescription("Loja").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Nenhuma mensagem ainda. Fale com a loja por aqui.").assertIsDisplayed()
+        compose.onNodeWithText("‹ Voltar").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Conversas com a loja e os clientes").assertIsDisplayed()
     }
 }

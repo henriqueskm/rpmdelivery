@@ -2,6 +2,11 @@ package com.rpmdelivery.courier.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import com.rpmdelivery.courier.work.CourierRoute
+import com.rpmdelivery.courier.work.CustomerChatSummary
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,13 +79,17 @@ import com.rpmdelivery.courier.work.Tick
 import com.rpmdelivery.courier.work.WorkController
 import com.rpmdelivery.courier.work.chatLines
 
-/** "Loja" on the top line: opens the conversation; the badge counts what the store sent unseen. */
+/**
+ * The conversations on the top line. Off the street, the store's; on the street, also the route's
+ * customers ([customers]). The badge counts what the store and the customers sent unseen.
+ */
 @Composable
-fun ChatButton(unread: Int, onOpen: () -> Unit) {
+fun ChatButton(unread: Int, onOpen: () -> Unit, customers: Boolean = false) {
+    val name = if (customers) "Conversas com a loja e os clientes" else "Conversar com a loja"
     val label = when (unread) {
-        0 -> "Conversar com a loja"
-        1 -> "Conversar com a loja, 1 mensagem nova"
-        else -> "Conversar com a loja, $unread mensagens novas"
+        0 -> name
+        1 -> "$name, 1 mensagem nova"
+        else -> "$name, $unread mensagens novas"
     }
     IconButton(onClick = onOpen, modifier = Modifier.size(48.dp).semantics { contentDescription = label }) {
         BadgedBox(badge = {
@@ -106,14 +115,17 @@ fun ChatScreen(work: WorkController) {
         work.setShown(true)
         onDispose { work.setShown(false) }
     }
-    BackHandler(onBack = work::closeChat)
+    BackHandler(onBack = work::backFromChat)
     val view = state.chat
     val customerId = state.customerChatId
     val customer = customerId != null
+    // On the street: "Loja" and "Clientes" tabs; inside one customer, "‹ Voltar" goes back to the list.
+    val tabs = state.hasCustomers && !customer
+    val listing = tabs && state.customerList
     val lines = remember(view, state.outbox) { chatLines(view, state.outbox) }
     // On screen, a new message needs no notification.
-    LaunchedEffect(view?.messages?.size, customer) {
-        if (customer) ShiftNotifications.cancelCustomerChat(context) else ShiftNotifications.cancelChat(context)
+    LaunchedEffect(view?.messages?.size, customer, listing) {
+        if (customer) ShiftNotifications.cancelCustomerChat(context) else if (!listing) ShiftNotifications.cancelChat(context)
     }
     // Riding or stopped, from the route's GPS: read again every 2 s.
     var moving by remember { mutableStateOf(Motion.moving()) }
@@ -127,18 +139,34 @@ fun ChatScreen(work: WorkController) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = work::closeChat, modifier = Modifier.heightIn(min = 48.dp)) { Text("‹ Voltar", fontSize = 16.sp) }
+                TextButton(onClick = work::backFromChat, modifier = Modifier.heightIn(min = 48.dp)) { Text("‹ Voltar", fontSize = 16.sp) }
+                val storeName = state.home?.shift?.restaurantName
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                    Text(if (customer) view?.storeName?.ifBlank { null } ?: stopName ?: "Cliente"
-                        else view?.storeName?.ifBlank { null } ?: state.home?.shift?.restaurantName ?: "Loja",
+                    Text(when {
+                            customer -> view?.storeName?.ifBlank { null } ?: stopName ?: "Cliente"
+                            tabs -> "Conversas"
+                            else -> view?.storeName?.ifBlank { null } ?: storeName ?: "Loja"
+                        },
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         modifier = Modifier.semantics { heading() })
-                    Text(if (customer) "Conversa com o cliente" else "Conversa do turno", style = MaterialTheme.typography.bodySmall,
+                    Text(when {
+                            customer -> "Conversa com o cliente"
+                            tabs -> storeName ?: "Loja e clientes da rota"
+                            else -> "Conversa do turno"
+                        }, style = MaterialTheme.typography.bodySmall, maxLines = 1,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (tabs) ChatTabs(customers = listing, storeUnread = state.storeUnread, customerUnread = state.customerUnread,
+                onStore = work::openChat, onCustomers = work::openCustomers)
+            else HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (state.offline) Notice("Sem internet. As mensagens ficam com o relógio e saem sozinhas quando voltar.", SoftCoral)
+
+            if (listing) {
+                CustomerList(state.home?.customerChats.orEmpty(), state.home?.route, Modifier.weight(1f).fillMaxWidth(),
+                    onOpen = work::openCustomerChat)
+                return@Column
+            }
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
@@ -180,6 +208,82 @@ private fun Notice(text: String, color: Color) {
     Text(text, style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.fillMaxWidth().background(color).padding(horizontal = 16.dp, vertical = 10.dp)
             .semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+private fun unreadLabel(name: String, unread: Int) = when (unread) {
+    0 -> name
+    1 -> "$name, 1 mensagem nova"
+    else -> "$name, $unread mensagens novas"
+}
+
+@Composable
+private fun UnreadBadge(unread: Int) {
+    if (unread > 0) Badge(containerColor = Green, contentColor = Color.White) { Text(if (unread > 9) "9+" else "$unread") }
+}
+
+/** On the street: "Loja" (the shift's conversation) and "Clientes" (the route's customers), each with what waits. */
+@Composable
+private fun ChatTabs(customers: Boolean, storeUnread: Int, customerUnread: Int, onStore: () -> Unit, onCustomers: () -> Unit) {
+    PrimaryTabRow(selectedTabIndex = if (customers) 1 else 0, containerColor = MaterialTheme.colorScheme.background) {
+        listOf(Triple("Loja", storeUnread, onStore), Triple("Clientes", customerUnread, onCustomers)).forEachIndexed { index, (name, unread, open) ->
+            Tab(selected = (index == 1) == customers, onClick = open,
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = unreadLabel(name, unread) }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(vertical = 12.dp)) {
+                    Text(name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    UnreadBadge(unread)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * "Clientes": the route's customers in the route's order, the next stop marked. What a customer sent
+ * unseen shows under the name with the badge; a delivery that ended stays readable until "Fechar o dia".
+ */
+@Composable
+private fun CustomerList(chats: List<CustomerChatSummary>, route: CourierRoute?, modifier: Modifier, onOpen: (String) -> Unit) {
+    val stops = route?.stops.orEmpty()
+    val ordered = chats.sortedBy { chat -> stops.indexOfFirst { it.deliveryId == chat.deliveryId }.let { if (it < 0) Int.MAX_VALUE else it } }
+    LazyColumn(modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp)) {
+        items(ordered, key = { it.deliveryId }) { chat ->
+            val stop = stops.find { it.deliveryId == chat.deliveryId }
+            val name = stop?.customerName ?: "Cliente"
+            val next = route?.nextDeliveryId == chat.deliveryId
+            val detail = when {
+                chat.unread > 0 && chat.lastBody != null -> chat.lastBody
+                !chat.open -> "Entrega encerrada. Só leitura."
+                else -> stop?.address ?: ""
+            }
+            val tag = when { next -> ", próxima parada"; !chat.open -> ", entrega encerrada"; else -> "" }
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                .clickable { onOpen(chat.deliveryId) }
+                .clearAndSetSemantics { contentDescription = unreadLabel("${stop?.sequence?.let { "${it}ª entrega, " }.orEmpty()}$name$tag", chat.unread) +
+                    (if (chat.unread > 0 && chat.lastBody != null) ": ${chat.lastBody}" else "") }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stop?.sequence?.let { "${it}º" } ?: "", style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(min = 28.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            modifier = Modifier.weight(1f, fill = false))
+                        if (next) Text("Próxima", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+                            modifier = Modifier.background(SoftGreen, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+                    }
+                    Text(detail, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        fontWeight = if (chat.unread > 0) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (chat.unread > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                UnreadBadge(chat.unread)
+            }
+            HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        }
+    }
 }
 
 @Composable
