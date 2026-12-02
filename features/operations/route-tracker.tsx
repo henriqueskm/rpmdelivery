@@ -4,6 +4,7 @@ import { CopyTrackingLink } from "./copy-tracking-link";
 import { RoutesMap, type MapCourier, type MapStop } from "./routes-map";
 import { clockTime } from "./deadlines";
 import { DeadlineButton } from "./deadline-view";
+import { IfoodProgressLine } from "./order-card";
 import { distanceLabel, farDeliveries, stopView } from "./routes-panel";
 import { pendingIssues } from "./issue-presentation";
 import { DEMO_STORE_ACTOR, deliveryEligible } from "./issue-types";
@@ -200,6 +201,7 @@ function Stop({ route, order: o, view, now, onIssues, onDeadline, onCommand, liv
         <span className="ops-tracker-customer" dir="auto">{o.customer}</span>
         {!view?.settled && !failed && <DeadlineButton order={o} now={now} onEdit={onDeadline && (() => onDeadline(o.id))} />}
         {o.farMeters !== undefined && <span className="ops-route-far">! Entregue a {distanceLabel(o.farMeters)} do endereço</span>}
+        <IfoodProgressLine progress={o.ifood} />
         {failed && <button type="button" className="ops-tracker-decide" onClick={onIssues}>Decidir ocorrência #{o.reference}</button>}
         {!view?.settled && !preparing && <span className="ops-tracker-link">
           <CopyTrackingLink token={o.trackingToken} reference={o.reference} className="ops-link-button" /></span>}
