@@ -40,7 +40,17 @@ data class WorkState(
     val photoLoading: Boolean = false,
     /** Sending or removing the photo. */
     val photoSaving: Boolean = false,
+    /** The conversation with the store, open in full screen over the work. */
+    val chatOpen: Boolean = false,
+    /** Read only while it is open; null before the first read or without an open shift. */
+    val chat: ChatView? = null,
+    /** The last read of the conversation failed (the screen keeps what it had). */
+    val chatFailed: Boolean = false,
+    /** Messages typed here that the server has not confirmed: the clock, or why it refused them. */
+    val outbox: List<Outgoing> = emptyList(),
 ) {
+    /** Store messages the courier has not seen: the badge on "Loja". */
+    val chatUnread: Int get() = if (chatOpen) 0 else home?.chat?.unread ?: 0
     val historyOpen: Boolean get() = section == Section.Earnings
 }
 
@@ -96,7 +106,7 @@ class WorkController(
     /** Request ids of commands that may have reached the server; reused on retry so nothing is applied twice. */
     private val requestIds = mutableMapOf<String, String>()
 
-    fun setForeground(value: Boolean) { foreground = value; sync() }
+    fun setForeground(value: Boolean) { foreground = value; sync(); presence() }
     fun setShown(value: Boolean) { shown = value; sync() }
     private fun sync() {
         if (foreground && shown) {
@@ -110,7 +120,96 @@ class WorkController(
 
     fun refresh() { scope.launch { load() } }
     /** A new account starts from an empty screen. An invite that arrived before signing in waits for it. */
-    fun clear() { requestIds.clear(); mutable.value = WorkState(invite = keptInvite()) }
+    fun clear() { requestIds.clear(); retrying?.cancel(); mutable.value = WorkState(invite = keptInvite()) }
+
+    // ------------------------------------------------------------ chat with the store
+
+    private val sending = mutableSetOf<String>()
+    private var retrying: Job? = null
+
+    /** Opens the conversation and reads it; it is read again with every read of the screen while open. */
+    fun openChat() {
+        // From the notification the app may still be reading its first screen: it opens, and closes if no shift.
+        val home = mutable.value.home
+        if (home != null && home.shift == null) return
+        mutable.update { it.copy(chatOpen = true, chatFailed = false) }
+        presence()
+        scope.launch { loadChat() }
+    }
+    fun closeChat() { mutable.update { it.copy(chatOpen = false) }; presence() }
+    /** The shift service rings for a store message only when the conversation is not on screen. */
+    private fun presence() { ChatPresence.open = foreground && mutable.value.chatOpen }
+
+    private suspend fun loadChat() {
+        try {
+            val view = repository.chat()
+            mutable.update { it.copy(chat = view, chatFailed = false, outbox = settleOutgoing(it.outbox, view)) }
+            // On screen: the store's messages are seen, and the store gets two ticks.
+            if (view != null && view.unread > 0 && mutable.value.chatOpen && foreground) {
+                repository.markChatRead(view.shiftId)
+                mutable.update { state -> state.copy(
+                    chat = state.chat?.takeIf { it.shiftId == view.shiftId }?.copy(unread = 0) ?: state.chat,
+                    home = state.home?.let { h -> h.copy(chat = h.chat?.copy(unread = 0)) }) }
+            }
+        } catch (error: CancellationException) { throw error }
+        catch (error: WorkProblem) {
+            if (error.expired) { expire(); return }
+            mutable.update { it.copy(chatFailed = true) }
+        } catch (_: Exception) { mutable.update { it.copy(chatFailed = true) } }
+    }
+
+    /** Shows the message at once with the clock; it becomes ✓ when the server has it. */
+    fun sendChat(text: String) {
+        val body = text.trim().take(MAX_CHAT_LENGTH)
+        val shiftId = mutable.value.chat?.shiftId ?: mutable.value.home?.shift?.shiftId ?: return
+        if (body.isEmpty()) return
+        val message = Outgoing(shiftId, UUID.randomUUID().toString(), body, System.currentTimeMillis())
+        mutable.update { it.copy(outbox = it.outbox + message) }
+        scope.launch { deliver(message) }
+    }
+    fun retryChat(clientId: String) {
+        val message = mutable.value.outbox.find { it.clientId == clientId } ?: return
+        val again = message.copy(failed = null)
+        mutable.update { it.copy(outbox = it.outbox.map { m -> if (m.clientId == clientId) again else m }) }
+        scope.launch { deliver(again) }
+    }
+    fun discardChat(clientId: String) = mutable.update { it.copy(outbox = it.outbox.filterNot { m -> m.clientId == clientId }) }
+
+    private suspend fun deliver(message: Outgoing) {
+        if (!synchronized(sending) { sending.add(message.clientId) }) return
+        try {
+            val saved = repository.sendMessage(message.shiftId, message.body, message.clientId)
+            mutable.update { state ->
+                val view = state.chat?.takeIf { it.shiftId == message.shiftId && it.messages.none { m -> m.clientId == saved.clientId } }
+                state.copy(outbox = state.outbox.filterNot { it.clientId == message.clientId },
+                    chat = view?.copy(messages = view.messages + saved) ?: state.chat)
+            }
+        } catch (error: CancellationException) { throw error }
+        catch (error: WorkProblem) {
+            if (error.expired) { expire(); return }
+            val refusal = chatRefusal(error)
+            if (refusal == null) retryLater()
+            else mutable.update { it.copy(outbox = it.outbox.map { m -> if (m.clientId == message.clientId) m.copy(failed = refusal) else m }) }
+        } catch (_: Exception) {
+            mutable.update { it.copy(outbox = it.outbox.map { m -> if (m.clientId == message.clientId) m.copy(failed = WorkCopy.GENERIC) else m }) }
+        } finally { synchronized(sending) { sending.remove(message.clientId) } }
+    }
+
+    /** No internet: the waiting messages go again every 10 s (same client id), until none waits. */
+    private fun retryLater() {
+        if (retrying?.isActive == true) return
+        retrying = scope.launch {
+            while (isActive) {
+                delay(CHAT_RETRY_MS)
+                val waiting = mutable.value.outbox.filter { it.failed == null }
+                if (waiting.isEmpty()) break
+                waiting.forEach { deliver(it) }
+            }
+        }
+    }
+    private fun flushOutbox() {
+        mutable.value.outbox.filter { it.failed == null }.forEach { scope.launch { deliver(it) } }
+    }
 
     // ------------------------------------------------------------ store invites
 
@@ -444,6 +543,8 @@ class WorkController(
                 if (settled) home = repository.home()
             }
             val shown = home
+            // The shift is over (or another began): the conversation closes; the store keeps it until "Fechar o dia".
+            val chatGoes = shown.shift == null
             mutable.update {
                 // Once the store changes something, an older notice or refusal no longer describes the screen.
                 val stale = it.home == null || (!afterCommand && shown != it.home)
@@ -453,9 +554,15 @@ class WorkController(
                 // The card belongs to the stop the courier is at; once it is not the next one, it closes.
                 val prompt = it.codePrompt?.takeIf { p -> p.sending || shown.route?.nextDeliveryId == p.deliveryId }
                 it.copy(home = shown, loading = false, offline = false, codePrompt = prompt,
+                    chatOpen = it.chatOpen && !chatGoes, chat = if (chatGoes) null else it.chat,
+                    outbox = if (chatGoes) emptyList() else it.outbox,
                     message = if (stale) null else it.message,
                     notice = if (arrivedByGps) ARRIVED_BY_GPS else if (stale) null else it.notice)
             }
+            if (chatGoes) presence()
+            // The internet is back: what waited goes now. Open, the conversation is read again.
+            flushOutbox()
+            if (mutable.value.chatOpen) loadChat()
         } catch (error: CancellationException) { throw error }
         catch (error: WorkProblem) {
             if (error.expired) { expire(); return@withLock }
@@ -491,6 +598,7 @@ class WorkController(
 
     private fun expire() {
         polling?.cancel(); polling = null
+        retrying?.cancel(); retrying = null
         mutable.value = WorkState(invite = keptInvite())
         onExpired()
     }

@@ -414,4 +414,43 @@ class WorkScreensTest {
         compose.onNodeWithText(AuthCopy.EXPIRED).assertIsDisplayed()
         compose.onNodeWithText("Pronto para começar?").assertDoesNotExist()
     }
+
+    @Test fun storeMessageShowsOnLojaAndTheCourierAnswersInFullScreen() {
+        show()
+        compose.onNodeWithContentDescription("Conversar com a loja").assertDoesNotExist()
+        node("Pedir turno").performClick()
+        fake.approve(); fake.storeSays("Pode vir buscar"); reload()
+        // The badge on the top line, with a 48 dp target.
+        compose.onNodeWithContentDescription("Conversar com a loja, 1 mensagem nova").assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Loja: Pode vir buscar", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Conversa do turno").assertIsDisplayed()
+        assertTrue("opening it marks it seen", fake.calls.contains("mark_shift_chat_read"))
+        captureEvidence(compose, "work-chat-01-open-390")
+
+        // One tap on a quick reply sends it; the store reads it and it gets two ticks.
+        compose.onNodeWithText("Estou chegando").assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitForIdle()
+        assertTrue(fake.calls.contains("send_shift_message:Estou chegando"))
+        compose.onNodeWithContentDescription("Você: Estou chegando", substring = true).assertIsDisplayed()
+        fake.storeReads(); reload()
+        compose.onNodeWithContentDescription("Vista pela loja", substring = true).assertIsDisplayed()
+
+        // No internet: the clock until it goes.
+        fake.offline = true
+        compose.onNodeWithContentDescription("Mensagem").performTextInput("Trânsito na marginal")
+        compose.onNodeWithText("Enviar").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Enviando, sem internet por enquanto", substring = true).assertIsDisplayed()
+        captureEvidence(compose, "work-chat-02-offline-390")
+        fake.offline = false; reload()
+        compose.onNodeWithContentDescription("Enviando, sem internet por enquanto", substring = true).assertDoesNotExist()
+        assertEquals(1, fake.messages.count { it.body == "Trânsito na marginal" })
+
+        // Back returns to the work, with no badge left.
+        compose.onNodeWithText("‹ Voltar").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Conversar com a loja").assertIsDisplayed()
+        node("1º").assertIsDisplayed()
+    }
 }

@@ -175,6 +175,8 @@ data class CourierHome(
     val refusedStores: List<RefusedStore> = emptyList(),
     /** The courier's last shift, when the store ended it (in the last 12 hours, no newer shift). */
     val shiftEndedByStore: ShiftEnded? = null,
+    /** The conversation with the store of the open shift: what waits unseen. Older servers: null. */
+    val chat: ChatSummary? = null,
 )
 
 /** A shift the store ended ("Fechar o dia"), not the courier. */
@@ -299,6 +301,7 @@ fun parseHome(element: JsonElement): CourierHome {
         shiftEndedByStore = root.child("shiftEndedByStore")?.let {
             ShiftEnded(it.required("shiftId"), it.text("restaurantName").orEmpty(), it.text("endedAt"))
         },
+        chat = parseChatSummary(root.child("chat")),
     )
 }
 

@@ -154,4 +154,41 @@ internal class FakeWork : CourierWorkRepository {
     override suspend fun photo(): ByteArray? { record("photo"); return photo }
     override suspend fun savePhoto(jpeg: ByteArray) { record("save_photo"); photo = jpeg }
     override suspend fun removePhoto() { record("remove_photo"); photo = null }
+
+    // The conversation with the store, as get_courier_chat / send_shift_message answer them.
+    val messages = mutableListOf<ChatMessage>()
+    var chatOpen = true
+    /** No internet: every send fails with no answer. */
+    var offline = false
+    private var serial = 0
+    fun storeSays(body: String) {
+        messages += ChatMessage("m-${++serial}", "c-$serial", true, body, "2026-12-02T17:0$serial:00Z", null)
+        syncChat()
+    }
+    /** The store opened the conversation: the courier's messages get two ticks. */
+    fun storeReads() { messages.replaceAll { if (!it.fromStore && it.readAt == null) it.copy(readAt = "2026-12-02T17:30:00Z") else it } }
+    private fun syncChat() {
+        val shift = home.shift ?: return
+        val unread = messages.filter { it.fromStore && it.readAt == null }
+        home = home.copy(chat = ChatSummary(shift.shiftId, unread.size, unread.lastOrNull()?.id, unread.lastOrNull()?.body))
+    }
+    override suspend fun chat(): ChatView? {
+        record("get_courier_chat")
+        val shift = home.shift ?: return null
+        return ChatView(shift.shiftId, "Cozinha da Vila", chatOpen, messages.count { it.fromStore && it.readAt == null }, messages.toList())
+    }
+    override suspend fun sendMessage(shiftId: String, body: String, clientId: String): ChatMessage {
+        record("send_shift_message:$body")
+        if (offline) throw WorkProblem.network()
+        if (!chatOpen) throw WorkProblem.fromServer("RPM_CHAT_CLOSED")
+        messages.find { it.clientId == clientId }?.let { return it }
+        val saved = ChatMessage("m-${++serial}", clientId, false, body, "2026-12-02T17:1$serial:00Z", null)
+        messages += saved
+        return saved
+    }
+    override suspend fun markChatRead(shiftId: String) {
+        record("mark_shift_chat_read")
+        messages.replaceAll { if (it.fromStore && it.readAt == null) it.copy(readAt = "2026-12-02T17:20:00Z") else it }
+        syncChat()
+    }
 }

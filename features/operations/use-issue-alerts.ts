@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DemoState } from "./model";
 import { createAlertSound } from "./alert-sound";
 import { pendingIssues } from "./issue-presentation";
@@ -26,5 +26,7 @@ export function useIssueAlerts(state: DemoState, onViewed: (ids: string[]) => vo
     if (!active) setMessage("Não foi possível ativar o som. Os alertas visuais continuam ativos.");
   }
   const alerts = pendingIssues(state).filter(i => !initialIds.has(i.id) && state.alertReceipts[i.id]?.dismissedAt === undefined);
-  return {alerts,enabled,activating,message,toggleSound};
+  /** The same signal for something else that needs the counter (a courier message). */
+  const ping = useCallback(() => sound.notify(() => {setEnabled(false);setMessage("Som indisponível neste navegador. Os alertas visuais continuam ativos.");}),[sound]);
+  return {alerts,enabled,activating,message,toggleSound,ping};
 }

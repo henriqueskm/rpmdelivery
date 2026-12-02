@@ -28,6 +28,8 @@ export type RouteActions = {
   onCommand: (command: Command) => boolean | Promise<boolean>;
   /** Opens the Central de ocorrências (closing this screen first). */
   onIssues: () => void;
+  /** Real data: "Conversar" with the route's courier (opens over this screen). */
+  onChat?: (shiftId: string) => void;
 };
 
 /**
@@ -124,7 +126,7 @@ const hints = {
 };
 
 function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelease, onEdit, onCancelRoute, onCourierView,
-  onDeadline, onCommand, onIssues }: RouteActions & { route: DemoRoute; state: DemoState; now: number; highlighted: boolean }) {
+  onDeadline, onCommand, onIssues, onChat }: RouteActions & { route: DemoRoute; state: DemoState; now: number; highlighted: boolean }) {
   const courier = state.couriers.find(c => c.id === r.courierId);
   const stops = r.orderIds.map(id => state.orders.find(o => o.id === id)!).filter(Boolean);
   const views = stops.map(o => ({ o, view: stopView(state, r.id, o) }));
@@ -141,7 +143,11 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
         <strong>{r.reference}</strong>
         <RouteBadge status={r.status} />
       </div>
-      <h4 dir="auto">{courier?.name ?? "Motoboy"}</h4>
+      <div className="ops-tracker-courier">
+        <h4 dir="auto">{courier?.name ?? "Motoboy"}</h4>
+        {onChat && r.status !== "COMPLETED" && <button type="button" className="ops-link-button" onClick={() => onChat(r.courierId)}
+          aria-label={`Conversar com ${courier?.name ?? "o motoboy"}`}>Conversar</button>}
+      </div>
       <p className="ops-tracker-meta">
         {preparing ? plural(stops.length, "entrega", "entregas") : <>
           {r.startedAt ? `Saiu ${minutesAgo(r.startedAt, now)}` : "Na rua"}

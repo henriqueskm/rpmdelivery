@@ -378,8 +378,8 @@ fun WorkHeader(work: WorkController, onMenu: () -> Unit) {
             val today = state.home?.today
             if (today != null && state.home?.shift != null && !state.historyOpen) EarningsPill(today, work::openHistory)
         }
-        // Same width as the ☰, so the middle stays centered.
-        Spacer(Modifier.size(48.dp))
+        // Same width as the ☰, so the middle stays centered. With a shift: the conversation with the store.
+        if (state.home?.shift != null) ChatButton(state.chatUnread, work::openChat) else Spacer(Modifier.size(48.dp))
     }
 }
 

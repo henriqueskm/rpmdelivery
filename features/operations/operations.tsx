@@ -34,6 +34,9 @@ import { printedSummary, printedToIncoming, type IncomingOrder } from "./live/pr
 import { StoreMenu } from "./store-menu";
 import { RouteTracker, routesToRelease } from "./route-tracker";
 import { ConfirmDialog, type Confirmation } from "./live/confirm-dialog";
+import { ChatDialog } from "./live/chat-dialog";
+import { useShiftChats } from "./live/use-shift-chats";
+import { conversations, totalUnread } from "./live/chat";
 import { useOperationsClock } from "./use-operations-clock";
 import { Icon } from "./ui";
 import { availableCouriers, courierLabel, plural } from "./model";
@@ -41,6 +44,7 @@ import "./operations.css";
 import "./operations-deadlines.css";
 import "./automatic.css";
 import "./issues.css";
+import "./chat.css";
 
 /** The demo has no board to refresh (and never asks iFood). */
 const noRefresh = () => {};
@@ -229,6 +233,19 @@ function OperationsWorkspace({
   const automaticTrigger=useRef<HTMLButtonElement>(null);
   const [highlightedRoute,setHighlightedRoute]=useState<string>();
   const alerts=useIssueAlerts(state,viewedAlerts);
+  /** Real data: the conversations with the couriers of the day ("Conversas"). */
+  const chat = useShiftChats(!!live, live?.receivedAt ?? 0);
+  const boardChats = live?.board.chats;
+  const chatList = useMemo(() => conversations(state.couriers, boardChats), [state.couriers, boardChats]);
+  const chatUnread = totalUnread(boardChats);
+  const chatUnreadBy = useMemo(() => Object.fromEntries((boardChats ?? []).map(c => [c.shiftId, c.unread])), [boardChats]);
+  // A new courier message rings like a new issue (when the store turned the sound on).
+  const heardUnread = useRef(chatUnread);
+  const ping = alerts.ping;
+  useEffect(() => {
+    if (chatUnread > heardUnread.current) ping();
+    heardUnread.current = chatUnread;
+  }, [chatUnread, ping]);
   const pending=pendingIssues(state);
   const pendingShifts=state.couriers.filter(c=>courierLabel(state,c)==="Turno pendente").length;
   /** "Acompanhar rotas": every route, and every action on one, lives on this screen. */
@@ -311,7 +328,8 @@ function OperationsWorkspace({
             <Icon name="plus" /> Novo pedido
           </button></div>
         <AlertsToolbar count={pending.length} onOpen={openIssues} onFollow={()=>followRoute()} toRelease={toRelease.length}
-          enabled={alerts.enabled} activating={alerts.activating} onSound={alerts.toggleSound} message={alerts.message}/>
+          enabled={alerts.enabled} activating={alerts.activating} onSound={alerts.toggleSound} message={alerts.message}
+          chats={live ? { unread: chatUnread, onOpen: chat.openList } : undefined}/>
         <div className="ops-account">
           {/* Real store: everything about the account lives in the side menu, "Sair" included. */}
           {storeHref ? <>
@@ -334,6 +352,7 @@ function OperationsWorkspace({
         {/* The dialogs live here, outside any menu: the store menu and the Motoboys "⋯" both open them. */}
         {live && <CourierPay restaurantId={live.restaurantId} ref={payMenu} trigger={false} />}
         {live && <DayClose restaurantId={live.restaurantId} ref={dayCloseMenu} trigger={false} onClosed={() => void live.refresh()} />}
+        {live && <ChatDialog chat={chat} list={chatList} />}
       </header>
       <div className="ops-body">
         {/* The top line already says "Central de despacho": the page title stays for screen readers only. */}
@@ -521,7 +540,8 @@ function OperationsWorkspace({
               onReviewShift={live ? reviewShift : undefined} onMarkArrived={live ? markArrived : undefined} onMarkRouteArrived={live ? markRouteArrived : undefined} pending={saving}
               onPay={live ? () => payMenu.current?.open() : undefined}
               onDayClose={live ? () => dayCloseMenu.current?.open() : undefined}
-              onOpenCourier={live ? (id, name) => setOpenCourier({ id, name }) : undefined} />
+              onOpenCourier={live ? (id, name) => setOpenCourier({ id, name }) : undefined}
+              chat={live ? { unread: chatUnreadBy, onOpen: chat.open } : undefined} />
           </section>
         </div>
         <footer className="ops-footer">
@@ -559,7 +579,8 @@ function OperationsWorkspace({
         onClose={() => {setTrackerOpen(false);setHighlightedRoute(undefined);}} highlightedRoute={highlightedRoute} showMap={!!live}
         onIssues={openIssues} onCommand={issueCommand} onDeadline={live ? undefined : setDeadlineTarget}
         onRelease={release} onRevokeRelease={revokeRelease} onCancelRoute={live ? askCancelRoute : undefined} onEdit={edit}
-        onCourierView={live ? undefined : (id) => { setCourierRouteId(id); courierDialog.current?.showModal(); }} />
+        onCourierView={live ? undefined : (id) => { setCourierRouteId(id); courierDialog.current?.showModal(); }}
+        onChat={live ? chat.open : undefined} />
       <IssueCenter dialogRef={issueDialog} state={state} now={now} onCommand={issueCommand} onFollow={followRoute} live={!!live}/>
     </main>
   );
