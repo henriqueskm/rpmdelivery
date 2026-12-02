@@ -43,7 +43,7 @@ object ShiftNotifications {
         manager.createNotificationChannel(NotificationChannelCompat.Builder(ONGOING_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName("Turno em andamento").setDescription("Mostra a fila ou a rota enquanto o turno está aberto.").build())
         manager.createNotificationChannel(NotificationChannelCompat.Builder(ALERT_CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
-            .setName("Avisos da loja").setDescription("Turno aprovado, próximo da fila e rota pronta para retirada.")
+            .setName("Avisos da loja").setDescription("Turno aprovado, próximo da fila, rota pronta para retirada e mensagens da loja.")
             .setSound(alertSound(context), alertAudio)
             .setVibrationEnabled(true)
             .build())
@@ -104,6 +104,33 @@ object ShiftNotifications {
     }
 
     fun cancel(context: Context, alert: ShiftAlert) = NotificationManagerCompat.from(context).cancel(alert.id)
+
+    /** One line per conversation, replaced by each new message: "Mensagem de Cozinha da Vila". */
+    const val CHAT_ID = 2010
+    fun chat(context: Context, storeName: String, body: String, unread: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val store = storeName.ifBlank { "a loja" }
+        val title = if (unread > 1) "$unread mensagens de $store" else "Mensagem de $store"
+        NotificationManagerCompat.from(context).notify(CHAT_ID, NotificationCompat.Builder(context, ALERT_CHANNEL)
+            .setSmallIcon(R.drawable.navigation_arrow)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setAutoCancel(true)
+            .setContentIntent(openChat(context))
+            .build())
+    }
+    fun cancelChat(context: Context) = NotificationManagerCompat.from(context).cancel(CHAT_ID)
+
+    /** Opens the app straight on the conversation. */
+    const val OPEN_CHAT = "com.rpmdelivery.courier.OPEN_CHAT"
+    private fun openChat(context: Context): PendingIntent = PendingIntent.getActivity(context, 2,
+        Intent(context, MainActivity::class.java).setAction(OPEN_CHAT)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     fun sessionEnded(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&

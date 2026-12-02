@@ -26,6 +26,8 @@ import com.rpmdelivery.courier.work.ShiftAlert
 import com.rpmdelivery.courier.work.WorkProblem
 import com.rpmdelivery.courier.work.ArrivalTarget
 import com.rpmdelivery.courier.work.alertsBetween
+import com.rpmdelivery.courier.work.ChatPresence
+import com.rpmdelivery.courier.work.chatAlert
 import com.rpmdelivery.courier.work.arrivalTarget
 import com.rpmdelivery.courier.work.atStore
 import com.rpmdelivery.courier.work.awaitingPickup
@@ -167,6 +169,11 @@ class ShiftService : Service() {
             ShiftNotifications.alert(this, it, home)
             if (it == ShiftAlert.PICKUP_RELEASED) PickupWake.openNow(this)
         }
+        // A new message from the store rings, unless the conversation is on screen; once seen, it goes.
+        val message = chatAlert(last, home)
+        if (message != null && !ChatPresence.open)
+            ShiftNotifications.chat(this, home.shift?.restaurantName.orEmpty(), message.lastBody.orEmpty(), message.unread)
+        if ((home.chat?.unread ?: 0) == 0) ShiftNotifications.cancelChat(this)
         last = home
         urgent = awaitingPickup(home)
         stayAwake(urgent)

@@ -70,7 +70,9 @@ fun WorkShell(work: WorkController, registration: CourierRegistration, busy: Boo
             onSelect = { section -> scope.launch { drawer.close() }; work.show(section) },
             onSignOut = { scope.launch { drawer.close() }; onSignOut() })
     }) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // The conversation with the store takes the whole screen; back returns to the work.
+        if (state.chatOpen) ChatScreen(work)
+        else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             WorkHeader(work, onMenu = { scope.launch { drawer.open() } })
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 // The courier's day scrolls on its own terms: the queue scrolls, the route stays put.

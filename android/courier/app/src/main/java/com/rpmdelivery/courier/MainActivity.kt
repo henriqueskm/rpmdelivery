@@ -31,11 +31,22 @@ class MainActivity : ComponentActivity() {
         }
         consumeCallback(intent)
         wakeForPickup(intent)
+        openChat(intent)
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         consumeCallback(intent)
         wakeForPickup(intent)
+        openChat(intent)
+    }
+
+    /** Opened by a store message: straight to the conversation. */
+    private fun openChat(incoming: Intent?) {
+        if (incoming?.action != ShiftNotifications.OPEN_CHAT) return
+        incoming.action = null
+        ShiftNotifications.cancelChat(this)
+        auth.work.show(Section.Home)
+        auth.work.openChat()
     }
 
     /**

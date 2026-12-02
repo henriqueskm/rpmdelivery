@@ -7,6 +7,7 @@ import { formatBrazilianMobilePhone } from "../../../lib/brazilian-mobile-phone.
 import { ORDER_SOURCES, type OrderOrigin } from "../order-origin.ts";
 import { readPaymentJson, validPayment, type OrderPayment } from "../payment.ts";
 import { IFOOD_LAST_STEP, type IfoodProgress } from "../ifood-progress.ts";
+import { isBoardChat, type BoardChat } from "./chat.ts";
 
 type BoardOrder = {
   deliveryId: string; orderId: string; reference: string; customer: string;
@@ -56,6 +57,8 @@ export type Board = {
   shiftArrivals?: { shiftId: string; arrivedAt: string | null }[];
   /** How far iFood accepted each iFood order's progress; absent before the progress migration. */
   ifoodProgress?: ({ deliveryId: string } & IfoodProgress)[];
+  /** The store's conversations of the day with the couriers; absent before the chat migration. */
+  chats?: BoardChat[];
 };
 
 /** What the commands need beyond the rendered state. */
@@ -125,6 +128,7 @@ export function parseBoard(value: unknown): Board | null {
     && (value.shiftArrivals === undefined || list(value.shiftArrivals, a => isText(a.shiftId) && isOptionalTime(a.arrivedAt)))
     && (value.ifoodProgress === undefined || list(value.ifoodProgress, p => isText(p.deliveryId)
       && (p.sent === 0 || isStep(p.sent)) && (p.failedStep === null || isStep(p.failedStep)) && typeof p.pending === "boolean"))
+    && (value.chats === undefined || (Array.isArray(value.chats) && value.chats.every(isBoardChat)))
     && (value.storeLocation === undefined || value.storeLocation === null
       || (isRecord(value.storeLocation) && isLatitude(value.storeLocation.latitude) && isLongitude(value.storeLocation.longitude)));
   return valid ? value as Board : null;

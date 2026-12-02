@@ -1,0 +1,91 @@
+/* "Conversas": a side panel like the store menu, wider for the messages. */
+.ops-chat {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(420px, 100vw);
+  max-width: 100vw;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: #fff;
+  color: inherit;
+}
+.ops-chat::backdrop { background: rgb(18 30 24 / 0.35); }
+.ops-chat[open] { animation: ops-drawer-in 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .ops-chat[open] { animation: none; } }
+.ops-chat-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ops-chat-head { display: flex; align-items: center; gap: 4px; padding: 10px 8px 10px 16px; border-bottom: 1px solid var(--line); }
+.ops-chat-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ops-chat-back, .ops-chat-close { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: inherit; border-radius: 8px; }
+.ops-chat-back { margin-left: -10px; }
+.ops-chat-back:focus-visible, .ops-chat-close:focus-visible { outline: 2px solid #1d6640; outline-offset: -2px; }
+.ops-chat-hint { margin: 0; padding: 10px 16px; font-size: 13px; color: var(--muted); }
+.ops-chat-empty { margin: 0; padding: 24px 16px; color: var(--muted); font-size: 14px; text-align: center; list-style: none; }
+.ops-chat-ended { margin: 0; padding: 10px 16px; font-size: 13px; background: #f1f3ed; color: #44524a; }
+
+/* The list of conversations. */
+.ops-chat-list { list-style: none; margin: 0; padding: 0 8px; overflow-y: auto; flex: 1; min-height: 0; }
+.ops-chat-list button { display: grid; gap: 3px; width: 100%; min-height: 56px; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--line);
+  background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; }
+.ops-chat-list button:hover { background: #f5f7f2; }
+.ops-chat-list button:focus-visible { outline: 2px solid #1d6640; outline-offset: -2px; }
+.ops-chat-list-top, .ops-chat-list-bottom { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ops-chat-list-top strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.ops-chat-list-top time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ops-chat-preview { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
+.ops-chat-tag { flex-shrink: 0; font-size: 11px; font-weight: 650; color: #536258; background: #edf0eb; border-radius: 6px; padding: 2px 6px; }
+.ops-chat-badge { flex-shrink: 0; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #1d6640; color: #fff;
+  font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+
+/* The messages: the store's on the right, the courier's on the left. */
+.ops-chat-messages { list-style: none; margin: 0; padding: 12px 12px 8px; display: flex; flex-direction: column; gap: 6px;
+  overflow-y: auto; flex: 1; min-height: 0; background: #f6f7f3; }
+.ops-chat-messages:focus-visible { outline: 2px solid #1d6640; outline-offset: -2px; }
+.ops-chat-message { align-self: flex-start; max-width: 82%; background: #fff; border: 1px solid var(--line); border-radius: 12px 12px 12px 4px;
+  padding: 7px 10px 5px; }
+.ops-chat-message.is-mine { align-self: flex-end; background: #e3f1e7; border-color: #c4e0cd; border-radius: 12px 12px 4px 12px; }
+.ops-chat-message p { margin: 0; font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--foreground); }
+.ops-chat-meta { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 2px; font-size: 11px; color: #647068; font-variant-numeric: tabular-nums; }
+.ops-chat-tick { display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; letter-spacing: -2px; color: #7a867e; }
+.ops-chat-tick.is-read { color: #1673b8; }
+.ops-chat-tick.is-pending { letter-spacing: 0; }
+.ops-chat-tick.is-failed { letter-spacing: 0; color: #b3261e; }
+.ops-chat-failed { display: block; margin-top: 4px; font-size: 12px; color: #b3261e; }
+.ops-chat-failed button { min-height: 32px; margin: 4px 6px 0 0; padding: 0 10px; border: 1px solid #e3b6b2; border-radius: 8px; background: #fff;
+  font: inherit; font-size: 12px; font-weight: 650; color: #8c1d18; cursor: pointer; }
+
+/* Quick replies and the box. */
+.ops-chat-form { border-top: 1px solid var(--line); padding: 8px 12px 12px; display: grid; gap: 8px; background: #fff; }
+.ops-chat-quick { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.ops-chat-quick button { flex-shrink: 0; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 18px; background: #f5f7f2;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--foreground); cursor: pointer; }
+.ops-chat-quick button:hover { background: #e9eee6; }
+.ops-chat-compose { display: flex; gap: 8px; align-items: flex-end; }
+.ops-chat-compose textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 140px; resize: vertical; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: 10px; font: inherit; font-size: 15px; line-height: 1.4; }
+.ops-chat-compose textarea:focus-visible { outline: 2px solid #1d6640; outline-offset: 1px; }
+.ops-chat-compose button { min-height: 44px; padding: 0 16px; }
+
+/* "Conversar" on each courier: an icon, with the unread count on it. */
+.ops-courier-chat { position: relative; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #44524a; cursor: pointer; padding: 0; }
+.ops-courier-chat:hover { background: #f5f7f2; }
+.ops-courier-chat[data-unread="true"] { border-color: #1d6640; color: #1d6640; }
+.ops-courier-chat-count { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #1d6640;
+  color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+@media (pointer: coarse) { .ops-courier-chat { width: 40px; height: 40px; } }
+
+/* "Conversar" next to the courier's name on a route in "Acompanhar rotas". */
+.ops-tracker-courier { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.ops-tracker-courier h4 { min-width: 0; overflow-wrap: anywhere; }
+.ops-tracker-courier .ops-link-button { flex-shrink: 0; min-height: 36px; }
+
+/* "Conversas" in the top bar: like "Acompanhar rotas", with the unread count in green. */
+.ops-chat-open[data-unread="true"] { border-color: #1d6640; }
+.ops-chat-open .ops-tab-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px;
+  border-radius: 999px; background: #1d6640; color: #fff; font-size: 11px; font-weight: 700; }
+/* Phones and tablets: four buttons in one row instead of three and one alone. */
+@media (max-width: 1099px) { .ops-alert-toolbar:has(.ops-chat-open) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

@@ -78,6 +78,15 @@ interface CourierWorkRepository {
     suspend fun photo(): ByteArray?
     /** Uploads or replaces the photo (a square JPEG), then marks it so the stores see it. */
     suspend fun savePhoto(jpeg: ByteArray)
+    /** The conversation with the store of the open shift; null without one. */
+    suspend fun chat(): ChatView? = null
+    /**
+     * Sends a message to the store. [clientId] stays the same on every try: a send repeated after a lost
+     * answer is saved once. Refused with RPM_CHAT_CLOSED (shift over) or RPM_CHAT_TOO_FAST.
+     */
+    suspend fun sendMessage(shiftId: String, body: String, clientId: String): ChatMessage = throw WorkProblem(WorkCopy.GENERIC)
+    /** The courier opened the conversation: the store's messages are seen (two ticks in the panel). */
+    suspend fun markChatRead(shiftId: String) = Unit
     /** Deletes the photo and the mark. */
     suspend fun removePhoto()
 }
@@ -159,6 +168,10 @@ object WorkCopy {
         IFOOD_CODE_FAILED -> "Não deu para conferir agora. Tente de novo ou fale com a loja."
         "RPM_IFOOD_CODE_LOCKED" -> "Muitas tentativas com código errado. Fale com a loja ou use \"Não consegui entregar\"."
         "RPM_IFOOD_CODE_NOT_REQUESTED" -> "O iFood não pediu código para esta entrega. Atualize a rota."
+        "RPM_CHAT_CLOSED" -> "O turno terminou. A mensagem não foi enviada."
+        "RPM_CHAT_TOO_FAST" -> "Muitas mensagens seguidas. Espere um pouco e tente de novo."
+        "RPM_CHAT_MESSAGE_INVALID" -> "Mensagem vazia ou longa demais."
+        "RPM_CHAT_FORBIDDEN" -> "Esta conversa não é mais sua. Atualize a tela."
         else -> GENERIC
     }
     fun far(code: String, meters: Int): String = if (code == WorkProblem.FAR_FROM_STORE)
@@ -309,6 +322,14 @@ class SupabaseCourierWork(
     private fun JsonObject.flag(key: String) = (get(key) as? JsonPrimitive)?.booleanOrNull == true
     private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
 
+    override suspend fun chat(): ChatView? = parseChatView(rpc("get_courier_chat"))
+    override suspend fun sendMessage(shiftId: String, body: String, clientId: String): ChatMessage =
+        parseChatMessage(rpc("send_shift_message", buildJsonObject {
+            put("p_shift_id", shiftId); put("p_body", body); put("p_client_id", clientId)
+        }))
+    override suspend fun markChatRead(shiftId: String) {
+        rpc("mark_shift_chat_read", buildJsonObject { put("p_shift_id", shiftId) })
+    }
     override suspend fun settleRoute(routeId: String) {
         rpc("settle_courier_route", buildJsonObject { put("p_route_id", routeId) })
     }
