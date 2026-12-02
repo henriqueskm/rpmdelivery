@@ -135,3 +135,38 @@ const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", 
 export function chatTime(at: string | number): string {
   return clock.format(new Date(at));
 }
+
+// ------------------------------------------------------------ courier ↔ customer, read by the store
+
+/** The board's "customerChats": a delivery's conversation between its courier and the customer. */
+export type CustomerChat = {
+  deliveryId: string; customerName: string; courierName: string; open: boolean; count: number;
+  lastAt: string; lastFrom: "COURIER" | "CUSTOMER"; lastBody: string;
+};
+export type CustomerMessage = { id: string; clientId: string; from: "COURIER" | "CUSTOMER"; body: string; sentAt: string; readAt: string | null };
+/** get_delivery_chat() as the store reads it (it never writes in it). */
+export type CustomerChatView = {
+  deliveryId: string; courierName: string; customerName: string; open: boolean; messages: CustomerMessage[];
+};
+
+const isParty = (v: unknown): v is "COURIER" | "CUSTOMER" => v === "COURIER" || v === "CUSTOMER";
+
+export function isCustomerChat(v: unknown): v is CustomerChat {
+  return isRecord(v) && isText(v.deliveryId) && typeof v.customerName === "string" && typeof v.courierName === "string"
+    && typeof v.open === "boolean" && isCount(v.count) && isTime(v.lastAt) && isParty(v.lastFrom) && typeof v.lastBody === "string";
+}
+
+export function parseCustomerChatView(value: unknown): CustomerChatView | null {
+  if (!isRecord(value) || !isText(value.deliveryId) || typeof value.courierName !== "string"
+    || typeof value.open !== "boolean" || !Array.isArray(value.messages)) return null;
+  const messages = value.messages.every(m => isRecord(m) && isText(m.id) && isText(m.clientId) && isParty(m.from)
+    && typeof m.body === "string" && isTime(m.sentAt) && (m.readAt === null || isTime(m.readAt)));
+  return messages ? { deliveryId: value.deliveryId, courierName: value.courierName,
+    customerName: typeof value.customerName === "string" ? value.customerName : "", open: value.open,
+    messages: value.messages as CustomerMessage[] } : null;
+}
+
+/** The customer conversations in the list: the ones still on the street first, newest first. */
+export function customerConversations(chats: CustomerChat[] | undefined): CustomerChat[] {
+  return [...(chats ?? [])].sort((a, b) => Number(b.open) - Number(a.open) || Date.parse(b.lastAt) - Date.parse(a.lastAt));
+}

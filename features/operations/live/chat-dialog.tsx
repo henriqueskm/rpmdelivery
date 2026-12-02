@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { MAX_CHAT_LENGTH, STORE_QUICK_REPLIES, TICK_LABEL, chatTime, type Conversation, type Tick } from "./chat";
+import {
+  MAX_CHAT_LENGTH, STORE_QUICK_REPLIES, TICK_LABEL, chatTime, type Conversation, type CustomerChat, type CustomerChatView, type Tick,
+} from "./chat";
 import type { ShiftChats } from "./use-shift-chats";
 
 function TickMark({ tick }: { tick: Tick }) {
@@ -38,11 +40,46 @@ function Compose({ name, onSend }: { name: string; onSend: (text: string) => voi
   </form>;
 }
 
+/** A courier's conversation with a customer: the store follows it, and never writes in it. */
+function CustomerThread({ view, entry, failed, onBack, onClose }: {
+  view: CustomerChatView | null; entry?: CustomerChat; failed: boolean; onBack: () => void; onClose: () => void;
+}) {
+  const list = useRef<HTMLOListElement>(null);
+  const courier = view?.courierName || entry?.courierName || "Motoboy";
+  const customer = view?.customerName || entry?.customerName || "Cliente";
+  const open = view ? view.open : entry?.open ?? true;
+  useEffect(() => {
+    const node = list.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [view?.messages.length]);
+  return <>
+    <header className="ops-chat-head">
+      <button type="button" className="ops-chat-back" onClick={onBack} aria-label="Voltar para as conversas">‹</button>
+      <h2 id="ops-chat-title" dir="auto">{customer}</h2>
+      <button type="button" className="ops-chat-close" onClick={onClose} aria-label="Fechar conversas">×</button>
+    </header>
+    <p className="ops-chat-ended" role="note">
+      {open ? `Conversa de ${courier} com o cliente. A loja só acompanha.` : "Entrega encerrada. A conversa fica para leitura até o Fechar o dia."}
+    </p>
+    {failed && <p className="ops-chat-ended" role="alert">Sem conexão agora. A conversa atualiza sozinha quando voltar.</p>}
+    <ol ref={list} className="ops-chat-messages" aria-label={`Mensagens entre ${courier} e ${customer}`} aria-live="polite" tabIndex={0}>
+      {!view?.messages.length && <li className="ops-chat-empty">{view || failed ? "Nenhuma mensagem ainda." : "Carregando…"}</li>}
+      {view?.messages.map(message => <li key={message.clientId} className={`ops-chat-message ${message.from === "COURIER" ? "is-mine" : ""}`}>
+        <span className="ops-chat-who" dir="auto">{message.from === "COURIER" ? courier : "Cliente"}</span>
+        <p dir="auto">{message.body}</p>
+        <span className="ops-chat-meta"><time>{chatTime(message.sentAt)}</time>
+          {message.readAt && <span className="ops-chat-tick is-read" role="img" aria-label="Vista">✓✓</span>}</span>
+      </li>)}
+    </ol>
+  </>;
+}
+
 /**
  * "Conversas": the side panel with the day's conversations and, inside one, the messages with the
- * courier. Opened from the top bar or from "Conversar" on a courier.
+ * courier. Opened from the top bar or from "Conversar" on a courier. Below them, the couriers'
+ * conversations with customers, for the store to read.
  */
-export function ChatDialog({ chat, list }: { chat: ShiftChats; list: Conversation[] }) {
+export function ChatDialog({ chat, list, customers = [] }: { chat: ShiftChats; list: Conversation[]; customers?: CustomerChat[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const messages = useRef<HTMLOListElement>(null);
   const { screen } = chat;
@@ -68,7 +105,9 @@ export function ChatDialog({ chat, list }: { chat: ShiftChats; list: Conversatio
 
   return <dialog ref={dialog} className="ops-chat" aria-labelledby="ops-chat-title" onClose={chat.close} onClick={outside}>
     <div className="ops-chat-panel">
-      {screen?.kind === "chat" ? <>
+      {screen?.kind === "customer" ? <CustomerThread view={chat.customer} failed={chat.loadFailed}
+        entry={customers.find(item => item.deliveryId === screen.deliveryId)} onBack={chat.openList} onClose={chat.close} />
+      : screen?.kind === "chat" ? <>
         <header className="ops-chat-head">
           <button type="button" className="ops-chat-back" onClick={chat.openList} aria-label="Voltar para as conversas">‹</button>
           <h2 id="ops-chat-title" dir="auto">{name}</h2>
@@ -117,6 +156,27 @@ export function ChatDialog({ chat, list }: { chat: ShiftChats; list: Conversatio
               </button>
             </li>)}
           </ul>}
+        {customers.length > 0 && <section className="ops-chat-customers" aria-labelledby="ops-chat-customers-title">
+          <h3 id="ops-chat-customers-title">Com clientes</h3>
+          <p className="ops-chat-hint">Os motoboys falando com os clientes pelo link de acompanhamento. Só leitura.</p>
+          <ul className="ops-chat-list">
+            {customers.map(item => <li key={item.deliveryId}>
+              <button type="button" onClick={() => chat.openCustomer(item.deliveryId)}
+                aria-label={`${item.customerName}, com ${item.courierName}${item.open ? "" : ", entrega encerrada"}`}>
+                <span className="ops-chat-list-top">
+                  <strong dir="auto">{item.customerName}</strong>
+                  <time>{chatTime(item.lastAt)}</time>
+                </span>
+                <span className="ops-chat-list-bottom">
+                  <span className="ops-chat-preview" dir="auto">
+                    {`${item.lastFrom === "COURIER" ? item.courierName : "Cliente"}: ${item.lastBody}`}
+                  </span>
+                  {!item.open && <span className="ops-chat-tag">Encerrada</span>}
+                </span>
+              </button>
+            </li>)}
+          </ul>
+        </section>}
         {chat.waiting > 0 && <p className="ops-chat-hint" role="status">
           {chat.waiting === 1 ? "1 mensagem esperando a internet." : `${chat.waiting} mensagens esperando a internet.`}
         </p>}
