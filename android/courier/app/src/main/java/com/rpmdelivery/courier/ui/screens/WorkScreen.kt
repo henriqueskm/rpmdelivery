@@ -129,6 +129,11 @@ import com.rpmdelivery.courier.work.Store
 import com.rpmdelivery.courier.work.WorkController
 import com.rpmdelivery.courier.work.WorkState
 import com.rpmdelivery.courier.work.clockTime
+import com.rpmdelivery.courier.work.countdown
+import com.rpmdelivery.courier.work.DeadlineTone
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.delay
+import java.time.Instant
 import com.rpmdelivery.courier.work.InviteCard
 import com.rpmdelivery.courier.work.InviteLink
 import com.rpmdelivery.courier.work.InvitePhase
@@ -792,7 +797,10 @@ private fun ReadyChecks(withBubble: Boolean = false) {
                 askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             else open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
         }
-        CheckRow("Localização", "Na ida para a loja, para entrar na fila ao chegar, e durante a rota, para o cliente ver você chegando.", locationOn) {
+        // Couriers of other apps complain they don't know when they are being followed: say exactly when.
+        CheckRow("Localização", "Só no turno: na ida para a loja (fica no celular, para entrar na fila) e na rota " +
+            "(a loja e o próximo cliente veem você chegando). Na fila e fora do turno, não. " +
+            "Escolha \"Durante o uso do app\": não precisa \"o tempo todo\".", locationOn) {
             askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
         CheckRow("Uso de bateria", "Sem restrição, o aviso chega com a tela apagada.", batteryFree,
@@ -1040,16 +1048,44 @@ private fun NextStop(stop: Stop) {
         Text(stop.customerName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(stop.address, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
         stop.complement?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        val details = listOfNotNull(stop.neighborhood, clockTime(stop.deadlineAt)?.let { "Prazo $it" },
-            if (stop.attempts > 0) "${stop.attempts + 1}ª tentativa" else null)
+        val details = listOfNotNull(stop.neighborhood, if (stop.attempts > 0) "${stop.attempts + 1}ª tentativa" else null)
         if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        DeadlineClock(stop.deadlineAt)
         PaymentBox(stop.payment)
         stop.notes?.let {
             Surface(color = SoftCoral, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Text("Observação: $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
             }
         }
+    }
+}
+
+private val SoftAmber = Color(0xFFFFF0D9)
+private val Amber = Color(0xFF8A4600)
+
+/**
+ * The deadline as a countdown in the store panel's colors: green, orange at 10 minutes, red at 5
+ * and when late. It ticks every 15 seconds; nothing shows when the order has no deadline.
+ */
+@Composable
+private fun DeadlineClock(deadlineAt: String?) {
+    if (deadlineAt == null) return
+    val now by produceState(Instant.now(), deadlineAt) {
+        while (true) { delay(15_000); value = Instant.now() }
+    }
+    val clock = countdown(deadlineAt, now) ?: return
+    val (background, content) = when (clock.tone) {
+        DeadlineTone.ON_TIME -> SoftGreen to Green
+        DeadlineTone.NEAR -> SoftAmber to Amber
+        DeadlineTone.CRITICAL -> SoftCoral to Coral
+        DeadlineTone.LATE -> Coral to Color.White
+    }
+    Surface(color = background, shape = RoundedCornerShape(12.dp),
+        border = if (clock.tone == DeadlineTone.CRITICAL) BorderStroke(1.dp, Coral) else null,
+        modifier = Modifier.fillMaxWidth().testTag("deadline-clock")) {
+        Text(clock.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = content,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
     }
 }
 
