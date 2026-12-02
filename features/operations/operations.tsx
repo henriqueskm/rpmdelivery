@@ -541,7 +541,7 @@ function OperationsWorkspace({
               onPay={live ? () => payMenu.current?.open() : undefined}
               onDayClose={live ? () => dayCloseMenu.current?.open() : undefined}
               onOpenCourier={live ? (id, name) => setOpenCourier({ id, name }) : undefined}
-              chat={live ? { unread: chatUnreadBy, onOpen: chat.open } : undefined} />
+              chat={live ? { unread: chatUnread, onOpen: chat.openList } : undefined} />
           </section>
         </div>
         <footer className="ops-footer">
@@ -556,7 +556,8 @@ function OperationsWorkspace({
       {live && <RouteSuggestions open={suggestionsOpen} restaurantId={live.restaurantId} state={state} now={now} onClose={() => setSuggestionsOpen(null)}
         onUse={(ids, courier) => { setSelected(ids); if (courier) setCourierId(courier); setActiveTab("builder"); }} />}
       {live && <CourierCardDialog shiftId={openCourier?.id ?? null} name={openCourier?.name ?? ""}
-        onClose={() => setOpenCourier(null)} />}
+        onClose={() => setOpenCourier(null)}
+        chat={openCourier ? { unread: chatUnreadBy[openCourier.id] ?? 0, onOpen: chat.open } : undefined} />}
       {live && <EditOrderDialog dialogRef={editDialog} order={state.orders.find(o => o.id === editingOrder)} now={now}
         defaultPromiseMinutes={state.defaultPromiseMinutes} onSave={editOrder} onClose={() => setEditingOrder(undefined)} />}
       {automatic&&<AutomaticDialog state={state} scenario={scenario} now={now} onAccept={acceptAutomatic}

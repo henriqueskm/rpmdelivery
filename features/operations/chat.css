@@ -89,3 +89,14 @@
   border-radius: 999px; background: #1d6640; color: #fff; font-size: 11px; font-weight: 700; }
 /* Phones and tablets: four buttons in one row instead of three and one alone. */
 @media (max-width: 1099px) { .ops-alert-toolbar:has(.ops-chat-open) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* "Conversas" in the couriers column's footer: every conversation, with the unread count. */
+.ops-courier-footer-chat { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.ops-courier-footer-chat:hover { background: #f5f7f2; }
+.ops-courier-footer-chat[data-unread="true"] { border-color: #1d6640; color: #1d6640; }
+.ops-courier-footer-chat .ops-tab-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px; background: #1d6640; color: #fff; font-size: 11px; font-weight: 700; }
+@media (pointer: coarse) { .ops-courier-footer-chat { min-height: 44px; } }
+/* The courier card: the balloon sits next to the close button. */
+.ops-courier-card-actions { display: flex; align-items: center; gap: 8px; }

@@ -27,8 +27,8 @@ export function CouriersPanel({ state, managementHref, onReviewShift, onMarkArri
   onPay?: () => void;
   /** Real data: "Fechar o dia", ends every shift and saves the day's report. */
   onDayClose?: () => void;
-  /** Real data: "Conversar" on each courier, with the messages the store has not read. */
-  chat?: { unread: Record<string, number>; onOpen: (shiftId: string) => void };
+  /** Real data: "Conversas" in the footer opens every conversation; [unread] counts what the store has not read. */
+  chat?: { unread: number; onOpen: () => void };
 }) {
   const available = availableCouriers(state);
   const menu = useRef<HTMLDetailsElement>(null);
@@ -99,12 +99,6 @@ export function CouriersPanel({ state, managementHref, onReviewShift, onMarkArri
                   <span className={`ops-courier-status status-${statusKey[label]}`}>
                     <span className="ops-courier-pill">{label}{position >= 0 && ` · ${c.availableMinutes} min`}</span>
                   </span>
-                  {chat && <button type="button" className="ops-courier-chat" data-unread={(chat.unread[c.id] ?? 0) > 0}
-                    onClick={() => chat.onOpen(c.id)} title="Conversar"
-                    aria-label={`Conversar com ${c.name}${chat.unread[c.id] ? `, ${plural(chat.unread[c.id], "mensagem nova", "mensagens novas")}` : ""}`}>
-                    <Icon name="chat" />
-                    {(chat.unread[c.id] ?? 0) > 0 && <span className="ops-courier-chat-count" aria-hidden="true">{chat.unread[c.id]}</span>}
-                  </button>}
                 </div>
                 {label === "Retornando" && onMarkRouteArrived && (
                   // On the way back the courier's GPS or swipe usually closes it; the counter covers a phone without location.
@@ -134,7 +128,13 @@ export function CouriersPanel({ state, managementHref, onReviewShift, onMarkArri
         )}
       </div>
       <div className="ops-panel-footer">
-        Reservados só voltam à fila após a rota e o retorno.
+        <span>Reservados só voltam à fila após a rota e o retorno.</span>
+        {/* One button for every conversation: the rows keep their width for the names. */}
+        {chat && <button type="button" className="ops-courier-footer-chat" data-unread={chat.unread > 0} onClick={chat.onOpen}
+          aria-label={`Conversas${chat.unread ? ` · ${plural(chat.unread, "mensagem nova", "mensagens novas")}` : ""}`}>
+          <Icon name="chat" /> Conversas
+          {chat.unread > 0 && <span className="ops-tab-count" aria-hidden="true">{chat.unread}</span>}
+        </button>}
       </div>
     </>
   );
