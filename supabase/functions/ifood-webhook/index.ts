@@ -4,12 +4,13 @@
 // and records "the customer's code is needed", on behalf of the store's owner (ifood_webhook_actor),
 // within seconds and with no panel open. The panel's read every 30 s (ifood-sync) stays as the
 // backstop; both meet on the order's iFood id, so nothing is brought twice.
-// Answers: 200 done or nothing to do; 401 bad signature; 503 something to try again (iFood resends).
+// Answers (iFood's contract): 202 done or nothing to do, and to the KEEPALIVE every 30 s (only a 202
+// keeps the stores online on iFood); 401 bad signature; 503 something to try again (iFood resends).
 // Nothing personal is logged or answered: only counts.
 import { orderUrl, readIfoodConfig } from "../_shared/ifood.ts";
 import { ifood } from "../_shared/ifood-client.ts";
 import { emptyIntake, externalIdList, takeEvents } from "../_shared/ifood-intake.ts";
-import { validSignature, webhookEvents } from "../_shared/ifood-webhook.ts";
+import { keepAlive, validSignature, webhookEvents } from "../_shared/ifood-webhook.ts";
 
 type DenoRuntime = {
   env: { get(name: string): string | undefined };
@@ -35,6 +36,9 @@ runtime.serve(async (request) => {
   let payload: unknown = null;
   try { payload = JSON.parse(new TextDecoder().decode(body)); } catch { /* answered below */ }
   if (payload === null || typeof payload !== "object") return reply(400, { error: "IFOOD_EVENT_FIELDS" });
+  // Presence, answered at once and not logged (it comes every 30 s).
+  const presence = keepAlive(payload, config);
+  if (presence) return presence.merchantIds ? reply(202, presence) : new Response(null, { status: 202 });
 
   const service = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(`${baseUrl}/rest/v1/${path}`, {
@@ -70,5 +74,5 @@ runtime.serve(async (request) => {
     if (taken.error || taken.keep.size) again = true;
   }
   console.log("ifood-webhook", JSON.stringify(counts));
-  return again ? reply(503, { error: "IFOOD_RETRY", ...counts }) : reply(200, counts);
+  return again ? reply(503, { error: "IFOOD_RETRY", ...counts }) : reply(202, counts);
 });
