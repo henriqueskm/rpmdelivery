@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_SUGGESTION_PARAMETERS, estimateLeg, normalizePlace, relation, splitAddress, suggestRoutes,
+  DEFAULT_SUGGESTION_PARAMETERS, estimateLeg, extendRoute, normalizePlace, relation, splitAddress, suggestRoutes,
   type SuggestionOrder,
 } from "../../features/route-planning/grouping.ts";
 
@@ -155,4 +155,36 @@ test("motoboy livre sobrando: a rota mais longa é dividida em duas, sem separar
   const twin = order("T", "R. Sul, 10", "Sul", -23.02, -46.8, 35);
   assert.deepEqual(ids(suggestRoutes(store, [orders[0], twin, orders[2]], NOW, wide, undefined, undefined, 3)), [["A", "T"], ["C"]]);
   assert.deepEqual(suggestRoutes(store, orders, NOW, wide, undefined, undefined, 2), two, "always the same split");
+});
+
+test("rota já montada: pedido novo da mesma rua entra; o do outro lado não entra", () => {
+  const route = [order("A", "Rua das Acácias, 55", "Centro", -23.0225, -46.8, 40)];
+  const sameStreet = order("N", "R. das Acacias, 140", "Centro", -23.0233, -46.8003, 50);
+  // 8 km west: never on the way.
+  const far = order("W", "Estrada Oeste, 900", "Chácaras", -23.0, -46.88, 50);
+  const grown = extendRoute(store, route, [far, sameStreet], NOW)!;
+  assert.deepEqual(grown.added, ["N"]);
+  assert.deepEqual(grown.stops.map(stop => stop.id).sort(), ["A", "N"]);
+  assert.equal(grown.stops.find(stop => stop.id === "N")!.reason, "same-street");
+  assert.equal(grown.lateCount, 0);
+  assert.equal(extendRoute(store, route, [far], NOW), null);
+});
+
+test("rota já montada: nada entra se fizer outro pedido atrasar, passar do limite ou faltar pino", () => {
+  // A: 2.5 km south, due in 12 min (on time alone). N: 2.5 km north, due in 20 min (on time alone).
+  // Together one of them is late whatever the order: N stays out, even with any detour allowed.
+  const anyDetour = { ...DEFAULT_SUGGESTION_PARAMETERS, maxDetourSeconds: 3600 };
+  const tight = [order("A", "Rua Sul, 1", "Sul", -23.0225, -46.8, 12)];
+  const north = order("N", "Rua Norte, 1", "Norte", -22.9775, -46.8, 20);
+  assert.equal(extendRoute(store, tight, [north], NOW, anyDetour), null);
+  // With time to spare, the same order does ride along (only the lateness kept it out).
+  assert.deepEqual(extendRoute(store, tight, [{ ...north, deadlineAt: NOW + 90 * 60_000 }], NOW, anyDetour)?.added, ["N"]);
+  // The store's limit: a route of 2 is already full.
+  const full = [order("A", "Rua das Acácias, 55", "Centro", -23.0225, -46.8), order("B", "Rua das Acácias, 60", "Centro", -23.0226, -46.8)];
+  const near = order("N", "Rua das Acácias, 70", "Centro", -23.0227, -46.8);
+  assert.equal(extendRoute(store, full, [near], NOW, { ...DEFAULT_SUGGESTION_PARAMETERS, maxStops: 2 }), null);
+  // An order of the route without a pin: its times cannot be checked, so nothing changes.
+  assert.equal(extendRoute(store, [order("A", "Rua das Acácias, 55", "Centro", null, 0)], [near], NOW), null);
+  // An order already in the route is never added twice.
+  assert.equal(extendRoute(store, full, full, NOW), null);
 });

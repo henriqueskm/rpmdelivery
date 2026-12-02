@@ -194,7 +194,7 @@ function OperationsWorkspace({
     state, selected, setSelected, editingId, courierId, setCourierId, activeTab, setActiveTab,
     notice, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending: saving,
-    assign, autoAssign, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
+    assign, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
     reviewShift, markArrived, markRouteArrived, cancelRoute, cancelOrder, editOrder, requeue, viewedAlerts, dismissAlerts, tabKey,
   } = useOperationsController(scenario, now, live);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -232,7 +232,7 @@ function OperationsWorkspace({
   const [dismissedFree, setDismissedFree] = useState<Record<string, number>>({});
   /** Real data, store's choice: the route for the courier first in line is built by the panel itself. */
   const autoBlocked = saving || selected.length > 0 || !!editingId || suggestionsOpen !== null;
-  const auto = useAutoDispatch({ restaurantId: live?.restaurantId ?? null, state, now, blocked: autoBlocked, assign: autoAssign });
+  const auto = useAutoDispatch({ restaurantId: live?.restaurantId ?? null, state, now, blocked: autoBlocked, assign: autoAssign, grow: autoGrow });
   const autoNotice = autoDispatchNotice(auto.status, auto.building, autoBlocked, clockTime);
   const freeNotice = live && !editingId && !auto.on ? freeCourierNotice(availableCouriers(state)[0],
     state.orders.filter(order => order.delivery === "WAITING" && order.location).length, dismissedFree) : null;

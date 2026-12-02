@@ -131,6 +131,20 @@ export function storeBackend() {
       ids.forEach(deliveryId => { find(board.orders, "deliveryId", deliveryId)!.deliveryStatus = "ASSIGNED"; });
       return ok({ routeId: id });
     },
+    update_route_composition(body) {
+      const route = find(board.routes, "id", body.p_route_id)!;
+      if (route.compositionVersion !== body.p_expected_version)
+        return { status: 400, json: { code: "P0001", message: "RPM_ROUTE_STALE" } };
+      const ids = body.p_delivery_ids as string[];
+      if (ids.some(id => !route.deliveryIds.includes(id) && find(board.orders, "deliveryId", id)?.deliveryStatus !== "WAITING"))
+        return { status: 400, json: { code: "P0001", message: "RPM_DELIVERY_UNAVAILABLE" } };
+      route.deliveryIds.filter(id => !ids.includes(id)).forEach(id => { find(board.orders, "deliveryId", id)!.deliveryStatus = "WAITING"; });
+      ids.forEach(id => { find(board.orders, "deliveryId", id)!.deliveryStatus = "ASSIGNED"; });
+      route.deliveryIds = ids;
+      route.compositionVersion += 1;
+      route.pickupReleasedAt = null;
+      return ok({ routeId: route.id, changed: true });
+    },
     release_route_pickup(body) {
       const route = find(board.routes, "id", body.p_route_id)!;
       if (route.compositionVersion !== body.p_expected_version)

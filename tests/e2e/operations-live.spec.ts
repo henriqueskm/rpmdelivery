@@ -534,6 +534,52 @@ test("despacho automático: espera juntar pedidos e diz quando a rota sai", asyn
   expect(errors).toEqual([]);
 });
 
+/** R-6 (Dani Lima, at the store) already has #2101; #2102, on the same street, comes in afterwards. */
+function routeWithNewOrder(released: boolean) {
+  const backend = autoDispatchBackend(30);
+  const r6 = backend.board.routes.find(route => route.id === "r-6")!;
+  Object.assign(r6, { deliveryIds: ["d-2101"], pickupReleasedAt: released ? new Date().toISOString() : null });
+  for (const order of backend.board.orders) {
+    if (order.deliveryId === "d-2101") order.deliveryStatus = "ASSIGNED";
+    if (order.deliveryId === "d-1047") order.deliveryStatus = "WAITING";
+  }
+  return backend;
+}
+
+test("despacho automático: pedido novo que vai junto entra na rota ainda não liberada", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = routeWithNewOrder(false);
+  const calls = await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  await page.route("**/api/routing/legs", route => route.fulfill({ status: 503, json: { message: "indisponível" } }));
+  await openPanel(page);
+  await expect.poll(() => backend.commandCalls().filter(call => call.fn === "update_route_composition").length).toBe(1);
+  const changed = backend.commandCalls().find(call => call.fn === "update_route_composition")!.body;
+  expect(changed).toMatchObject({ p_restaurant_id: testRestaurant.id, p_route_id: "r-6", p_expected_version: 2 });
+  expect([...(changed.p_delivery_ids as string[])].sort()).toEqual(["d-2101", "d-2102"]);
+  await expect(page.getByText("Pedido #2102 entrou na rota R-6 de Dani Lima, sem atrasar os outros. Libere a retirada quando estiver pronto."))
+    .toBeVisible();
+  // #2102 rode along: no new route for Bruno, and nothing released by itself.
+  await page.waitForTimeout(1500);
+  expect(backend.commandCalls().some(call => call.fn === "create_route" || call.fn === "release_route_pickup")).toBe(false);
+  expect(backend.commandCalls().filter(call => call.fn === "update_route_composition")).toHaveLength(1);
+  expect(calls.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("despacho automático: rota já liberada não muda", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = routeWithNewOrder(true);
+  const calls = await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  await page.route("**/api/routing/legs", route => route.fulfill({ status: 503, json: { message: "indisponível" } }));
+  await openPanel(page);
+  // #2102 waits for the next courier instead (Bruno, after the store's 30 min).
+  await expect(page.getByRole("region", { name: "Despacho automático" })).toContainText("1 pedido esperando");
+  await page.waitForTimeout(1500);
+  expect(backend.commandCalls().some(call => call.fn === "update_route_composition")).toBe(false);
+  expect(calls.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("despacho automático: monta sozinho a rota do primeiro da fila, que espera a liberação", async ({ page }) => {
   const errors = watchErrors(page);
   const backend = autoDispatchBackend(0);

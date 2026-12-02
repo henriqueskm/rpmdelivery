@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase/client";
 import {
-  DEFAULT_SUGGESTION_PARAMETERS, neighborhoodCenters, suggestRoutes, type NeighborhoodCenters, type SuggestionOrder,
+  DEFAULT_SUGGESTION_PARAMETERS, extendRoute, neighborhoodCenters, suggestRoutes, type NeighborhoodCenters, type RouteExtension, type SuggestionOrder,
   type SuggestionParameters, type SuggestionResult,
 } from "../../route-planning/grouping";
 import { parseStreetTable, streetLegs } from "../../route-planning/street-legs";
-import { availableCouriers, type DemoState } from "../model";
+import { availableCouriers, type DemoRoute, type DemoState } from "../model";
 import { estimateText, lateText, metersText, reasonText, splitText } from "./route-suggestions-text";
 
 /** Street times for at most this many points (the store and the most urgent orders). */
@@ -160,6 +160,32 @@ export async function suggestNow(restaurantId: string, state: DemoState, now: nu
   const streets = table ? streetLegs(input.points, table) : undefined;
   return suggestRoutes(input.store, input.orders, input.now, settings, streets, centers, input.freeCouriers);
 }
+
+/**
+ * Despacho automático: which waiting orders ride along with [route] (still at the store) by the same
+ * rules as the suggestions, and the route's new sequence; null when none fits or the store has no pin.
+ */
+export async function extendNow(restaurantId: string, state: DemoState, now: number, route: DemoRoute): Promise<RouteExtension | null> {
+  if (!state.restaurantLocation) return null;
+  const store = { latitude: state.restaurantLocation.latitude, longitude: state.restaurantLocation.longitude };
+  const byId = new Map(state.orders.map(order => [order.id, order]));
+  const members = route.orderIds.map(id => byId.get(id)).filter(order => order !== undefined).map(suggestionOrder);
+  const waiting = state.orders.filter(order => order.delivery === "WAITING" && order.location).map(suggestionOrder)
+    .sort((a, b) => a.deadlineAt - b.deadlineAt || a.createdAt - b.createdAt);
+  if (!waiting.length || members.length !== route.orderIds.length) return null;
+  const located = [...members, ...waiting].filter(order => order.location).slice(0, STREET_POINTS - 1);
+  const points = [store, ...located.map(order => order.location!)];
+  const [settings, table, centers] = await Promise.all([
+    loadSettings(restaurantId), loadStreets(restaurantId, points), loadCenters(restaurantId)]);
+  const streets = table ? streetLegs(points, table) : undefined;
+  return extendRoute(store, members, waiting, now, settings, streets, centers);
+}
+
+const suggestionOrder = (order: DemoState["orders"][number]): SuggestionOrder => ({
+  id: order.id, reference: order.reference, address: order.address, neighborhood: order.neighborhood,
+  deadlineAt: order.orderedAt + order.promisedMinutes * 60_000, createdAt: order.createdAt,
+  ...(order.location ? { location: { latitude: order.location.latitude, longitude: order.location.longitude } } : {}),
+});
 
 /** The store and its waiting orders at the opening moment; null without the store's pin. */
 function snapshot(state: DemoState, now: number) {

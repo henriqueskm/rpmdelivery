@@ -9,7 +9,7 @@ import { RESOLUTIONS } from "./issue-presentation";
 import { getSupabase } from "@/lib/supabase/client";
 import { boardToState, type Board } from "./live/board";
 import { errorMessage, rpcFor, type StoreCommand } from "./live/commands";
-import { autoRouteNotice } from "./live/auto-dispatch";
+import { autoGrowNotice, autoRouteNotice } from "./live/auto-dispatch";
 
 // Routes have no column: they live in "Acompanhar rotas", and a banner calls the store to release them.
 export const tabs = [
@@ -139,6 +139,21 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     const references = ids.map(id => state.orders.find(o => o.id === id)?.reference ?? "?");
     if (!(await run(command, true))) return false;
     setNotice(autoRouteNotice(name, references));
+    return true;
+  }
+  /**
+   * Despacho automático: orders that ride along with a route still at the store (not released) join it,
+   * in the route's new sequence. Refusals are quiet (the route changed meanwhile).
+   */
+  async function autoGrow(routeId: string, ids: string[], added: string[]) {
+    const route = state.routes.find(r => r.id === routeId);
+    if (!route || route.pickupReleasedAt !== null) return false;
+    const command: Command = { type: "assign", ids, courierId: route.courierId, editingId: routeId };
+    if (operationsReducer(state, command) === state) return false;
+    const name = state.couriers.find(c => c.id === route.courierId)?.name ?? "o motoboy";
+    const references = added.map(id => state.orders.find(o => o.id === id)?.reference ?? "?");
+    if (!(await run(command, true))) return false;
+    setNotice(autoGrowNotice(route.reference, name, references));
     return true;
   }
   function acceptAutomatic(proposal:AssignmentProposal,groups:PlannedGroup[],parameters:PlanningParameters) {
@@ -313,6 +328,6 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
   return { state, selected, setSelected, editingId, courierId, setCourierId, activeTab, setActiveTab,
     notice, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending,
-    assign, autoAssign, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
+    assign, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
     reviewShift, markArrived, markRouteArrived, cancelRoute, cancelOrder, editOrder, requeue, viewedAlerts, dismissAlerts, tabKey };
 }

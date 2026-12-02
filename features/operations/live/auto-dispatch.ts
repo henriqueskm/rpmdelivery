@@ -7,7 +7,7 @@
 // - there are enough to fill a route (the store's stops per route).
 // The route is the first of "Sugerir rotas" and still waits for the store to release the pickup.
 
-import { availableCouriers, type DemoState } from "../model.ts";
+import { availableCouriers, type DemoRoute, type DemoState } from "../model.ts";
 import { MINUTE, NEAR_DEADLINE_MINUTES, deadlineAt } from "../deadlines.ts";
 
 export type AutoDispatchSettings = { on: boolean; holdMinutes: number; maxStops: number };
@@ -54,6 +54,30 @@ export function autoDispatchNotice(status: AutoDispatchStatus, building: boolean
       : blocked ? `Rota automática assim que você terminar a montagem · ${waiting}`
         : `Rota automática agora · ${waiting}`;
   return { courierId: status.courierId, name: status.courierName, detail };
+}
+
+/**
+ * Routes a new order may still join: built, still at the store and not released yet (the courier has not
+ * taken the orders). A released route is left alone: changing it would undo the release.
+ */
+export function routesToGrow(state: DemoState): DemoRoute[] {
+  return state.routes.filter(route => route.status === "PREPARING" && route.pickupReleasedAt === null);
+}
+
+/** Waiting orders with an address on the map: the only ones the automatic dispatch places. */
+export const pinnedWaiting = (state: DemoState) =>
+  state.orders.filter(order => order.delivery === "WAITING" && order.location).map(order => order.id);
+
+/** The same route with the same orders, against the same waiting orders, is checked only once. */
+export const growKey = (route: DemoRoute, waiting: string[]) =>
+  `${route.id}|${route.orderIds.join(",")}|${[...waiting].sort().join(",")}`;
+
+/** "Pedido #2103 entrou na rota R-7 de Ana Souza, sem atrasar os outros. Libere a retirada quando estiver pronto." */
+export function autoGrowNotice(routeReference: string, courierName: string, added: string[]) {
+  const orders = added.map(reference => `#${reference}`).join(", ");
+  return added.length === 1
+    ? `Pedido ${orders} entrou na rota ${routeReference} de ${courierName}, sem atrasar os outros. Libere a retirada quando estiver pronto.`
+    : `Pedidos ${orders} entraram na rota ${routeReference} de ${courierName}, sem atrasar os outros. Libere a retirada quando estiverem prontos.`;
 }
 
 /** "Rota montada sozinha para Ana Souza: #1050, #1051. Libere a retirada quando estiver pronto." */

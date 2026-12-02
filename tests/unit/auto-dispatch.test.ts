@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autoDispatchNotice, autoDispatchStatus, autoRouteNotice, readAutoDispatchSettings } from "../../features/operations/live/auto-dispatch.ts";
+import { autoDispatchNotice, autoDispatchStatus, autoGrowNotice, autoRouteNotice, growKey, pinnedWaiting, readAutoDispatchSettings,
+  routesToGrow } from "../../features/operations/live/auto-dispatch.ts";
 import { boardToState, parseBoard } from "../../features/operations/live/board.ts";
 
 const now = Date.parse("2026-12-02T20:00:00Z");
@@ -83,4 +84,27 @@ test("aviso da rota montada", () => {
     "Rota montada sozinha para Ana Souza: #1050, #1051. Libere a retirada quando os pedidos estiverem prontos.");
   assert.equal(autoRouteNotice("Ana Souza", ["1050"]),
     "Rota montada sozinha para Ana Souza: #1050. Libere a retirada quando o pedido estiver pronto.");
+});
+
+test("pedido novo só entra em rota ainda na loja e não liberada", () => {
+  const route = (id: string, status: string, pickupReleasedAt: string | null) => ({ id, reference: id.toUpperCase(), shiftId: "s1",
+    status, compositionVersion: 1, pickupReleasedAt, deliveryIds: [`d-${id}`], retryDeliveryIds: [] });
+  const routed = (reference: string) => ({ ...order(reference, 5), deliveryStatus: "ASSIGNED" });
+  const board = state([order("new", 0), routed("r1"), routed("r2"), routed("r3")], {
+    routes: [route("r1", "PREPARING", null), route("r2", "PREPARING", minutesAgo(1)), route("r3", "ON_ROUTE", minutesAgo(5))] });
+  // The released one would lose its release; the one on the street cannot change.
+  assert.deepEqual(routesToGrow(board).map(r => r.id), ["r1"]);
+  assert.deepEqual(pinnedWaiting(board), ["d-new"]);
+  // A new waiting order, or a changed route, is a new check.
+  const r1 = routesToGrow(board)[0];
+  assert.notEqual(growKey(r1, ["d-new"]), growKey(r1, ["d-new", "d-other"]));
+  assert.notEqual(growKey(r1, ["d-new"]), growKey({ ...r1, orderIds: [...r1.orderIds, "d-x"] }, ["d-new"]));
+  assert.equal(growKey(r1, ["b", "a"]), growKey(r1, ["a", "b"]));
+});
+
+test("aviso do pedido que entrou na rota", () => {
+  assert.equal(autoGrowNotice("R-7", "Ana Souza", ["2103"]),
+    "Pedido #2103 entrou na rota R-7 de Ana Souza, sem atrasar os outros. Libere a retirada quando estiver pronto.");
+  assert.equal(autoGrowNotice("R-7", "Ana Souza", ["2103", "2104"]),
+    "Pedidos #2103, #2104 entraram na rota R-7 de Ana Souza, sem atrasar os outros. Libere a retirada quando estiverem prontos.");
 });

@@ -71,7 +71,8 @@ export function AutoDispatchCard({ restaurantId }: { restaurantId: string }) {
   return <form className="invite-card store-form" onSubmit={save} aria-label="Despacho automático" aria-busy={pending}>
     <h2>Despacho automático</h2>
     <p>Com o painel aberto, a rota do primeiro motoboy da fila (já na loja) é montada sozinha, como no “Sugerir rotas”.
-      Ela continua esperando você liberar a retirada. Pedidos sem endereço no mapa ficam para você montar.</p>
+      Ela continua esperando você liberar a retirada. Um pedido novo que vai junto entra numa rota ainda não liberada,
+      sem atrasar os outros. Pedidos sem endereço no mapa ficam para você montar.</p>
     {!settings.canEdit && <p className="notice" role="note">Somente o dono ou um gerente da loja liga ou desliga.</p>}
     <fieldset disabled={pending || !settings.canEdit} onInput={() => setMessage(null)}>
       <label className="store-check">
