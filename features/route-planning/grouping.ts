@@ -280,31 +280,8 @@ function suggest(store: Coordinate, orders: SuggestionOrder[], departureAt: numb
   for (const seed of located) {
     if (!left.has(seed.id)) continue;
     left.delete(seed.id);
-    let route: Located[] = [seed];
     const why = new Map<string, Why>();
-    while (route.length < maxStops) {
-      const current = walk(store, route, departureAt, service);
-      let best: { order: Located; rank: number; extra: number; route: Located[]; info: Why } | null = null;
-      for (const candidate of located) {
-        if (!left.has(candidate.id)) continue;
-        const link = strongestLink(candidate, route, params);
-        const inserted = insertion(store, route, candidate, departureAt, service);
-        if (link?.reason !== "same-address" && inserted.extraSeconds > params.maxDetourSeconds) continue;
-        // Never make a stop late that would be on time: count what was late before, plus the candidate alone.
-        const alone = walk(store, [candidate], departureAt, service);
-        const after = walk(store, inserted.route, departureAt, service);
-        if (lateCount(after.done) > lateCount(current.done) + lateCount(alone.done)) continue;
-        const info = whyText(candidate, route, link, inserted.extraSeconds);
-        const rank = RANK[info.reason!];
-        if (!best || rank < best.rank || (rank === best.rank && inserted.extraSeconds < best.extra))
-          best = { order: candidate, rank, extra: inserted.extraSeconds, route: inserted.route, info };
-      }
-      if (!best) break;
-      left.delete(best.order.id);
-      route = best.route;
-      why.set(best.order.id, best.info);
-    }
-    groups.push({ route, why });
+    groups.push({ route: grow(store, [seed], why, located, left, departureAt, params, maxStops), why });
   }
 
   // More couriers waiting than routes: split the longest route that can be split, one at a time.
@@ -336,6 +313,69 @@ function suggest(store: Coordinate, orders: SuggestionOrder[], departureAt: numb
     };
   });
   return { suggestions, withoutLocation };
+}
+
+/**
+ * Adds to [route], one at a time, the best of the orders still in [left]: the strongest written relation,
+ * then the smallest detour. A candidate only rides along when its detour fits (the same address always
+ * does) and it makes no other stop late. Takes the added ones out of [left] and records why in [why].
+ */
+function grow(store: Coordinate, start: Located[], why: Map<string, Why>, located: Located[], left: Set<string>,
+  departureAt: number, params: SuggestionParameters, maxStops: number): Located[] {
+  const service = params.serviceSeconds;
+  let route = start;
+  while (route.length < maxStops) {
+    const current = walk(store, route, departureAt, service);
+    let best: { order: Located; rank: number; extra: number; route: Located[]; info: Why } | null = null;
+    for (const candidate of located) {
+      if (!left.has(candidate.id)) continue;
+      const link = strongestLink(candidate, route, params);
+      const inserted = insertion(store, route, candidate, departureAt, service);
+      if (link?.reason !== "same-address" && inserted.extraSeconds > params.maxDetourSeconds) continue;
+      // Never make a stop late that would be on time: count what was late before, plus the candidate alone.
+      const alone = walk(store, [candidate], departureAt, service);
+      const after = walk(store, inserted.route, departureAt, service);
+      if (lateCount(after.done) > lateCount(current.done) + lateCount(alone.done)) continue;
+      const info = whyText(candidate, route, link, inserted.extraSeconds);
+      const rank = RANK[info.reason!];
+      if (!best || rank < best.rank || (rank === best.rank && inserted.extraSeconds < best.extra))
+        best = { order: candidate, rank, extra: inserted.extraSeconds, route: inserted.route, info };
+    }
+    if (!best) break;
+    left.delete(best.order.id);
+    route = best.route;
+    why.set(best.order.id, best.info);
+  }
+  return route;
+}
+
+/** What [extendRoute] adds to a route already built: the whole new sequence, and which orders came in. */
+export type RouteExtension = { stops: SuggestedStop[]; added: string[]; lateCount: number };
+
+/**
+ * Despacho automático: a route already built (still at the store) takes the waiting orders that ride
+ * along by the same rules as [suggestRoutes] (store's limits, detour, never making a stop late). Null
+ * when none fits, or when an order of the route has no pin (its times cannot be checked).
+ */
+export function extendRoute(store: Coordinate, route: SuggestionOrder[], candidates: SuggestionOrder[], departureAt: number,
+  params: SuggestionParameters = DEFAULT_SUGGESTION_PARAMETERS, streets?: LegSource, learned?: NeighborhoodCenters): RouteExtension | null {
+  if (!route.length || route.some(order => !order.location)) return null;
+  leg = streets ? (a, b) => streets(a, b) ?? estimateLeg(a, b) : estimateLeg;
+  centers = learned;
+  try {
+    const maxStops = Math.min(MAX_STOPS, Math.max(1, Math.floor(params.maxStops)));
+    const inRoute = new Set(route.map(order => order.id));
+    const located = candidates.filter((o): o is Located => !!o.location && !inRoute.has(o.id)).sort(urgency);
+    const left = new Set(located.map(o => o.id));
+    const why = new Map<string, Why>();
+    const grown = grow(store, route as Located[], why, located, left, departureAt, params, maxStops);
+    if (grown.length === route.length) return null;
+    const result = walk(store, bestSequence(store, grown, departureAt, params.serviceSeconds), departureAt, params.serviceSeconds);
+    return {
+      stops: result.done.map(stop => ({ id: stop.id, ...why.get(stop.id), lateSeconds: stop.lateSeconds })),
+      added: [...why.keys()], lateCount: lateCount(result.done),
+    };
+  } finally { leg = estimateLeg; centers = undefined; }
 }
 
 /** The strongest written relation of [candidate] to any order in [route]. */

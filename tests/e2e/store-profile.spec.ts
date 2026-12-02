@@ -89,6 +89,41 @@ test("dados da loja: o dono ajusta os limites da montagem automática", async ({
   expect(saved).toEqual([{ p_restaurant_id: testRestaurant.id, p_max_stops: 5, p_max_detour_minutes: 12, p_neighbor_meters: 2500 }]);
 });
 
+test("dados da loja: o dono liga o despacho automático com a espera para juntar pedidos", async ({ page }) => {
+  const saved: Record<string, unknown>[] = [];
+  await mockSupabase(page, { existing: true, rpc: {
+    set_auto_dispatch: body => {
+      saved.push(body);
+      return { json: { maxStops: 8, maxDetourMinutes: 7, neighborMeters: 1500, autoDispatch: body.p_on,
+        autoDispatchHoldMinutes: body.p_hold_minutes, canEdit: true } };
+    },
+  } });
+  await signIn(page);
+  await page.goto("/loja");
+  const auto = page.getByRole("form", { name: "Despacho automático" });
+  const toggle = auto.getByRole("checkbox", { name: "Montar as rotas sozinho" });
+  await expect(toggle).not.toBeChecked();
+  await expect(auto.getByLabel("Esperar para juntar pedidos (minutos)")).toHaveValue("5");
+  // Out of range: nothing is sent.
+  await auto.getByLabel("Esperar para juntar pedidos (minutos)").fill("31");
+  await expect(auto.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  await auto.getByLabel("Esperar para juntar pedidos (minutos)").fill("3");
+  await toggle.check();
+  await auto.screenshot({ path: test.info().outputPath("auto-dispatch-card.png") });
+  await auto.getByRole("button", { name: "Salvar" }).click();
+  await expect(auto.getByRole("status")).toContainText("Despacho automático ligado.");
+  expect(saved).toEqual([{ p_restaurant_id: testRestaurant.id, p_on: true, p_hold_minutes: 3 }]);
+});
+
+test("dados da loja: o operador não liga o despacho automático", async ({ page }) => {
+  await mockSupabase(page, { existing: true, role: "OPERATOR" });
+  await signIn(page);
+  await page.goto("/loja");
+  const auto = page.getByRole("form", { name: "Despacho automático" });
+  await expect(auto.getByText("Somente o dono ou um gerente da loja liga ou desliga.")).toBeVisible();
+  await expect(auto.getByRole("checkbox", { name: "Montar as rotas sozinho" })).toBeDisabled();
+});
+
 test("painel avisa a entrega confirmada longe do endereço", async ({ page }) => {
   const now = new Date().toISOString();
   const order = (id: string, customer: string, deliveryStatus: string) => ({

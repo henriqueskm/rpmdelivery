@@ -5,3 +5,6 @@
 .store-page .store-address-current { margin: 0; color: var(--ink, #203329); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
 .store-page .store-address-warning { margin: 0; color: #8a4b00; font-size: 13px; }
 .store-address .text-button { justify-self: start; }
+/* "Montar as rotas sozinho": a checkbox big enough to tap. */
+.store-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; font-weight: 650; color: var(--ink, #203329); cursor: pointer; }
+.store-check input { width: 22px; height: 22px; margin: 0; accent-color: #1d6640; }
