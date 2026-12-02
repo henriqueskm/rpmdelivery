@@ -469,8 +469,10 @@ class WorkScreensTest {
         fake.customerSays("d-1", "Pode deixar na portaria"); reload()
 
         // On the stop: "Falar com o cliente" with what they sent.
-        compose.onNodeWithContentDescription("Falar com o cliente, 1 mensagem nova").performScrollTo()
-            .assertHeightIsAtLeast(56.dp).performClick()
+        val talk = compose.onNodeWithContentDescription("Falar com o cliente, 1 mensagem nova").performScrollTo()
+            .assertHeightIsAtLeast(56.dp)
+        captureEvidence(compose, "work-customer-chat-00-stop-390")
+        talk.performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Conversa com o cliente").assertIsDisplayed()
         compose.onNodeWithContentDescription("Cliente: Pode deixar na portaria", substring = true).assertIsDisplayed()
