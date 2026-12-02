@@ -12,6 +12,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -373,7 +378,8 @@ private fun RouteSheetScreen(state: WorkState, route: CourierRoute, actions: Wor
  * The earnings only show with an open shift: off duty there is nothing to follow.
  */
 @Composable
-fun WorkHeader(work: WorkController, onMenu: () -> Unit) {
+fun WorkHeader(work: WorkController, onMenu: () -> Unit, todayOpen: Boolean = false, onToday: () -> Unit = work::openHistory,
+    onConversations: () -> Unit = work::openConversations) {
     val state by work.state.collectAsState()
     Row(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -382,27 +388,79 @@ fun WorkHeader(work: WorkController, onMenu: () -> Unit) {
         }
         Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
             val today = state.home?.today
-            if (today != null && state.home?.shift != null && !state.historyOpen) EarningsPill(today, work::openHistory)
+            if (today != null && state.home?.shift != null && !state.historyOpen) EarningsPill(today, todayOpen, onToday)
         }
-        // Same width as the ☰, so the middle stays centered. With a shift: the conversation with the store.
-        if (state.home?.shift != null) ChatButton(state.chatUnread, work::openConversations, customers = state.hasCustomers)
+        // Same width as the ☰, so the middle stays centered. With a shift: the conversations.
+        if (state.home?.shift != null) ChatButton(state.chatUnread, onConversations, customers = state.hasCustomers)
         else Spacer(Modifier.size(48.dp))
     }
 }
 
-/** Money to receive today. Tapping it opens the history; nothing about past days is read before that. */
+/** Money to receive today. Tapping it drops the day's summary; nothing about past days is read before the history. */
 @Composable
-private fun EarningsPill(today: Today, onOpen: () -> Unit) {
+private fun EarningsPill(today: Today, open: Boolean, onOpen: () -> Unit) {
     val deliveries = if (today.deliveries == 1) "1 entrega" else "${today.deliveries} entregas"
     Surface(onClick = onOpen, shape = RoundedCornerShape(100.dp), color = Ink, contentColor = Color.White,
         shadowElevation = 4.dp,
         modifier = Modifier.heightIn(min = 48.dp).semantics {
-            contentDescription = "A receber hoje: ${reais(today.totalCents)}, $deliveries. Abrir histórico"
+            contentDescription = "A receber hoje: ${reais(today.totalCents)}, $deliveries. " +
+                if (open) "Fechar o resumo do dia" else "Ver o resumo do dia"
         }) {
         Row(Modifier.padding(start = 18.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(reais(today.totalCents), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text("▾", fontSize = 14.sp)
+            Text(if (open) "▴" else "▾", fontSize = 14.sp)
+        }
+    }
+}
+
+/**
+ * The day's summary, dropped from the pill on the top line over about 40% of the screen: the
+ * deliveries, the encosta and what they add up to, and the way into the full history. A tap on the
+ * dimmed rest of the screen, the pill again or back closes it.
+ */
+@Composable
+fun TodaySheet(work: WorkController, open: Boolean, onClose: () -> Unit) {
+    val state by work.state.collectAsState()
+    val today = state.home?.today
+    val available = today != null && state.home?.shift != null && !state.historyOpen
+    // The shift ended or the history opened: nothing to drop down any more.
+    LaunchedEffect(open, available) { if (open && !available) onClose() }
+    val shown = open && available
+    BackHandler(enabled = shown, onBack = onClose)
+    val motion = rememberMotion()
+    val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.4f).toDp() }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        AnimatedVisibility(shown, enter = if (motion) fadeIn() else EnterTransition.None,
+            exit = if (motion) fadeOut() else ExitTransition.None) {
+            Box(Modifier.fillMaxSize().background(Ink.copy(alpha = 0.32f))
+                .clickable(interactionSource = null, indication = null, onClickLabel = "Fechar o resumo do dia", onClick = onClose))
+        }
+        AnimatedVisibility(shown,
+            enter = if (motion) expandVertically(expandFrom = Alignment.Top) + fadeIn() else EnterTransition.None,
+            exit = if (motion) shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut() else ExitTransition.None) {
+            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp,
+                shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(max = maxHeight)) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Resumo de hoje", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() })
+                    if (today != null) {
+                        Surface(color = SoftGreen, contentColor = Green, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp).semantics(mergeDescendants = true) { }) {
+                                Text("A receber hoje", style = MaterialTheme.typography.bodyMedium)
+                                Text(reais(today.totalCents), fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        DayLine("Entregas hoje", "${today.deliveries}")
+                        DayLine("Encosta", reais(today.shiftFeeCents))
+                        DayLine("Entregas", reais(today.deliveryFeesCents))
+                    }
+                    OutlinedButton(onClick = { onClose(); work.openHistory() }, shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Ver histórico completo") }
+                }
+            }
         }
     }
 }

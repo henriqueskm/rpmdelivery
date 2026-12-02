@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -63,20 +64,26 @@ fun WorkShell(work: WorkController, registration: CourierRegistration, busy: Boo
     val state by work.state.collectAsState()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    // The day's summary under the earnings pill.
+    var todayOpen by rememberSaveable { mutableStateOf(false) }
     // Only the ☰ opens it; once open, a swipe or a tap outside closes it.
     ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawer.isOpen, drawerContent = {
         CourierDrawer(drawer, registration, state.home?.shift, state.section,
             pendingStores = state.home?.stores?.count { !it.active } ?: 0, busy = busy,
-            onSelect = { section -> scope.launch { drawer.close() }; work.show(section) },
+            onSelect = { section -> scope.launch { drawer.close() }; todayOpen = false; work.show(section) },
             onSignOut = { scope.launch { drawer.close() }; onSignOut() })
     }) {
         // The conversation with the store takes the whole screen; back returns to the work.
         if (state.chatOpen) ChatScreen(work)
         else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            WorkHeader(work, onMenu = { scope.launch { drawer.open() } })
+            WorkHeader(work, onMenu = { todayOpen = false; scope.launch { drawer.open() } },
+                todayOpen = todayOpen, onToday = { todayOpen = !todayOpen },
+                onConversations = { todayOpen = false; work.openConversations() })
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 // The courier's day scrolls on its own terms: the queue scrolls, the route stays put.
                 WorkScreen(work, registration)
+                // Over the work, under the top line: the pill stays reachable to close it again.
+                TodaySheet(work, todayOpen, onClose = { todayOpen = false })
             }
         }
     }
