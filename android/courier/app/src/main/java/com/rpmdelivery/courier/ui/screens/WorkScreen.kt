@@ -55,6 +55,9 @@ import androidx.compose.material3.IconButton
 import com.rpmdelivery.courier.auth.CourierRegistration
 import com.rpmdelivery.courier.registration.BrazilianPhone
 import com.rpmdelivery.courier.work.Section
+import com.rpmdelivery.courier.work.NotesSeen
+import com.rpmdelivery.courier.work.RELEASE_NOTES
+import com.rpmdelivery.courier.BuildConfig
 import com.rpmdelivery.courier.ui.theme.Ink
 import com.rpmdelivery.courier.work.Today
 import com.rpmdelivery.courier.work.historyDate
@@ -243,6 +246,9 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
         DeliveryCodeDialog(prompt, onConfirm = { code -> work.submitDeliveryCode(code, CurrentPosition.read(context)) },
             onCancel = work::cancelDeliveryCode)
     }
+    // Right after an update: what is new in this version, once. A fresh install skips it.
+    var notesDue by remember { mutableStateOf(NotesSeen.due(context, BuildConfig.VERSION_CODE)) }
+    if (notesDue) NotesDialog(onClose = { NotesSeen.markSeen(context, BuildConfig.VERSION_CODE); notesDue = false })
     // Back from any part of the menu returns to Início.
     BackHandler(enabled = state.section != Section.Home) { work.show(Section.Home) }
     val route = state.home?.route
@@ -1385,17 +1391,44 @@ private fun AlertsContent(onBack: () -> Unit) {
     }
 }
 
+/** What changed in this version, title and one line each. */
+@Composable
+private fun NotesList() {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        RELEASE_NOTES.items.forEach { (title, detail) ->
+            Column(Modifier.semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** Shown once after an update. The same notes stay in Ajuda. */
+@Composable
+fun NotesDialog(onClose: () -> Unit) {
+    AlertDialog(onDismissRequest = onClose,
+        title = { Text("Novidades da versão ${RELEASE_NOTES.version}") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { NotesList() } },
+        confirmButton = { TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Entendi") } })
+}
+
 private val helpTopics = listOf(
     "A loja não aparece em Início" to "Ela aparece depois que a loja aprovar seu vínculo no painel. Em Estabelecimentos você vê se ainda está aguardando.",
     "Pedi turno e nada aconteceu" to "A loja precisa aprovar o turno no painel. Você recebe um aviso quando ela aprovar.",
     "Não recebo os avisos" to "Abra Avisos e permissões e ative o que estiver desligado. Sem restrição de bateria, o aviso chega com a tela apagada.",
     "O cliente não vê a moto no mapa" to "O mapa usa sua localização só durante a rota. Permita a localização em Avisos e permissões.",
+    "Como falo com a loja?" to "Durante o turno, toque no balão no canto de cima. A conversa é apagada quando a loja fecha o dia.",
     "Como recebo meus ganhos?" to "Os valores seguem as taxas da loja: encosta uma vez por dia e cada entrega concluída. O pagamento é combinado com a loja.",
 )
 
 @Composable
 private fun HelpContent(onBack: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Card {
+            Heading("Novidades da versão ${RELEASE_NOTES.version}")
+            NotesList()
+        }
         Card {
             Heading("Ajuda")
             helpTopics.forEachIndexed { index, (question, answer) ->
