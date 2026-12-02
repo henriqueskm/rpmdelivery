@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window behind the app while it opens, with the phone in dark mode (same as the dark theme's background). -->
+    <style name="Theme.RpmCourier" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#111613</item>
+        <item name="android:colorAccent">#FF9C7A</item>
+    </style>
+</resources>

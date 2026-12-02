@@ -23,8 +23,8 @@ class MainActivity : ComponentActivity() {
     private val auth by lazy { ViewModelProvider(this)[CourierAuthViewModel::class.java] }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // This foundation intentionally uses a light theme, including in system dark mode.
-        val bars = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        // Transparent bars; their icons follow the chosen theme (CourierTheme sets them light or dark).
+        val bars = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             CourierTheme { CourierApp(auth.controller, auth.work) }

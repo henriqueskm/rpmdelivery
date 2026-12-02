@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import com.rpmdelivery.courier.R
 import com.rpmdelivery.courier.shift.ShiftNotifications
 import com.rpmdelivery.courier.ui.theme.Green
+import com.rpmdelivery.courier.ui.theme.GreenFill
 import com.rpmdelivery.courier.ui.theme.Ink
 import com.rpmdelivery.courier.ui.theme.SoftCoral
 import com.rpmdelivery.courier.ui.theme.SoftGreen
@@ -93,7 +94,7 @@ fun ChatButton(unread: Int, onOpen: () -> Unit, customers: Boolean = false) {
     }
     IconButton(onClick = onOpen, modifier = Modifier.size(48.dp).semantics { contentDescription = label }) {
         BadgedBox(badge = {
-            if (unread > 0) Badge(containerColor = Green, contentColor = Color.White) { Text(if (unread > 9) "9+" else "$unread") }
+            if (unread > 0) Badge(containerColor = GreenFill, contentColor = Color.White) { Text(if (unread > 9) "9+" else "$unread") }
         }) {
             Icon(painterResource(R.drawable.chat_bubble), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         }
@@ -218,7 +219,7 @@ private fun unreadLabel(name: String, unread: Int) = when (unread) {
 
 @Composable
 private fun UnreadBadge(unread: Int) {
-    if (unread > 0) Badge(containerColor = Green, contentColor = Color.White) { Text(if (unread > 9) "9+" else "$unread") }
+    if (unread > 0) Badge(containerColor = GreenFill, contentColor = Color.White) { Text(if (unread > 9) "9+" else "$unread") }
 }
 
 /** On the street: "Loja" (the shift's conversation) and "Clientes" (the route's customers), each with what waits. */

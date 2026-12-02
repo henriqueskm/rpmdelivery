@@ -125,7 +125,13 @@ import com.rpmdelivery.courier.R
 import com.rpmdelivery.courier.ui.components.StationaryNotice
 import com.rpmdelivery.courier.ui.components.SwipeToConfirm
 import com.rpmdelivery.courier.ui.components.DeliveryCodeDialog
+import com.rpmdelivery.courier.ui.theme.Amber
 import com.rpmdelivery.courier.ui.theme.Coral
+import com.rpmdelivery.courier.ui.theme.CoralFill
+import com.rpmdelivery.courier.ui.theme.GreenFill
+import com.rpmdelivery.courier.ui.theme.PillColor
+import com.rpmdelivery.courier.ui.theme.Scrim
+import com.rpmdelivery.courier.ui.theme.SoftAmber
 import com.rpmdelivery.courier.ui.theme.Green
 import com.rpmdelivery.courier.ui.theme.SoftCoral
 import com.rpmdelivery.courier.ui.theme.SoftGreen
@@ -400,7 +406,7 @@ fun WorkHeader(work: WorkController, onMenu: () -> Unit, todayOpen: Boolean = fa
 @Composable
 private fun EarningsPill(today: Today, open: Boolean, onOpen: () -> Unit) {
     val deliveries = if (today.deliveries == 1) "1 entrega" else "${today.deliveries} entregas"
-    Surface(onClick = onOpen, shape = RoundedCornerShape(100.dp), color = Ink, contentColor = Color.White,
+    Surface(onClick = onOpen, shape = RoundedCornerShape(100.dp), color = PillColor, contentColor = Color.White,
         shadowElevation = 4.dp,
         modifier = Modifier.heightIn(min = 48.dp).semantics {
             contentDescription = "A receber hoje: ${reais(today.totalCents)}, $deliveries. " +
@@ -433,7 +439,7 @@ fun TodaySheet(work: WorkController, open: Boolean, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         AnimatedVisibility(shown, enter = if (motion) fadeIn() else EnterTransition.None,
             exit = if (motion) fadeOut() else ExitTransition.None) {
-            Box(Modifier.fillMaxSize().background(Ink.copy(alpha = 0.32f))
+            Box(Modifier.fillMaxSize().background(Scrim)
                 .clickable(interactionSource = null, indication = null, onClickLabel = "Fechar o resumo do dia", onClick = onClose))
         }
         AnimatedVisibility(shown,
@@ -1073,7 +1079,7 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
 @Composable
 private fun DeliveryCodeButton(busy: Boolean, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = !busy, shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Green),
+        colors = ButtonDefaults.buttonColors(containerColor = GreenFill, contentColor = Color.White),
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
         Text("Digitar código de entrega", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
@@ -1126,8 +1132,6 @@ private fun NextStop(stop: Stop) {
     }
 }
 
-private val SoftAmber = Color(0xFFFFF0D9)
-private val Amber = Color(0xFF8A4600)
 
 /**
  * The deadline as a countdown in the store panel's colors: green, orange at 10 minutes, red at 5
@@ -1144,7 +1148,7 @@ private fun DeadlineClock(deadlineAt: String?) {
         DeadlineTone.ON_TIME -> SoftGreen to Green
         DeadlineTone.NEAR -> SoftAmber to Amber
         DeadlineTone.CRITICAL -> SoftCoral to Coral
-        DeadlineTone.LATE -> Coral to Color.White
+        DeadlineTone.LATE -> CoralFill to Color.White
     }
     Surface(color = background, shape = RoundedCornerShape(12.dp),
         border = if (clock.tone == DeadlineTone.CRITICAL) BorderStroke(1.dp, Coral) else null,
