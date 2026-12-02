@@ -319,11 +319,11 @@ class WorkScreensTest {
         node("Pizzaria do Bairro").assertIsDisplayed()
     }
 
-    @Test fun earningsButtonStaysInTheCornerAndOpensTheHistory() {
+    @Test fun earningsButtonDropsTheDayAndOpensTheHistory() {
         fake.home = fake.home.copy(today = Today(3, 3000, 2100, 5100))
         show()
         // Off duty: the top line has the menu only, and no earnings to follow. "Sair" lives in the menu.
-        val pill = compose.onNodeWithContentDescription("A receber hoje: R$ 51,00, 3 entregas. Abrir histórico")
+        val pill = compose.onNodeWithContentDescription("A receber hoje: R$ 51,00, 3 entregas. Ver o resumo do dia")
         pill.assertDoesNotExist()
         compose.onNodeWithContentDescription("Abrir menu").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         // The closed menu stays composed off screen.
@@ -356,7 +356,21 @@ class WorkScreensTest {
         node("Histórico").assertIsDisplayed()
         node("Voltar").performClick()
         captureEvidence(compose, "work-11-today-390")
+        // The pill drops the day's summary over the top of the screen; the pill again closes it.
         pill.performClick()
+        compose.waitForIdle()
+        node("Resumo de hoje").assertIsDisplayed()
+        compose.onNodeWithContentDescription("A receber hoje: R$ 51,00, 3 entregas. Fechar o resumo do dia").assertIsDisplayed()
+        compose.onNodeWithText("Ver histórico completo").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        captureEvidence(compose, "work-11-today-sheet-390")
+        compose.onNodeWithContentDescription("A receber hoje: R$ 51,00, 3 entregas. Fechar o resumo do dia").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Resumo de hoje").assertDoesNotExist()
+        // From the summary, the full history.
+        pill.performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Ver histórico completo").performClick()
+        compose.waitForIdle()
         node("Histórico").assertIsDisplayed()
         node("R$ 116,00").assertIsDisplayed()
         node("8 entregas em 30 dias").assertIsDisplayed()
@@ -364,13 +378,16 @@ class WorkScreensTest {
         node("3 entregas · encosta R$ 30,00 · entregas R$ 21,00").assertIsDisplayed()
         assertTrue(fake.calls.contains("history"))
         captureEvidence(compose, "work-12-history-390")
-        compose.onNodeWithContentDescription("A receber hoje: R$ 51,00, 3 entregas. Abrir histórico").assertDoesNotExist()
+        compose.onNodeWithContentDescription("A receber hoje", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Resumo de hoje").assertDoesNotExist()
         node("Voltar").performClick()
         node("Você está na fila").assertIsDisplayed()
 
         // An empty month says so.
         fake.historyDays = emptyList()
-        compose.onNodeWithContentDescription("A receber hoje: R$ 51,00, 3 entregas. Abrir histórico").performClick()
+        pill.performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Ver histórico completo").performClick()
         node("Nenhum ganho nos últimos 30 dias.").assertIsDisplayed()
         node("Voltar").performClick()
 
@@ -382,8 +399,16 @@ class WorkScreensTest {
             stops = fake.home.route!!.stops.mapIndexed { i, stop -> stop.copy(status = if (i == 0) "NEXT" else "ON_ROUTE") }))
         reload()
         node("Minha rota").assertIsDisplayed()
-        compose.onNodeWithContentDescription("A receber hoje: R$ 58,00, 4 entregas. Abrir histórico").assertIsDisplayed()
+        compose.onNodeWithContentDescription("A receber hoje: R$ 58,00, 4 entregas. Ver o resumo do dia").assertIsDisplayed()
         captureEvidence(compose, "work-13-route-with-earnings-390")
+        // On the route too, the summary drops over the route; back closes it.
+        compose.onNodeWithContentDescription("A receber hoje: R$ 58,00, 4 entregas. Ver o resumo do dia").performClick()
+        compose.waitForIdle()
+        node("Resumo de hoje").assertIsDisplayed()
+        captureEvidence(compose, "work-13-route-today-sheet-390")
+        compose.onNodeWithContentDescription("A receber hoje: R$ 58,00, 4 entregas. Fechar o resumo do dia").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Resumo de hoje").assertDoesNotExist()
 
         // The route stays put; its stops and the store's phone slide up from the bottom.
         compose.onNodeWithText("Ligar para a loja").assertIsNotDisplayed()
