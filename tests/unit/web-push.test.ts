@@ -62,6 +62,12 @@ test("mensagem de cada aviso, com o link relativo do pedido", () => {
   assert.equal(pushMessage(claimed("NEXT_DELIVERY")).title, "Você é o próximo!");
   assert.equal(pushMessage(claimed("TRACKING_LINK")).title, "Seu pedido saiu para entrega");
   assert.equal(pushMessage(claimed("DELIVERY_COMPLETED")).title, "Pedido entregue");
+  // The courier's message shows as it is, on one line; without it, a generic line.
+  const chat = pushMessage({ ...claimed("COURIER_MESSAGE"), message: "  Cheguei,\n pode descer?  " });
+  assert.equal(chat.title, "Entregador de Pizzaria Boa");
+  assert.equal(chat.body, "Cheguei, pode descer?");
+  assert.equal(chat.tag, `rpm-${token.toLowerCase()}`);
+  assert.equal(pushMessage({ ...claimed("COURIER_MESSAGE"), message: null }).body, "Mandou uma mensagem. Toque para ver.");
   assert.throws(() => pushMessage(claimed("DELIVERY_CANCELLED")), /UNSUPPORTED_TYPE/);
   assert.throws(() => pushMessage({ ...claimed("NEXT_DELIVERY"), trackingToken: "../x" }), /INVALID_TRACKING_TOKEN/);
 });
