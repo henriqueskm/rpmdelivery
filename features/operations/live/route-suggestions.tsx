@@ -151,6 +151,16 @@ function Suggestions({ restaurantId, state, now, close, onUse }: {
   </>);
 }
 
+/** The suggestions for the board as it is now, as the dialog computes them (despacho automático); null without the store's pin. */
+export async function suggestNow(restaurantId: string, state: DemoState, now: number): Promise<SuggestionResult | null> {
+  const input = snapshot(state, now);
+  if (!input) return null;
+  const [settings, table, centers] = await Promise.all([
+    loadSettings(restaurantId), loadStreets(restaurantId, input.points), loadCenters(restaurantId)]);
+  const streets = table ? streetLegs(input.points, table) : undefined;
+  return suggestRoutes(input.store, input.orders, input.now, settings, streets, centers, input.freeCouriers);
+}
+
 /** The store and its waiting orders at the opening moment; null without the store's pin. */
 function snapshot(state: DemoState, now: number) {
   if (!state.restaurantLocation) return null;

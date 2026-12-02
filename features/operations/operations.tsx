@@ -23,6 +23,9 @@ import { DayClose, type DayCloseHandle } from "./live/day-close-dialog";
 import { CourierCardDialog } from "./live/courier-card-dialog";
 import { RouteSuggestions } from "./live/route-suggestions";
 import { freeCourierNotice } from "./live/free-courier";
+import { autoDispatchNotice } from "./live/auto-dispatch";
+import { useAutoDispatch } from "./live/use-auto-dispatch";
+import { clockTime } from "./deadlines";
 import { usePrinterInbox } from "./live/use-printer-inbox";
 import { useIfoodSync } from "./live/use-ifood-sync";
 import { sortPrinted } from "./live/printed-ifood";
@@ -191,7 +194,7 @@ function OperationsWorkspace({
     state, selected, setSelected, editingId, courierId, setCourierId, activeTab, setActiveTab,
     notice, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending: saving,
-    assign, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
+    assign, autoAssign, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
     reviewShift, markArrived, markRouteArrived, cancelRoute, cancelOrder, editOrder, requeue, viewedAlerts, dismissAlerts, tabKey,
   } = useOperationsController(scenario, now, live);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -227,7 +230,11 @@ function OperationsWorkspace({
   const [suggestionsOpen, setSuggestionsOpen] = useState<number | null>(null);
   /** "Agora não" on the free-courier notice: courier → orders waiting at that moment. */
   const [dismissedFree, setDismissedFree] = useState<Record<string, number>>({});
-  const freeNotice = live && !editingId ? freeCourierNotice(availableCouriers(state)[0],
+  /** Real data, store's choice: the route for the courier first in line is built by the panel itself. */
+  const autoBlocked = saving || selected.length > 0 || !!editingId || suggestionsOpen !== null;
+  const auto = useAutoDispatch({ restaurantId: live?.restaurantId ?? null, state, now, blocked: autoBlocked, assign: autoAssign });
+  const autoNotice = autoDispatchNotice(auto.status, auto.building, autoBlocked, clockTime);
+  const freeNotice = live && !editingId && !auto.on ? freeCourierNotice(availableCouriers(state)[0],
     state.orders.filter(order => order.delivery === "WAITING" && order.location).length, dismissedFree) : null;
   const toRelease = routesToRelease(state);
   /** Real data: orders read from the printer on this computer, checked one at a time in the new-order form. */
@@ -371,6 +378,14 @@ function OperationsWorkspace({
           <button className="ops-release-alert-open" onClick={()=>followRoute(toRelease[0].id)}>Abrir e liberar</button>
         </div>}
         {/* A courier is free and orders are waiting: one click to the suggestions, never an automatic route. */}
+        {/* Despacho automático on: the same notice says when the route will be built by itself. */}
+        {autoNotice && <div className="ops-free-alert" role="region" aria-label="Despacho automático">
+          <p>
+            <strong dir="auto">{autoNotice.name} está livre</strong>
+            <span role="status">{autoNotice.detail}</span>
+          </p>
+          <button className="ops-free-alert-open" onClick={() => setSuggestionsOpen(Date.now())}>Sugerir rotas</button>
+        </div>}
         {freeNotice && <div className="ops-free-alert" role="region" aria-label="Motoboy livre">
           <p>
             <strong dir="auto">{freeNotice.name} está livre</strong>

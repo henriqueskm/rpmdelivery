@@ -45,10 +45,10 @@ select core_test.check('the cache table is never reachable directly',
 -- ---------------------------------------------------------
 select core_test.check('new stores start with 8 stops, 7 min of detour and 1.5 km between neighbors',
  core_test.as_actor(2, format('select public.get_route_settings(%L)', core_test.id(101)))
-  = '{"maxStops": 8, "maxDetourMinutes": 7, "neighborMeters": 1500, "canEdit": false}'::jsonb);
+  = '{"maxStops": 8, "maxDetourMinutes": 7, "neighborMeters": 1500, "autoDispatch": false, "autoDispatchHoldMinutes": 5, "canEdit": false}'::jsonb);
 select core_test.check('the owner changes them',
  core_test.as_actor(1, format('select public.set_route_settings(%L, 5, 12, 2500)', core_test.id(101)))
-  = '{"maxStops": 5, "maxDetourMinutes": 12, "neighborMeters": 2500, "canEdit": true}'::jsonb);
+  = '{"maxStops": 5, "maxDetourMinutes": 12, "neighborMeters": 2500, "autoDispatch": false, "autoDispatchHoldMinutes": 5, "canEdit": true}'::jsonb);
 select core_test.check('the operator cannot',
  core_test.try_as(2, format('select public.set_route_settings(%L, 8, 10, 2000)', core_test.id(101))) = '42501');
 select core_test.check('values out of range are refused',
@@ -57,8 +57,27 @@ select core_test.check('values out of range are refused',
  and core_test.try_as(1, format('select public.set_route_settings(%L, 8, 10, 10001)', core_test.id(101))) = '22023');
 select core_test.check('another store reads neither',
  core_test.try_as(4, format('select public.get_route_settings(%L)', core_test.id(101))) = '42501');
+
+-- Despacho automático: off by default; the owner turns it on with the wait to group orders.
+select core_test.check('the owner turns the automatic dispatch on, waiting 3 min to group orders',
+ core_test.as_actor(1, format('select public.set_auto_dispatch(%L, true, 3)', core_test.id(101)))
+  @> '{"autoDispatch": true, "autoDispatchHoldMinutes": 3, "canEdit": true}'::jsonb
+ and core_test.as_actor(2, format('select public.get_route_settings(%L)', core_test.id(101)))
+  @> '{"autoDispatch": true, "autoDispatchHoldMinutes": 3, "canEdit": false}'::jsonb);
+select core_test.check('the operator cannot turn it off',
+ core_test.try_as(2, format('select public.set_auto_dispatch(%L, false, 5)', core_test.id(101))) = '42501');
+select core_test.check('a wait out of 0-30 min, or no choice, is refused',
+ core_test.try_as(1, format('select public.set_auto_dispatch(%L, true, 31)', core_test.id(101))) = '22023'
+ and core_test.try_as(1, format('select public.set_auto_dispatch(%L, true, -1)', core_test.id(101))) = '22023'
+ and core_test.try_as(1, format('select public.set_auto_dispatch(%L, null, 5)', core_test.id(101))) = '22023');
+select core_test.check('another store cannot change it',
+ core_test.try_as(4, format('select public.set_auto_dispatch(%L, false, 5)', core_test.id(101))) = '42501');
+select core_test.check('only signed-in users change it',
+ not has_function_privilege('anon', 'public.set_auto_dispatch(uuid, boolean, integer)', 'EXECUTE')
+ and has_function_privilege('authenticated', 'public.set_auto_dispatch(uuid, boolean, integer)', 'EXECUTE'));
 -- Back to the defaults for anything after this file.
 select core_test.as_actor(1, format('select public.set_route_settings(%L, 8, 7, 1500)', core_test.id(101)));
+select core_test.as_actor(1, format('select public.set_auto_dispatch(%L, false, 5)', core_test.id(101)));
 select core_test.check('only signed-in users call these',
  not has_function_privilege('anon', 'public.read_route_legs(uuid, jsonb)', 'EXECUTE')
  and not has_function_privilege('anon', 'public.save_route_legs(uuid, jsonb)', 'EXECUTE')

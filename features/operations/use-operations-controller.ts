@@ -9,6 +9,7 @@ import { RESOLUTIONS } from "./issue-presentation";
 import { getSupabase } from "@/lib/supabase/client";
 import { boardToState, type Board } from "./live/board";
 import { errorMessage, rpcFor, type StoreCommand } from "./live/commands";
+import { autoRouteNotice } from "./live/auto-dispatch";
 
 // Routes have no column: they live in "Acompanhar rotas", and a banner calls the store to release them.
 export const tabs = [
@@ -63,14 +64,15 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
   useEffect(() => {dispatch({type:"issues-tick",now:seedTime});},[seedTime]);
 
   /** Applies a validated command: in memory for the demo, through the RPC for real data. */
-  async function run(command: Command | StoreCommand): Promise<boolean> {
+  /** [quiet]: the automatic dispatch's own tries say nothing when refused (another panel got there first). */
+  async function run(command: Command | StoreCommand, quiet = false): Promise<boolean> {
     if (!live || !liveBoard) { dispatch(command as Command); return true; }
     if (command.type === "alert-view" || command.type === "alert-dismiss") {
       const next = operationsReducer(state, command).alertReceipts;
       setReceipts(next); saveReceipts(live.restaurantId, next);
       return true;
     }
-    if (busy.current) { setNotice("Aguarde: a ação anterior ainda está sendo salva."); return false; }
+    if (busy.current) { if (!quiet) setNotice("Aguarde: a ação anterior ainda está sendo salva."); return false; }
     const key = command.type === "add" ? `add:${JSON.stringify(command.order)}`
       : command.type === "assign" && !command.editingId ? `route:${command.courierId}:${command.ids.join(",")}` : "";
     const requestId = (key && requestIds.current.get(key)) || crypto.randomUUID();
@@ -81,13 +83,13 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
       if (!call) return false;
       // The command name comes from rpcFor; its arguments were built for that RPC.
       const { data, error } = await getSupabase().rpc(call.fn as never, call.args as never);
-      if (error) { setNotice(errorMessage(error)); await live.refresh(); return false; }
+      if (error) { if (!quiet) setNotice(errorMessage(error)); await live.refresh(); return false; }
       lastReply.current = data;
       if (key) requestIds.current.delete(key);
       await live.refresh();
       return true;
     } catch {
-      setNotice(errorMessage(null));
+      if (!quiet) setNotice(errorMessage(null));
       return false;
     } finally {
       busy.current = false; setPending(false);
@@ -123,6 +125,20 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
         : "Rota em PREPARING. Motoboy reservado; aguardando liberação da loja. Nada foi enviado.");
     // Back to the queue for the next route; the release banner takes the focus (operations.tsx).
     cancel(); setActiveTab("orders");
+    return true;
+  }
+  /**
+   * Despacho automático: the route for the courier first in line, built by the panel itself. It still
+   * waits for the store to release the pickup. Refusals are quiet: the board is read again and the
+   * next try waits.
+   */
+  async function autoAssign(ids: string[], chosen: string) {
+    const command: Command = { type: "assign", ids, courierId: chosen };
+    if (operationsReducer(state, command) === state) return false;
+    const name = state.couriers.find(c => c.id === chosen)?.name ?? "o motoboy";
+    const references = ids.map(id => state.orders.find(o => o.id === id)?.reference ?? "?");
+    if (!(await run(command, true))) return false;
+    setNotice(autoRouteNotice(name, references));
     return true;
   }
   function acceptAutomatic(proposal:AssignmentProposal,groups:PlannedGroup[],parameters:PlanningParameters) {
@@ -297,6 +313,6 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
   return { state, selected, setSelected, editingId, courierId, setCourierId, activeTab, setActiveTab,
     notice, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending,
-    assign, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
+    assign, autoAssign, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
     reviewShift, markArrived, markRouteArrived, cancelRoute, cancelOrder, editOrder, requeue, viewedAlerts, dismissAlerts, tabKey };
 }

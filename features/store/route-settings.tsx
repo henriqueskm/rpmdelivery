@@ -19,6 +19,74 @@ export function kmToMeters(text: string): number | null {
 }
 const kmText = (meters: number) => (meters / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
+type AutoDispatch = { on: boolean; holdMinutes: number; canEdit: boolean };
+const parseAuto = (value: unknown): AutoDispatch | null => {
+  const v = value as Record<string, unknown> | null;
+  return v && typeof v.autoDispatch === "boolean" && Number.isInteger(v.autoDispatchHoldMinutes)
+    ? { on: v.autoDispatch, holdMinutes: v.autoDispatchHoldMinutes as number, canEdit: v.canEdit === true } : null;
+};
+
+/**
+ * "Despacho automático" on Dados da loja: the panel builds the route by itself for the courier first
+ * in line, after the wait to group orders. Off by default; owner or manager.
+ */
+export function AutoDispatchCard({ restaurantId }: { restaurantId: string }) {
+  const [settings, setSettings] = useState<AutoDispatch | null>(null);
+  const [on, setOn] = useState(false), [hold, setHold] = useState("");
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [pending, setPending] = useState(false);
+  const saving = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    void getSupabase().rpc("get_route_settings", { p_restaurant_id: restaurantId }).then(({ data, error }) => {
+      if (!active) return;
+      const loaded = error ? null : parseAuto(data);
+      if (!loaded) { setMessage({ text: "Não foi possível carregar o despacho automático.", error: true }); return; }
+      setSettings(loaded); setOn(loaded.on); setHold(String(loaded.holdMinutes));
+    });
+    return () => { active = false; };
+  }, [restaurantId]);
+
+  const holdValue = /^\d{1,2}$/.test(hold) ? Number(hold) : NaN;
+  const valid = holdValue >= 0 && holdValue <= 30;
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!settings?.canEdit || !valid || saving.current) return;
+    saving.current = true; setPending(true); setMessage(null);
+    const { data, error } = await getSupabase().rpc("set_auto_dispatch", {
+      p_restaurant_id: restaurantId, p_on: on, p_hold_minutes: holdValue,
+    });
+    saving.current = false; setPending(false);
+    const saved = error ? null : parseAuto(data);
+    if (!saved) { setMessage({ text: "Não foi possível salvar. Tente de novo.", error: true }); return; }
+    setSettings(saved);
+    setMessage({ text: saved.on ? "Despacho automático ligado. O painel aberto passa a montar as rotas em até 1 minuto."
+      : "Despacho automático desligado. As rotas voltam a ser montadas só por você.", error: false });
+  }
+
+  if (!settings) return message
+    ? <p className="notice error invite-section" role="alert">{message.text}</p> : null;
+  return <form className="invite-card store-form" onSubmit={save} aria-label="Despacho automático" aria-busy={pending}>
+    <h2>Despacho automático</h2>
+    <p>Com o painel aberto, a rota do primeiro motoboy da fila (já na loja) é montada sozinha, como no “Sugerir rotas”.
+      Ela continua esperando você liberar a retirada. Pedidos sem endereço no mapa ficam para você montar.</p>
+    {!settings.canEdit && <p className="notice" role="note">Somente o dono ou um gerente da loja liga ou desliga.</p>}
+    <fieldset disabled={pending || !settings.canEdit} onInput={() => setMessage(null)}>
+      <label className="store-check">
+        <input type="checkbox" name="autoDispatch" checked={on} onChange={event => setOn(event.target.checked)} />
+        Montar as rotas sozinho
+      </label>
+      <FormField label="Esperar para juntar pedidos (minutos)" id="auto-dispatch-hold" name="hold" inputMode="numeric" maxLength={2}
+        value={hold} onChange={event => setHold(event.target.value.replace(/\D/g, ""))} aria-invalid={!valid}
+        hint="Contados do pedido mais antigo esperando. Não espera quando um pedido está a 10 min do prazo ou a rota já enche. De 0 a 30." />
+      <button className="button primary" type="submit" disabled={!valid}>{pending ? "Salvando…" : "Salvar"}</button>
+    </fieldset>
+    {message && <p className={`notice ${message.error ? "error" : ""} invite-message`} role={message.error ? "alert" : "status"}>{message.text}</p>}
+  </form>;
+}
+
 /** "Montagem automática" limits on Dados da loja: what "Sugerir rotas" in the panel follows. */
 export function RouteSettingsCard({ restaurantId }: { restaurantId: string }) {
   const [settings, setSettings] = useState<RouteSettings | null>(null);
