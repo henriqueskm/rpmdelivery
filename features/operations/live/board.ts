@@ -6,6 +6,7 @@ import type { AlertReceipt, DeliveryStatus, DemoIssue, IssueReason, IssueResolut
 import { formatBrazilianMobilePhone } from "../../../lib/brazilian-mobile-phone.ts";
 import { ORDER_SOURCES, type OrderOrigin } from "../order-origin.ts";
 import { readPaymentJson, validPayment, type OrderPayment } from "../payment.ts";
+import { IFOOD_LAST_STEP, type IfoodProgress } from "../ifood-progress.ts";
 
 type BoardOrder = {
   deliveryId: string; orderId: string; reference: string; customer: string;
@@ -53,6 +54,8 @@ export type Board = {
   storeLocation?: { latitude: number; longitude: number } | null;
   /** When each open shift arrived at the store (null: approved, still on the way); absent before the arrival migration. */
   shiftArrivals?: { shiftId: string; arrivedAt: string | null }[];
+  /** How far iFood accepted each iFood order's progress; absent before the progress migration. */
+  ifoodProgress?: ({ deliveryId: string } & IfoodProgress)[];
 };
 
 /** What the commands need beyond the rendered state. */
@@ -82,6 +85,7 @@ const isOptionalTime = (value: unknown) => value === null || isTime(value);
 const isCount = (value: unknown) => Number.isInteger(value) && (value as number) >= 0;
 const isLatitude = (value: unknown) => typeof value === "number" && value >= -90 && value <= 90;
 const isLongitude = (value: unknown) => typeof value === "number" && value >= -180 && value <= 180;
+const isStep = (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= IFOOD_LAST_STEP;
 const isIdList = (value: unknown) => Array.isArray(value) && value.every(isText);
 const oneOf = (values: string[]) => (value: unknown) => isText(value) && values.includes(value);
 const list = (value: unknown, valid: (item: Record<string, unknown>) => boolean) =>
@@ -119,6 +123,8 @@ export function parseBoard(value: unknown): Board | null {
     && (value.customerContacts === undefined || list(value.customerContacts, c => isText(c.deliveryId) && isText(c.contact)))
     && (value.orderPayments === undefined || list(value.orderPayments, p => isText(p.deliveryId)))
     && (value.shiftArrivals === undefined || list(value.shiftArrivals, a => isText(a.shiftId) && isOptionalTime(a.arrivedAt)))
+    && (value.ifoodProgress === undefined || list(value.ifoodProgress, p => isText(p.deliveryId)
+      && (p.sent === 0 || isStep(p.sent)) && (p.failedStep === null || isStep(p.failedStep)) && typeof p.pending === "boolean"))
     && (value.storeLocation === undefined || value.storeLocation === null
       || (isRecord(value.storeLocation) && isLatitude(value.storeLocation.latitude) && isLongitude(value.storeLocation.longitude)));
   return valid ? value as Board : null;
@@ -158,6 +164,8 @@ export function boardToState(board: Board, { now, receivedAt = now, alertReceipt
   const origins = new Map((board.orderSources ?? []).map(({ deliveryId, source, app, externalId }) =>
     [deliveryId, { source, app, externalId } satisfies OrderOrigin]));
   const contacts = new Map((board.customerContacts ?? []).map(c => [c.deliveryId, c.contact]));
+  const ifood = new Map((board.ifoodProgress ?? []).map(({ deliveryId, sent, failedStep, pending }) =>
+    [deliveryId, { sent, failedStep, pending } satisfies IfoodProgress]));
   // A payment the screens cannot read is shown as not informed, never guessed.
   const payments = new Map((board.orderPayments ?? []).flatMap(item => {
     const payment = readPaymentJson(item);
@@ -187,6 +195,7 @@ export function boardToState(board: Board, { now, receivedAt = now, alertReceipt
       ...(origins.has(order.deliveryId) ? { origin: origins.get(order.deliveryId) } : {}),
       ...(payments.has(order.deliveryId) ? { payment: payments.get(order.deliveryId) } : {}),
       ...(contacts.has(order.deliveryId) ? { contact: contacts.get(order.deliveryId) } : {}),
+      ...(ifood.has(order.deliveryId) ? { ifood: ifood.get(order.deliveryId) } : {}),
       ...(isLatitude(order.latitude) && isLongitude(order.longitude)
         ? { location: { latitude: order.latitude!, longitude: order.longitude!, confirmed: true as const, source: "mapbox" as const } } : {}),
     };

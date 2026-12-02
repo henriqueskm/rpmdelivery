@@ -77,6 +77,14 @@ select core_test.check('A goes on to goingToOrigin (no courier data); B stops: i
  and (select count(*)=3 and bool_and(status='FAILED' and error_message='PREVIOUS_FAILED')
    from private.ifood_order_actions where delivery_id=core_test.s('ib') and step>1));
 
+-- The store's board says how far iFood accepted each order (not the panel order, which has no steps).
+select core_test.check('board: A accepted up to the courier, more waiting; B refused at the courier; nothing for the panel order',
+ (select jsonb_array_length(b.p)=2
+   and exists (select 1 from jsonb_array_elements(b.p) x where (x->>'deliveryId')::uuid=core_test.s('ia')::uuid
+     and (x->>'sent')::int=1 and x->'failedStep'='null'::jsonb and (x->>'pending')::boolean)
+   and exists (select 1 from jsonb_array_elements(b.p) x where (x->>'deliveryId')::uuid=core_test.s('ib')::uuid
+     and (x->>'sent')::int=0 and (x->>'failedStep')::int=1 and not (x->>'pending')::boolean) from (select core_test.as_actor(70,$s$select public.get_operations_board(core_test.id(111))$s$)->'ifoodProgress' p) b));
+
 -- A busy iFood (429): tried again on the next call.
 set role service_role;
 select core_test.check('a retry goes back to the queue',
@@ -97,6 +105,9 @@ select core_test.check('A''s steps 1-4 are sent, in order, the second one after 
    where delivery_id=core_test.s('ia') and status='SENT')
    = array['assignDriver','goingToOrigin','arrivedAtOrigin','dispatch']
  and (select attempts from private.ifood_order_actions where delivery_id=core_test.s('ia') and action='goingToOrigin')=2);
+select core_test.check('board: A is on the way for iFood (step 4), nothing waiting',
+ (select exists (select 1 from jsonb_array_elements(b.p) x where (x->>'deliveryId')::uuid=core_test.s('ia')::uuid
+     and (x->>'sent')::int=4 and x->'failedStep'='null'::jsonb and not (x->>'pending')::boolean) from (select core_test.as_actor(70,$s$select public.get_operations_board(core_test.id(111))$s$)->'ifoodProgress' p) b));
 
 -- ---------------------------------------------------------
 -- At the customer's door
@@ -128,6 +139,9 @@ reset role;
 select core_test.check('and recorded as EXPIRED',
  (select status='FAILED' and error_message='EXPIRED' from private.ifood_order_actions
    where id=(current_setting('core.ic5')::jsonb->0->>'actionId')::uuid));
+select core_test.check('board: A''s arrival was given up, so the store sees it refused at step 5',
+ (select exists (select 1 from jsonb_array_elements(b.p) x where (x->>'deliveryId')::uuid=core_test.s('ia')::uuid
+     and (x->>'sent')::int=4 and (x->>'failedStep')::int=5 and not (x->>'pending')::boolean) from (select core_test.as_actor(70,$s$select public.get_operations_board(core_test.id(111))$s$)->'ifoodProgress' p) b));
 
 -- ---------------------------------------------------------
 -- Who may send
