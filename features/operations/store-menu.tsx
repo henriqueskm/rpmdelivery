@@ -60,7 +60,7 @@ export function StoreMenu({ restaurantName, email, storeHref, reportsHref, couri
     <dialog ref={drawer} className="ops-drawer" aria-label="Menu da loja" onClick={outside}>
       <div className="ops-drawer-panel">
         <div className="ops-drawer-head">
-          <Brand />
+          <Brand href="/dashboard" />
           <button type="button" className="ops-drawer-close" onClick={close} aria-label="Fechar menu">×</button>
         </div>
         <div className="ops-drawer-who">

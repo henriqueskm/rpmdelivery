@@ -50,7 +50,7 @@ export function Reports() {
   const report = load.status === "ready" ? load.report : null;
 
   return <main className="invite-page reports-page">
-    <header className="invite-header"><Brand /><nav><Link href="/dashboard">Voltar à operação</Link><span>{state.restaurant.name}</span></nav></header>
+    <header className="invite-header"><Brand href="/dashboard" /><nav><Link href="/dashboard">Voltar à operação</Link><span>{state.restaurant.name}</span></nav></header>
     <h1>Relatórios</h1>
     <p>Quanto tempo as entregas levam, quantas atrasaram, e onde a loja mais entrega. Conta cada entrega no dia em que o motoboy a confirmou.</p>
 

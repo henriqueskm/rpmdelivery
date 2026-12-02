@@ -1,11 +1,15 @@
 import Link from "next/link";
 
-export function Brand({ light = false }: { light?: boolean }) {
+/**
+ * The RpmDelivery logo, a link. On the store's pages it leads back to the dispatch panel
+ * (href="/dashboard"); elsewhere to the start page, which is the sign-in.
+ */
+export function Brand({ light = false, href = "/" }: { light?: boolean; href?: string }) {
   return (
     <Link
-      href="/"
+      href={href}
       className={`brand ${light ? "brand-light" : ""}`}
-      aria-label="RpmDelivery — início"
+      aria-label={href === "/dashboard" ? "RpmDelivery — voltar ao painel" : "RpmDelivery — início"}
     >
       <span className="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 32 32">

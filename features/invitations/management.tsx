@@ -50,7 +50,7 @@ export function CourierManagement() {
   }
   if (state.status !== "ready" || !state.restaurant) return <WorkspaceStatus message={state.status === "error" ? state.message : undefined} retry={retry} />;
   return <main className="invite-page">
-    <header className="invite-header"><Brand /><nav><Link href="/dashboard">Voltar à operação</Link><a href="#courier-requests">Solicitações</a><a href="#courier-invites">Convites</a><span>{state.restaurant.name}</span></nav></header>
+    <header className="invite-header"><Brand href="/dashboard" /><nav><Link href="/dashboard">Voltar à operação</Link><a href="#courier-requests">Solicitações</a><a href="#courier-invites">Convites</a><span>{state.restaurant.name}</span></nav></header>
     <h1>Motoboys e convites</h1><p>Vínculos reais da sua loja. A aprovação não inicia turno nem rota.</p>
     {error && <div className="notice error invite-section" role="alert">{error}<button className="text-button" onClick={refresh}>Atualizar</button></div>}
     {notice && <p className="notice invite-message" role="status">{notice}</p>}
