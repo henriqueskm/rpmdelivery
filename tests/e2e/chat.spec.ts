@@ -76,7 +76,9 @@ test("chat: a loja conversa com o motoboy, com relógio sem internet, ✓ enviad
   await openPanel(page);
 
   // A courier message waiting: the top bar and the courier both say so.
-  const open = page.getByRole("button", { name: "Conversas · 1 mensagem nova" });
+  // The top bar's button (the couriers column's footer has another).
+  const toolbar = page.locator(".ops-alert-toolbar");
+  const open = toolbar.getByRole("button", { name: "Conversas · 1 mensagem nova" });
   await expect(open).toBeVisible();
   await open.click();
   const dialog = page.getByRole("dialog", { name: "Conversas" });
@@ -95,7 +97,7 @@ test("chat: a loja conversa com o motoboy, com relógio sem internet, ✓ enviad
   await expect(conversation.getByText("Cliente do #1050 não atende")).toBeVisible();
   await expect.poll(() => chat.marked).toContain("s-ana");
   // The count goes on the next board read (every 5 s).
-  await expect(page.getByRole("button", { name: "Conversas", exact: true })).toBeVisible({ timeout: 12_000 });
+  await expect(toolbar.getByRole("button", { name: "Conversas", exact: true })).toBeVisible({ timeout: 12_000 });
 
   // A quick reply: sent (✓), then Ana sees it (✓✓) on the next read.
   await conversation.getByRole("button", { name: "Pode vir buscar" }).click();
@@ -135,13 +137,32 @@ test("chat: a loja conversa com o motoboy, com relógio sem internet, ✓ enviad
   await expect(ended).toBeHidden();
 });
 
-test("chat: Conversar no motoboy e na rota abre a conversa dele", async ({ page }) => {
+test("chat: Conversas no rodapé dos motoboys, o balão na ficha e Conversar na rota", async ({ page }) => {
   const chat = chatBackend();
   await mockSupabase(page, { existing: true, rpc: chat.handlers });
   await openPanel(page);
   if (await page.getByRole("tab", { name: /Motoboys/ }).isVisible()) await page.getByRole("tab", { name: /Motoboys/ }).click();
-  await page.getByRole("button", { name: "Conversar com Ana Souza, 1 mensagem nova" }).click();
-  await expect(page.getByRole("dialog", { name: "Ana Souza" })).toBeVisible();
+  const column = page.locator("#ops-panel-couriers");
+  // The rows keep their width for the names: no chat button on each courier.
+  await expect(column.getByRole("button", { name: /^Conversar com/ })).toHaveCount(0);
+
+  await column.screenshot({ path: test.info().outputPath("couriers-footer.png") });
+  // The footer opens every conversation; the store picks one.
+  await column.getByRole("button", { name: "Conversas · 1 mensagem nova" }).click();
+  const list = page.getByRole("dialog", { name: "Conversas" });
+  await expect(list.getByRole("listitem")).toHaveCount(5);
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+
+  // The courier card has the balloon: it closes the card and opens that conversation.
+  await column.getByRole("button", { name: "Abrir ficha de Ana Souza" }).click();
+  const card = page.getByRole("dialog", { name: "Ana Souza" });
+  await expect(card.getByText("Celular")).toBeVisible();
+  await card.screenshot({ path: test.info().outputPath("courier-card.png") });
+  await card.getByRole("button", { name: "Conversar com Ana Souza, 1 mensagem nova" }).click();
+  const conversation = page.getByRole("dialog", { name: "Ana Souza" });
+  await expect(conversation.getByText("Cliente do #1050 não atende")).toBeVisible();
+  await expect(page.locator(".ops-courier-card")).not.toHaveAttribute("open", "");
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: /^Acompanhar rotas/ }).click();

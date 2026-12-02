@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase/client";
 import { errorMessage } from "./commands";
 import { formatCents } from "./pay";
+import { Icon } from "../ui";
+import { plural } from "../model";
 import {
   agoText, dayText, formatPhone, initials, linkText, parseCourierCard, shiftText, type CourierCard,
 } from "./courier-card";
@@ -15,12 +17,14 @@ const PHOTO_SECONDS = 300;
  * The courier card, opened by clicking a name in the couriers column: photo, contact, motorcycle,
  * link, shift and the day's numbers at this store. Read only when opened, fresh every time.
  */
-export function CourierCardDialog({ shiftId, name, onClose }: {
+export function CourierCardDialog({ shiftId, name, onClose, chat }: {
   /** The shift whose courier to show; null keeps the dialog closed. */
   shiftId: string | null;
   /** Shown while the card loads. */
   name: string;
   onClose: () => void;
+  /** The balloon next to the name: the conversation with this courier, and what the store has not read. */
+  chat?: { unread: number; onOpen: (shiftId: string) => void };
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -31,12 +35,16 @@ export function CourierCardDialog({ shiftId, name, onClose }: {
     <dialog ref={dialogRef} className="ops-dialog ops-courier-card" aria-labelledby="ops-courier-card-title"
       onClose={onClose}>
       {/* Keyed by shift: every opening starts empty and reads the card again. */}
-      {shiftId && <CardContent key={shiftId} shiftId={shiftId} name={name} close={() => dialogRef.current?.close()} />}
+      {shiftId && <CardContent key={shiftId} shiftId={shiftId} name={name} close={() => dialogRef.current?.close()}
+        // The card closes first: the conversation opens in its own window, not on top of this one.
+        onChat={chat ? () => { dialogRef.current?.close(); chat.onOpen(shiftId); } : undefined} unread={chat?.unread ?? 0} />}
     </dialog>
   );
 }
 
-function CardContent({ shiftId, name, close }: { shiftId: string; name: string; close: () => void }) {
+function CardContent({ shiftId, name, close, onChat, unread }: {
+  shiftId: string; name: string; close: () => void; onChat?: () => void; unread: number;
+}) {
   const [card, setCard] = useState<CourierCard | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoFailed, setPhotoFailed] = useState(false);
@@ -69,7 +77,14 @@ function CardContent({ shiftId, name, close }: { shiftId: string; name: string; 
           <span className="ops-kicker">MOTOBOY</span>
           <h2 id="ops-courier-card-title" dir="auto">{shown}</h2>
         </div>
-        <button type="button" aria-label={`Fechar ficha de ${shown}`} onClick={close}>×</button>
+        <div className="ops-courier-card-actions">
+          {onChat && <button type="button" className="ops-courier-chat" data-unread={unread > 0} onClick={onChat} title="Conversar"
+            aria-label={`Conversar com ${shown}${unread ? `, ${plural(unread, "mensagem nova", "mensagens novas")}` : ""}`}>
+            <Icon name="chat" />
+            {unread > 0 && <span className="ops-courier-chat-count" aria-hidden="true">{unread}</span>}
+          </button>}
+          <button type="button" aria-label={`Fechar ficha de ${shown}`} onClick={close}>×</button>
+        </div>
       </div>
 
       {error && <p className="ops-pay-error" role="alert">{error}</p>}
