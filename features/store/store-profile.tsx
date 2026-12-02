@@ -63,7 +63,7 @@ export function StoreProfile() {
   }
 
   return <main className="invite-page store-page">
-    <header className="invite-header"><Brand /><nav><Link href="/dashboard">Voltar à operação</Link><span>{state.restaurant.name}</span></nav></header>
+    <header className="invite-header"><Brand href="/dashboard" /><nav><Link href="/dashboard">Voltar à operação</Link><span>{state.restaurant.name}</span></nav></header>
     <h1>Dados da loja</h1>
     <p>O endereço é de onde as rotas saem e onde o motoboy confirma que voltou. Confira se o ponto está certo.</p>
     {loadError && <div className="notice error invite-section" role="alert">{loadError}</div>}

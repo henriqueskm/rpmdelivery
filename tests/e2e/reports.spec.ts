@@ -67,7 +67,7 @@ test("relatórios: o tempo das entregas, os atrasos, por motoboy, por bairro e o
   const bairros = page.getByRole("region", { name: "Por bairro" });
   await expect(bairros.getByRole("row", { name: /Saúde/ })).toContainText("1541 min3 (20%)");
   await expect(bairros.getByRole("row", { name: /Sem bairro/ })).toBeVisible();
-  const heat = page.getByRole("region", { name: "Mapa de calor" });
+  const heat = page.getByRole("region", { name: "Mapa de calor", exact: true });
   await expect(heat).toContainText("arredondados a cerca de 100 m");
   await expect(heat).toContainText("2 entregas sem ponto no mapa ficam de fora do mapa, mas contam nos números.");
 
@@ -76,7 +76,7 @@ test("relatórios: o tempo das entregas, os atrasos, por motoboy, por bairro e o
   await expect(page.getByText("Nenhuma entrega neste período.")).toBeVisible();
   await expect(page.getByText("Hoje, desde a meia-noite")).toBeVisible();
   await expect(page.getByRole("region", { name: "Por motoboy" })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Mapa de calor" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Mapa de calor", exact: true })).toHaveCount(0);
   expect(asked.at(-1)).toEqual({ p_restaurant_id: testRestaurant.id, p_days: 1 });
 
   // A failure says so, and trying again works.

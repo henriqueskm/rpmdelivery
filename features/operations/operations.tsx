@@ -144,7 +144,7 @@ function LiveOperations({ restaurantId, ...props }: {
   const shell = (content: ReactNode) => (
     <main className="operations">
       <header className="ops-header">
-        <Brand />
+        <Brand href="/dashboard" />
         <div className="ops-account">
           {props.storeHref
             ? <StoreMenu restaurantName={props.restaurantName} email={props.email} storeHref={props.storeHref} reportsHref={props.reportsHref}
@@ -319,7 +319,8 @@ function OperationsWorkspace({
   return (
     <main className="operations">
       <header className="ops-header">
-        <Brand />
+        {/* The real store goes back to its panel; the public demo to the start page. */}
+        <Brand href={storeHref ? "/dashboard" : "/"} />
         <span className="ops-header-section">Central de despacho</span>
         {/* Desktop: the page's actions sit on the top line, reachable from every column. */}
         <div className="ops-header-actions">
