@@ -295,8 +295,9 @@ end; $$;
 -- HOME, BOARD, PUSH
 -- =========================================================
 
--- The courier's home lists the customer conversations of their routes on the street: what the
--- courier has not seen yet and the newest of it, so the app shows the badge on the stop and rings.
+-- The courier's home lists the customer conversations of their routes on the street: every stop
+-- that has one (the store's own orders on the street, or any with messages), what the courier has
+-- not seen yet and the newest of it, so the app shows the button on the stop, the badge, and rings.
 alter function public.get_courier_home() set schema private;
 alter function private.get_courier_home() rename to courier_home_shift_chat;
 
@@ -307,20 +308,22 @@ begin
   -- The core checked the courier.
   return v_home || jsonb_build_object('customerChats', (
     select coalesce(jsonb_agg(jsonb_build_object('deliveryId', x.delivery_id,
-        'open', private.delivery_chat_open(d.status), 'unread', x.unread, 'lastId', x.last_id, 'lastBody', x.last_body)
+        'open', private.delivery_chat_open(x.status), 'unread', x.unread, 'lastId', x.last_id, 'lastBody', x.last_body)
         order by x.delivery_id), '[]'::jsonb)
     from (
-      select m.delivery_id,
-        count(*) filter (where m.sender = 'CUSTOMER' and m.read_at is null)::integer as unread,
+      select d.id as delivery_id, d.status,
+        count(m.id) filter (where m.sender = 'CUSTOMER' and m.read_at is null)::integer as unread,
         (array_agg(m.id order by m.created_at desc, m.id desc) filter (where m.sender = 'CUSTOMER' and m.read_at is null))[1] as last_id,
         left((array_agg(m.body order by m.created_at desc, m.id desc) filter (where m.sender = 'CUSTOMER' and m.read_at is null))[1], 200) as last_body
-      from public.delivery_messages m
-      where m.delivery_id in (select rd.delivery_id from public.route_deliveries rd
-        join public.routes r on r.id = rd.route_id and r.status in ('ON_ROUTE', 'RETURNING')
-        join public.couriers c on c.id = r.courier_id and c.user_id = auth.uid())
-      group by m.delivery_id
-    ) x
-    join public.deliveries d on d.id = x.delivery_id));
+      from public.route_deliveries rd
+      join public.routes r on r.id = rd.route_id and r.status in ('ON_ROUTE', 'RETURNING')
+      join public.couriers c on c.id = r.courier_id and c.user_id = auth.uid()
+      join public.deliveries d on d.id = rd.delivery_id
+      left join public.delivery_messages m on m.delivery_id = d.id
+      where private.delivery_chat_allowed(d.id)
+      group by d.id, d.status
+      having private.delivery_chat_open(d.status) or count(m.id) > 0
+    ) x));
 end; $$;
 
 -- The board adds the customer conversations of the day, newest first, for the store to read.

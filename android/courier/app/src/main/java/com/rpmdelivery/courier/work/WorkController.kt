@@ -48,9 +48,13 @@ data class WorkState(
     val chatFailed: Boolean = false,
     /** Messages typed here that the server has not confirmed: the clock, or why it refused them. */
     val outbox: List<Outgoing> = emptyList(),
+    /** The open conversation is with the customer of this delivery (a stop on the street), not with the store. */
+    val customerChatId: String? = null,
 ) {
     /** Store messages the courier has not seen: the badge on "Loja". */
     val chatUnread: Int get() = if (chatOpen) 0 else home?.chat?.unread ?: 0
+    /** The customer conversation of a stop; null when it has none (iFood, or off the street). */
+    fun customerChat(deliveryId: String): CustomerChatSummary? = home?.customerChats?.find { it.deliveryId == deliveryId }
     val historyOpen: Boolean get() = section == Section.Earnings
 }
 
@@ -81,6 +85,9 @@ enum class Section(val label: String) {
     Alerts("Avisos e permissões"),
     Help("Ajuda"),
 }
+
+/** A customer conversation whose delivery ended (delivered, cancelled or back to the store). */
+const val CUSTOMER_CHAT_CLOSED = "A entrega terminou. A mensagem não foi enviada."
 
 /** The route closed on the way back without a swipe: the server saw the courier at the store by GPS. */
 const val ARRIVED_BY_GPS = "Chegada na loja registrada pela localização. Você voltou para a fila."
@@ -132,20 +139,43 @@ class WorkController(
         // From the notification the app may still be reading its first screen: it opens, and closes if no shift.
         val home = mutable.value.home
         if (home != null && home.shift == null) return
-        mutable.update { it.copy(chatOpen = true, chatFailed = false) }
+        mutable.update { it.copy(chatOpen = true, chatFailed = false, customerChatId = null,
+            chat = it.chat?.takeIf { _ -> it.customerChatId == null }) }
         presence()
         scope.launch { loadChat() }
     }
-    fun closeChat() { mutable.update { it.copy(chatOpen = false) }; presence() }
+    /** Opens the conversation with the customer of a stop on the street, read like the store's. */
+    fun openCustomerChat(deliveryId: String) {
+        mutable.update { it.copy(chatOpen = true, chatFailed = false, customerChatId = deliveryId,
+            chat = it.chat?.takeIf { c -> c.shiftId == deliveryId }) }
+        presence()
+        scope.launch { loadChat() }
+    }
+    fun closeChat() {
+        mutable.update { it.copy(chatOpen = false, customerChatId = null, chat = it.chat?.takeIf { _ -> it.customerChatId == null }) }
+        presence()
+    }
     /** The shift service rings for a store message only when the conversation is not on screen. */
     private fun presence() { ChatPresence.open = foreground && mutable.value.chatOpen }
 
     private suspend fun loadChat() {
+        val customer = mutable.value.customerChatId
         try {
-            val view = repository.chat()
+            val view = if (customer != null) repository.customerChat(customer) else repository.chat()
+            // The courier switched conversations while this one was read.
+            if (mutable.value.customerChatId != customer) return
             mutable.update { it.copy(chat = view, chatFailed = false, outbox = settleOutgoing(it.outbox, view)) }
+            // On screen: the customer's messages are seen, and their page shows two ticks.
+            if (customer != null && view != null && view.unread > 0 && mutable.value.chatOpen && foreground) {
+                repository.markCustomerChatRead(customer)
+                mutable.update { state -> state.copy(
+                    chat = state.chat?.takeIf { it.shiftId == customer }?.copy(unread = 0) ?: state.chat,
+                    home = state.home?.let { h -> h.copy(customerChats = h.customerChats.map { c ->
+                        if (c.deliveryId == customer) c.copy(unread = 0) else c }) }) }
+                return
+            }
             // On screen: the store's messages are seen, and the store gets two ticks.
-            if (view != null && view.unread > 0 && mutable.value.chatOpen && foreground) {
+            if (customer == null && view != null && view.unread > 0 && mutable.value.chatOpen && foreground) {
                 repository.markChatRead(view.shiftId)
                 mutable.update { state -> state.copy(
                     chat = state.chat?.takeIf { it.shiftId == view.shiftId }?.copy(unread = 0) ?: state.chat,
@@ -161,9 +191,10 @@ class WorkController(
     /** Shows the message at once with the clock; it becomes ✓ when the server has it. */
     fun sendChat(text: String) {
         val body = text.trim().take(MAX_CHAT_LENGTH)
-        val shiftId = mutable.value.chat?.shiftId ?: mutable.value.home?.shift?.shiftId ?: return
+        val customer = mutable.value.customerChatId
+        val target = customer ?: mutable.value.chat?.shiftId ?: mutable.value.home?.shift?.shiftId ?: return
         if (body.isEmpty()) return
-        val message = Outgoing(shiftId, UUID.randomUUID().toString(), body, System.currentTimeMillis())
+        val message = Outgoing(target, UUID.randomUUID().toString(), body, System.currentTimeMillis(), customer = customer != null)
         mutable.update { it.copy(outbox = it.outbox + message) }
         scope.launch { deliver(message) }
     }
@@ -178,21 +209,30 @@ class WorkController(
     private suspend fun deliver(message: Outgoing) {
         if (!synchronized(sending) { sending.add(message.clientId) }) return
         try {
-            val saved = repository.sendMessage(message.shiftId, message.body, message.clientId)
+            val saved = if (message.customer) repository.sendCustomerMessage(message.shiftId, message.body, message.clientId)
+                else repository.sendMessage(message.shiftId, message.body, message.clientId)
             mutable.update { state ->
                 val view = state.chat?.takeIf { it.shiftId == message.shiftId && it.messages.none { m -> m.clientId == saved.clientId } }
                 state.copy(outbox = state.outbox.filterNot { it.clientId == message.clientId },
                     chat = view?.copy(messages = view.messages + saved) ?: state.chat)
             }
+            // The customer's browser rings now, not on the next 30 s dispatch of the route.
+            if (message.customer) mutable.value.home?.route?.routeId?.let { routeId -> scope.launch { ringCustomer(routeId) } }
         } catch (error: CancellationException) { throw error }
         catch (error: WorkProblem) {
             if (error.expired) { expire(); return }
-            val refusal = chatRefusal(error)
+            val refusal = if (message.customer && error.code == "RPM_CHAT_CLOSED") CUSTOMER_CHAT_CLOSED else chatRefusal(error)
             if (refusal == null) retryLater()
             else mutable.update { it.copy(outbox = it.outbox.map { m -> if (m.clientId == message.clientId) m.copy(failed = refusal) else m }) }
         } catch (_: Exception) {
             mutable.update { it.copy(outbox = it.outbox.map { m -> if (m.clientId == message.clientId) m.copy(failed = WorkCopy.GENERIC) else m }) }
         } finally { synchronized(sending) { sending.remove(message.clientId) } }
+    }
+
+    private suspend fun ringCustomer(routeId: String) {
+        try { repository.notifyCustomers(routeId) }
+        catch (error: CancellationException) { throw error }
+        catch (_: Exception) { /* The shift service's next dispatch sends it. */ }
     }
 
     /** No internet: the waiting messages go again every 10 s (same client id), until none waits. */
@@ -545,6 +585,10 @@ class WorkController(
             val shown = home
             // The shift is over (or another began): the conversation closes; the store keeps it until "Fechar o dia".
             val chatGoes = shown.shift == null
+            // The route ended: its customer conversations close too (the store reads them until "Fechar o dia").
+            val customerId = mutable.value.customerChatId
+            val customerGoes = customerId != null && shown.customerChats.none { it.deliveryId == customerId }
+            val gone = chatGoes || customerGoes
             mutable.update {
                 // Once the store changes something, an older notice or refusal no longer describes the screen.
                 val stale = it.home == null || (!afterCommand && shown != it.home)
@@ -554,12 +598,14 @@ class WorkController(
                 // The card belongs to the stop the courier is at; once it is not the next one, it closes.
                 val prompt = it.codePrompt?.takeIf { p -> p.sending || shown.route?.nextDeliveryId == p.deliveryId }
                 it.copy(home = shown, loading = false, offline = false, codePrompt = prompt,
-                    chatOpen = it.chatOpen && !chatGoes, chat = if (chatGoes) null else it.chat,
-                    outbox = if (chatGoes) emptyList() else it.outbox,
+                    chatOpen = it.chatOpen && !gone, chat = if (gone) null else it.chat,
+                    customerChatId = if (gone) null else it.customerChatId,
+                    outbox = if (chatGoes) emptyList()
+                        else it.outbox.filterNot { m -> m.customer && shown.customerChats.none { c -> c.deliveryId == m.shiftId } },
                     message = if (stale) null else it.message,
                     notice = if (arrivedByGps) ARRIVED_BY_GPS else if (stale) null else it.notice)
             }
-            if (chatGoes) presence()
+            if (gone) presence()
             // The internet is back: what waited goes now. Open, the conversation is read again.
             flushOutbox()
             if (mutable.value.chatOpen) loadChat()

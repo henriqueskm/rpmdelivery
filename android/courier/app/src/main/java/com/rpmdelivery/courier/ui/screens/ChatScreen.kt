@@ -65,6 +65,9 @@ import com.rpmdelivery.courier.ui.theme.Ink
 import com.rpmdelivery.courier.ui.theme.SoftCoral
 import com.rpmdelivery.courier.ui.theme.SoftGreen
 import com.rpmdelivery.courier.work.COURIER_QUICK_REPLIES
+import com.rpmdelivery.courier.work.CUSTOMER_QUICK_REPLIES
+import com.rpmdelivery.courier.work.Motion
+import kotlinx.coroutines.delay
 import com.rpmdelivery.courier.work.ChatLine
 import com.rpmdelivery.courier.work.MAX_CHAT_LENGTH
 import com.rpmdelivery.courier.work.Tick
@@ -89,9 +92,10 @@ fun ChatButton(unread: Int, onOpen: () -> Unit) {
 }
 
 /**
- * The conversation with the store of the shift, in full screen. Kept while the shift is open; the store
- * deletes it at "Fechar o dia". A message shows at once with the clock while there is no internet,
- * one ✓ once the server has it and ✓✓ once the store saw it.
+ * The conversation with the store of the shift, or with the customer of a stop on the street, in full
+ * screen. The store deletes them at "Fechar o dia". A message shows at once with the clock while there
+ * is no internet, one ✓ once the server has it and ✓✓ once the other side saw it. With the customer,
+ * a moving motorcycle gets only the quick replies: typing waits until the courier stops.
  */
 @Composable
 fun ChatScreen(work: WorkController) {
@@ -104,9 +108,17 @@ fun ChatScreen(work: WorkController) {
     }
     BackHandler(onBack = work::closeChat)
     val view = state.chat
+    val customerId = state.customerChatId
+    val customer = customerId != null
     val lines = remember(view, state.outbox) { chatLines(view, state.outbox) }
-    // On screen, a store message needs no notification.
-    LaunchedEffect(view?.messages?.size) { ShiftNotifications.cancelChat(context) }
+    // On screen, a new message needs no notification.
+    LaunchedEffect(view?.messages?.size, customer) {
+        if (customer) ShiftNotifications.cancelCustomerChat(context) else ShiftNotifications.cancelChat(context)
+    }
+    // Riding or stopped, from the route's GPS: read again every 2 s.
+    var moving by remember { mutableStateOf(Motion.moving()) }
+    LaunchedEffect(customer) { while (customer) { moving = Motion.moving(); delay(2_000) } }
+    val stopName = customerId?.let { id -> state.home?.route?.stops?.find { it.deliveryId == id }?.customerName }
     val list = rememberLazyListState()
     LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.animateScrollToItem(lines.size - 1) }
 
@@ -117,10 +129,11 @@ fun ChatScreen(work: WorkController) {
                 verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = work::closeChat, modifier = Modifier.heightIn(min = 48.dp)) { Text("‹ Voltar", fontSize = 16.sp) }
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                    Text(view?.storeName?.ifBlank { null } ?: state.home?.shift?.restaurantName ?: "Loja",
+                    Text(if (customer) view?.storeName?.ifBlank { null } ?: stopName ?: "Cliente"
+                        else view?.storeName?.ifBlank { null } ?: state.home?.shift?.restaurantName ?: "Loja",
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         modifier = Modifier.semantics { heading() })
-                    Text("Conversa do turno", style = MaterialTheme.typography.bodySmall,
+                    Text(if (customer) "Conversa com o cliente" else "Conversa do turno", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -132,24 +145,29 @@ fun ChatScreen(work: WorkController) {
                     view == null && state.chatFailed -> Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Não deu para abrir a conversa. Confira a internet.", textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        TextButton(onClick = work::openChat, modifier = Modifier.heightIn(min = 48.dp)) { Text("Tentar de novo") }
+                        TextButton(onClick = { if (customerId != null) work.openCustomerChat(customerId) else work.openChat() },
+                            modifier = Modifier.heightIn(min = 48.dp)) { Text("Tentar de novo") }
                     }
                     view == null && lines.isEmpty() -> Text("Abrindo a conversa…", Modifier.align(Alignment.Center),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    lines.isEmpty() -> Text("Nenhuma mensagem ainda. Fale com a loja por aqui.",
+                    lines.isEmpty() -> Text(if (customer) "Nenhuma mensagem ainda. Avise o cliente por aqui." else "Nenhuma mensagem ainda. Fale com a loja por aqui.",
                         Modifier.align(Alignment.Center).padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> LazyColumn(Modifier.fillMaxSize(), state = list,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(lines, key = { it.key }) { line ->
-                            Bubble(line, onRetry = { work.retryChat(line.key) }, onDiscard = { work.discardChat(line.key) })
+                            Bubble(line, customer, onRetry = { work.retryChat(line.key) }, onDiscard = { work.discardChat(line.key) })
                         }
                     }
                 }
             }
 
             if (view != null && !view.open) {
-                Notice("Turno encerrado. A conversa fica para leitura até a loja fechar o dia.", SoftGreen)
+                Notice(if (customer) "Entrega encerrada. A conversa fica para leitura." else "Turno encerrado. A conversa fica para leitura até a loja fechar o dia.", SoftGreen)
+            } else if (customer) {
+                if (moving) Notice("Em movimento: só as respostas rápidas. Pare a moto para escrever.", SoftCoral)
+                Compose(enabled = state.home?.shift != null, onSend = work::sendChat, replies = CUSTOMER_QUICK_REPLIES,
+                    typing = !moving, placeholder = "Mensagem para o cliente")
             } else {
                 Compose(enabled = state.home?.shift != null, onSend = work::sendChat)
             }
@@ -165,11 +183,11 @@ private fun Notice(text: String, color: Color) {
 }
 
 @Composable
-private fun Bubble(line: ChatLine, onRetry: () -> Unit, onDiscard: () -> Unit) {
+private fun Bubble(line: ChatLine, customer: Boolean, onRetry: () -> Unit, onDiscard: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (line.mine) Alignment.End else Alignment.Start) {
         val shape = if (line.mine) RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp) else RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)
-        val who = if (line.mine) "Você" else "Loja"
-        val status = line.tick?.label?.let { ", $it" }.orEmpty()
+        val who = if (line.mine) "Você" else if (customer) "Cliente" else "Loja"
+        val status = line.tick?.label(customer)?.let { ", $it" }.orEmpty()
         Column(Modifier.widthIn(max = 320.dp)
             .background(if (line.mine) SoftGreen else MaterialTheme.colorScheme.surfaceVariant, shape)
             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -203,23 +221,27 @@ private fun TickMark(tick: Tick) {
     }
 }
 
-/** Quick replies (one tap sends) and the text box. Big targets: it is used with gloves on, at a red light. */
+/**
+ * Quick replies (one tap sends) and the text box. Big targets: it is used with gloves on, at a red light.
+ * Without [typing] (riding, with a customer) only the quick replies show.
+ */
 @Composable
-private fun Compose(enabled: Boolean, onSend: (String) -> Unit) {
+private fun Compose(enabled: Boolean, onSend: (String) -> Unit, replies: List<String> = COURIER_QUICK_REPLIES,
+    typing: Boolean = true, placeholder: String = "Mensagem para a loja") {
     var text by rememberSaveable { mutableStateOf("") }
     val send = { if (text.isNotBlank()) { onSend(text); text = "" } }
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(bottom = 8.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            COURIER_QUICK_REPLIES.forEach { reply ->
+            replies.forEach { reply ->
                 OutlinedButton(onClick = { onSend(reply) }, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) { Text(reply) }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        if (typing) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(value = text, onValueChange = { text = it.take(MAX_CHAT_LENGTH) }, enabled = enabled,
-                placeholder = { Text("Mensagem para a loja") }, maxLines = 4,
+                placeholder = { Text(placeholder) }, maxLines = 4,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }),
                 modifier = Modifier.weight(1f).semantics { contentDescription = "Mensagem" })

@@ -51,6 +51,11 @@ select core_test.as_actor(90,format($s$select public.start_route(%L,1)$s$,core_t
 -- ---------------------------------------------------------
 -- On the street: the customer writes, the courier reads
 -- ---------------------------------------------------------
+select core_test.check('on the street the courier home offers the chat on the stop, nothing new yet',
+ (select (c->>'unread')::int = 0 and (c->>'open')::boolean and c->'lastId' = 'null'::jsonb
+  from jsonb_array_elements(core_test.as_actor(90,$s$select public.get_courier_home()$s$)->'customerChats') c
+  where c->>'deliveryId' = core_test.s('dc1')::text)
+ and jsonb_array_length(core_test.as_actor(90,$s$select public.get_courier_home()$s$)->'customerChats') = 1);
 select core_test.check('on the street the page shows the chat, with the courier''s first name',
  (core_test.tracking_chat('dc1')->>'open')::boolean
  and (core_test.tracking_chat('dc1')->>'unread')::int = 0

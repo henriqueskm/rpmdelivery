@@ -177,6 +177,8 @@ data class CourierHome(
     val shiftEndedByStore: ShiftEnded? = null,
     /** The conversation with the store of the open shift: what waits unseen. Older servers: null. */
     val chat: ChatSummary? = null,
+    /** The stops of the route on the street with a customer conversation. Older servers: none. */
+    val customerChats: List<CustomerChatSummary> = emptyList(),
 )
 
 /** A shift the store ended ("Fechar o dia"), not the courier. */
@@ -302,6 +304,10 @@ fun parseHome(element: JsonElement): CourierHome {
             ShiftEnded(it.required("shiftId"), it.text("restaurantName").orEmpty(), it.text("endedAt"))
         },
         chat = parseChatSummary(root.child("chat")),
+        customerChats = root.list("customerChats").map {
+            CustomerChatSummary(it.required("deliveryId"), it.text("open") == "true", it.text("unread")?.toIntOrNull() ?: 0,
+                it.text("lastId"), it.text("lastBody"))
+        },
     )
 }
 

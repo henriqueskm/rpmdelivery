@@ -52,7 +52,7 @@ internal class FakeWork : CourierWorkRepository {
         }))
     }
 
-    override suspend fun home(): CourierHome { record("home"); return home }
+    override suspend fun home(): CourierHome { record("home"); return withCustomers(home) }
     var historyDays = listOf(
         HistoryDay("2026-11-14", "Cozinha da Vila", 3, 3000, 2100, 5100),
         HistoryDay("2026-11-13", "Cozinha da Vila", 5, 3000, 3500, 6500),
@@ -166,16 +166,16 @@ internal class FakeWork : CourierWorkRepository {
         syncChat()
     }
     /** The store opened the conversation: the courier's messages get two ticks. */
-    fun storeReads() { messages.replaceAll { if (!it.fromStore && it.readAt == null) it.copy(readAt = "2026-12-02T17:30:00Z") else it } }
+    fun storeReads() { messages.replaceAll { if (!it.theirs && it.readAt == null) it.copy(readAt = "2026-12-02T17:30:00Z") else it } }
     private fun syncChat() {
         val shift = home.shift ?: return
-        val unread = messages.filter { it.fromStore && it.readAt == null }
+        val unread = messages.filter { it.theirs && it.readAt == null }
         home = home.copy(chat = ChatSummary(shift.shiftId, unread.size, unread.lastOrNull()?.id, unread.lastOrNull()?.body))
     }
     override suspend fun chat(): ChatView? {
         record("get_courier_chat")
         val shift = home.shift ?: return null
-        return ChatView(shift.shiftId, "Cozinha da Vila", chatOpen, messages.count { it.fromStore && it.readAt == null }, messages.toList())
+        return ChatView(shift.shiftId, "Cozinha da Vila", chatOpen, messages.count { it.theirs && it.readAt == null }, messages.toList())
     }
     override suspend fun sendMessage(shiftId: String, body: String, clientId: String): ChatMessage {
         record("send_shift_message:$body")
@@ -188,7 +188,47 @@ internal class FakeWork : CourierWorkRepository {
     }
     override suspend fun markChatRead(shiftId: String) {
         record("mark_shift_chat_read")
-        messages.replaceAll { if (it.fromStore && it.readAt == null) it.copy(readAt = "2026-12-02T17:20:00Z") else it }
+        messages.replaceAll { if (it.theirs && it.readAt == null) it.copy(readAt = "2026-12-02T17:20:00Z") else it }
         syncChat()
+    }
+
+    // The customers' conversations, as get_delivery_chat / send_delivery_message answer them. Only when
+    // [customerChats] is on: the store's own orders on the street have one.
+    var customerChats = false
+    val customerMessages = mutableMapOf<String, MutableList<ChatMessage>>()
+    fun customerSays(deliveryId: String, body: String) {
+        customerMessages.getOrPut(deliveryId) { mutableListOf() } +=
+            ChatMessage("k-${++serial}", "kc-$serial", true, body, "2026-12-02T17:4$serial:00Z", null)
+    }
+    fun customerReads(deliveryId: String) {
+        customerMessages[deliveryId]?.replaceAll { if (!it.theirs && it.readAt == null) it.copy(readAt = "2026-12-02T17:50:00Z") else it }
+    }
+    private fun onStreet(stop: Stop) = stop.status == "ON_ROUTE" || stop.status == "NEXT"
+    private fun withCustomers(home: CourierHome): CourierHome {
+        val route = home.route?.takeIf { customerChats && (it.status == "ON_ROUTE" || it.status == "RETURNING") } ?: return home
+        return home.copy(customerChats = route.stops.filter { onStreet(it) || customerMessages[it.deliveryId].orEmpty().isNotEmpty() }.map { stop ->
+            val unread = customerMessages[stop.deliveryId].orEmpty().filter { it.theirs && it.readAt == null }
+            CustomerChatSummary(stop.deliveryId, onStreet(stop), unread.size, unread.lastOrNull()?.id, unread.lastOrNull()?.body)
+        })
+    }
+    override suspend fun customerChat(deliveryId: String): ChatView {
+        record("get_delivery_chat")
+        val stop = home.route!!.stops.first { it.deliveryId == deliveryId }
+        val list = customerMessages[deliveryId].orEmpty()
+        return ChatView(deliveryId, stop.customerName, onStreet(stop), list.count { it.theirs && it.readAt == null }, list.toList())
+    }
+    override suspend fun sendCustomerMessage(deliveryId: String, body: String, clientId: String): ChatMessage {
+        record("send_delivery_message:$body")
+        if (offline) throw WorkProblem.network()
+        if (!onStreet(home.route!!.stops.first { it.deliveryId == deliveryId })) throw WorkProblem.fromServer("RPM_CHAT_CLOSED")
+        val list = customerMessages.getOrPut(deliveryId) { mutableListOf() }
+        list.find { it.clientId == clientId }?.let { return it }
+        val saved = ChatMessage("k-${++serial}", clientId, false, body, "2026-12-02T17:5$serial:00Z", null)
+        list += saved
+        return saved
+    }
+    override suspend fun markCustomerChatRead(deliveryId: String) {
+        record("mark_delivery_chat_read")
+        customerMessages[deliveryId]?.replaceAll { if (it.theirs && it.readAt == null) it.copy(readAt = "2026-12-02T17:55:00Z") else it }
     }
 }
