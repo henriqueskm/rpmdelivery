@@ -560,14 +560,16 @@ class WorkScreensTest {
         // "Aparência" in the menu, following the phone at first.
         compose.onNodeWithContentDescription("Abrir menu").performClick()
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Aparência: Sistema").assertHeightIsAtLeast(56.dp).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Segue o modo do celular").assertIsDisplayed()
+        // Chosen right there: three options side by side, the phone's setting picked.
+        compose.onNodeWithText("Sistema").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Claro").assertIsNotSelected()
+        compose.onNodeWithText("Escuro").assertIsNotSelected().assertHeightIsAtLeast(48.dp)
         captureEvidence(compose, "work-dark-00-choose-390")
         compose.onNodeWithText("Escuro").performClick()
         compose.waitForIdle()
         assertEquals(ThemeMode.Dark, ThemePreference.mode(app).value)
-        compose.onNodeWithContentDescription("Aparência: Escuro").assertIsDisplayed()
+        compose.onNodeWithText("Escuro").assertIsSelected()
+        compose.onNodeWithText("Sistema").assertIsNotSelected()
         captureEvidence(compose, "work-dark-01-menu-390")
         // Kept on the phone: a new start reads it back.
         ThemePreference.reset()

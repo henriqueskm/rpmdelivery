@@ -37,13 +37,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import com.rpmdelivery.courier.ui.theme.ThemeMode
 import com.rpmdelivery.courier.ui.theme.ThemePreference
 import androidx.compose.runtime.setValue
@@ -98,30 +95,24 @@ fun WorkShell(work: WorkController, registration: CourierRegistration, busy: Boo
     }
 }
 
-/** "Aparência": the phone's setting, always light or always dark. A tap applies it at once. */
+/** "Aparência" right in the menu: the phone's setting, always light or always dark. A tap applies it at once. */
 @Composable
-private fun ThemeDialog(current: ThemeMode, onChoose: (ThemeMode) -> Unit, onClose: () -> Unit) {
-    AlertDialog(onDismissRequest = onClose,
-        title = { Text("Aparência") },
-        text = {
-            Column(Modifier.selectableGroup()) {
-                listOf(ThemeMode.System to "Segue o modo do celular", ThemeMode.Light to "Fundo claro sempre",
-                    ThemeMode.Dark to "Fundo escuro sempre, melhor à noite").forEach { (mode, hint) ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                        .selectable(selected = mode == current, role = Role.RadioButton, onClick = { onChoose(mode) }),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = mode == current, onClick = null)
-                        Column(Modifier.padding(start = 12.dp)) {
-                            Text(mode.label, style = MaterialTheme.typography.bodyLarge)
-                            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+private fun ThemeChoice(current: ThemeMode, onChoose: (ThemeMode) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Aparência", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { heading() })
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            ThemeMode.entries.forEachIndexed { index, mode ->
+                SegmentedButton(selected = mode == current, onClick = { onChoose(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                    colors = SegmentedButtonDefaults.colors(activeContainerColor = SoftGreen, activeContentColor = Green),
+                    icon = {},
+                    modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(mode.label, maxLines = 1)
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Fechar") }
-        })
+        }
+    }
 }
 
 /**
@@ -140,11 +131,8 @@ fun CourierDrawer(
     onSignOut: () -> Unit,
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
-    var choosingTheme by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val theme = ThemePreference.mode(context).collectAsState().value ?: ThemeMode.System
-    if (choosingTheme) ThemeDialog(theme, onChoose = { ThemePreference.set(context, it); choosingTheme = false },
-        onClose = { choosingTheme = false })
     // With the drawer state the sheet also takes the back gesture while open.
     // The app's own surface, not Material's tinted default.
     ModalDrawerSheet(drawerState = drawer, modifier = Modifier.widthIn(max = 320.dp),
@@ -176,10 +164,8 @@ fun CourierDrawer(
                 )
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            NavigationDrawerItem(label = { Text("Aparência") }, selected = false, onClick = { choosingTheme = true },
-                badge = { Text(theme.label, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 56.dp)
-                    .semantics { contentDescription = "Aparência: ${theme.label}" })
+            ThemeChoice(theme, onChoose = { ThemePreference.set(context, it) })
+            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             NavigationDrawerItem(label = { Text("Sair") }, selected = false, onClick = { if (!busy) confirmSignOut = true },
                 modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 56.dp))
             Spacer(Modifier.heightIn(min = 16.dp))
