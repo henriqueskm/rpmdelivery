@@ -94,7 +94,8 @@ test("chat: a loja conversa com o motoboy, com relógio sem internet, ✓ enviad
   const conversation = page.getByRole("dialog", { name: "Ana Souza" });
   await expect(conversation.getByText("Cliente do #1050 não atende")).toBeVisible();
   await expect.poll(() => chat.marked).toContain("s-ana");
-  await expect(page.getByRole("button", { name: "Conversas", exact: true })).toBeVisible();
+  // The count goes on the next board read (every 5 s).
+  await expect(page.getByRole("button", { name: "Conversas", exact: true })).toBeVisible({ timeout: 12_000 });
 
   // A quick reply: sent (✓), then Ana sees it (✓✓) on the next read.
   await conversation.getByRole("button", { name: "Pode vir buscar" }).click();
