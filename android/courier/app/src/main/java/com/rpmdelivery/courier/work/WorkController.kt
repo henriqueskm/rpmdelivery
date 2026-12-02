@@ -77,7 +77,7 @@ const val ARRIVED_BY_GPS = "Chegada na loja registrada pela localização. Você
 
 /**
  * The courier's shift and route. Reads every [refreshMillis] while the screen is shown and the app is in
- * the foreground, and right after each command. No background work.
+ * the foreground, right after each command and right after a live signal ([LiveNudges]). No background work.
  */
 class WorkController(
     private val repository: CourierWorkRepository,
@@ -101,7 +101,8 @@ class WorkController(
     private fun sync() {
         if (foreground && shown) {
             if (polling?.isActive != true) polling = scope.launch {
-                while (isActive) { load(); delay(refreshMillis) }
+                // The shift service's live signal cuts the wait short (same nudge for both).
+                while (isActive) { val seen = LiveNudges.count.value; load(); LiveNudges.await(seen, refreshMillis) }
             }
             checkInvite()
         } else { polling?.cancel(); polling = null }

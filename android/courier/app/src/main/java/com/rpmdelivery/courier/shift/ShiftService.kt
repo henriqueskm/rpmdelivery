@@ -19,6 +19,8 @@ import androidx.core.content.ContextCompat
 import com.rpmdelivery.courier.CourierGraph
 import com.rpmdelivery.courier.work.CourierHome
 import com.rpmdelivery.courier.work.CourierWorkRepository
+import com.rpmdelivery.courier.work.LiveNudges
+import com.rpmdelivery.courier.work.LiveSignals
 import com.rpmdelivery.courier.work.LocationBuffer
 import com.rpmdelivery.courier.work.ShiftAlert
 import com.rpmdelivery.courier.work.WorkProblem
@@ -50,6 +52,8 @@ class ShiftService : Service() {
     private lateinit var repository: CourierWorkRepository
     private val buffer = LocationBuffer()
     private var loop: Job? = null
+    /** Realtime while the shift is open: the read follows the store's change at once. */
+    private var live: LiveSignals? = null
     private var last: CourierHome? = null
     private var trackingRoute: String? = null
     /** On the way to the store of an approved shift: where to arrive. */
@@ -126,13 +130,18 @@ class ShiftService : Service() {
         last?.let(::arrivalTarget)?.let { if (approaching == null) startApproach(it) }
         if (loop?.isActive != true) loop = scope.launch {
             while (isActive) {
+                val seen = LiveNudges.count.value
                 tick()
-                delay(when {
+                // The live signal (the store approved, released the pickup...) cuts the wait short.
+                LiveNudges.await(seen, when {
                     trackingRoute != null -> TRACKING_MS
                     urgent -> URGENT_MS
                     else -> WAITING_MS
                 })
             }
+        }
+        if (live == null) live = repository.liveEndpoint?.let { endpoint ->
+            LiveSignals(endpoint, repository::liveAccess, LiveNudges::nudge, scope).also { it.start() }
         }
         // After the process dies, the app starts it again when opened with an open shift.
         return START_NOT_STICKY
@@ -311,6 +320,7 @@ class ShiftService : Service() {
 
     private fun finish() {
         loop?.cancel(); loop = null
+        live?.stop(); live = null
         stayAwake(false)
         stopApproach()
         if (trackingRoute != null) {
@@ -323,6 +333,7 @@ class ShiftService : Service() {
     }
 
     override fun onDestroy() {
+        live?.stop(); live = null
         stayAwake(false)
         RouteBubble.setRoute(this, false)
         if (trackingRoute != null) (getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(listener)

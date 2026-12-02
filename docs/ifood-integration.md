@@ -135,7 +135,36 @@ motoboy toca "Digitar código de entrega", digita e confirma ──▶ Edge Func
 3. Gere e publique a versão nova do app do motoboy.
 4. Teste com um pedido de teste que peça código: inicie a rota, espere a parada mostrar "Digitar código de entrega", digite um código errado e depois o certo.
 
+## Webhook: o pedido chega na hora
+
+A leitura a cada 30 s só acontece com o painel aberto **e visível**. Com o webhook, o próprio iFood chama o RpmDelivery quando o pedido muda, e o pedido entra em segundos, mesmo com o painel fechado.
+
+```
+iFood (um POST por evento, X-IFood-Signature) ──▶ Edge Function ifood-webhook (sem JWT do Supabase)
+   confere a assinatura: HMAC-SHA256 do corpo com o client secret do app; errada → 401
+   evento de uma loja do IFOOD_MERCHANTS → ifood_webhook_actor: o dono ativo da loja (ou gerente)
+   o mesmo caminho da leitura (ifood-intake): pedido novo, cancelamento, pedido de código
+      ifood_import_order / ifood_cancel_order (service_role, em nome do dono) → import_order / cancel_order
+   200 feito; 503 algo para tentar de novo (o iFood reenvia por até 15 min)
+```
+
+- **Leitura de 30 s continua:** fica de reserva. As duas chegam ao mesmo pedido pelo id do iFood, então nada entra duas vezes.
+- **Em nome do dono:** o pedido do webhook fica como criado pelo dono da loja (`created_by`), porque não há usuário logado. As regras são as mesmas do painel (`import_order`).
+- **Nada pessoal no log:** só contagens.
+
+### Ligar o webhook (feito por você)
+
+1. Publicar a função **sem** a checagem de JWT (o iFood não manda JWT do Supabase; a assinatura é a checagem):
+   `npx supabase functions deploy ifood-webhook --no-verify-jwt --workdir .`
+2. Os segredos são os mesmos da leitura (`IFOOD_CLIENT_ID`, `IFOOD_CLIENT_SECRET`, `IFOOD_MERCHANTS`). Nada novo.
+3. No portal do desenvolvedor do iFood, no aplicativo, cadastrar a URL do webhook:
+   `https://<projeto>.supabase.co/functions/v1/ifood-webhook`
+4. Fazer um pedido de teste e conferir nos logs da função a linha `ifood-webhook {"events":1,...,"imported":1}`.
+   Se aparecer `invalid signature`, o formato da assinatura é outro e precisa de ajuste (a documentação do iFood não pôde ser lida por aqui).
+
 ## Ainda não verificado
+
+- **Webhook:** a assinatura segue o formato usado pelas integrações públicas (HMAC-SHA256 em hexadecimal, também aceito em base64). O primeiro pedido de teste confirma. Também não confirmamos se, com o webhook ligado, o iFood continua entregando os eventos na leitura de 30 s; os dois caminhos convivem sem duplicar.
 
 - **Envio real dos passos ao iFood:** testado contra a documentação, com testes de unidade e de banco. A primeira rota de verdade com um pedido de teste vai confirmar.
 - **Pedido ainda não confirmado no gestor:** se a loja não aceitou o pedido no gestor do iFood, o `assignDriver` pode ser recusado. O painel avisa.

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
 import { parseBoard, type Board } from "./board";
 
@@ -10,10 +11,12 @@ export type BoardState =
 
 /** The panel refreshes on its own: couriers act from their phones. */
 export const BOARD_REFRESH_MS = 5_000;
+/** Several changes in a row (a route with five orders) make one read. */
+export const SIGNAL_SETTLE_MS = 300;
 
 /**
- * Reads get_operations_board, every 5 s while the tab is visible and right
- * after each command. A failure after the first load keeps the last board on
+ * Reads get_operations_board, every 5 s while the tab is visible, right after
+ * each command and right after the store's live signal. A failure after the first load keeps the last board on
  * screen, flagged offline.
  */
 export function useOperationsBoard(restaurantId: string) {
@@ -67,6 +70,31 @@ export function useOperationsBoard(restaurantId: string) {
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [refresh]);
+
+  // Live: the database says "changed" on the private Realtime topic store:<id> whenever an order,
+  // route or shift of the store changes (an iFood order arriving, a courier asking for a shift). The
+  // read follows at once, even with the tab in the background; the 5 s read stays as the backstop.
+  useEffect(() => {
+    const supabase = getSupabase();
+    let channel: RealtimeChannel | null = null;
+    let stopped = false;
+    let timer: number | undefined;
+    void (async () => {
+      try { await supabase.realtime.setAuth(); } catch { return; }
+      if (stopped) return;
+      channel = supabase.channel(`store:${restaurantId}`, { config: { private: true } })
+        .on("broadcast", { event: "changed" }, () => {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => void refresh(), SIGNAL_SETTLE_MS);
+        })
+        .subscribe();
+    })();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [restaurantId, refresh]);
 
   return { state, refresh, retry };
 }
