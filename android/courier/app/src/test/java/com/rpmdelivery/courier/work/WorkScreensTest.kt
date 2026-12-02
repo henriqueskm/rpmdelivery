@@ -264,6 +264,10 @@ class WorkScreensTest {
         menu(); pick("Avisos e permissões")
         node("Pronto para os avisos").assertIsDisplayed()
         menu(); pick("Ajuda")
+        // The notes of this version stay in Ajuda, above the questions.
+        node("Novidades da versão ${RELEASE_NOTES.version}").assertIsDisplayed()
+        node("Como falo com a loja?").assertIsDisplayed()
+        captureEvidence(compose, "work-help-notes-390")
         node("Pedi turno e nada aconteceu").assertIsDisplayed()
         node("Voltar ao início").performClick()
         node("Você está na fila").assertIsDisplayed()
