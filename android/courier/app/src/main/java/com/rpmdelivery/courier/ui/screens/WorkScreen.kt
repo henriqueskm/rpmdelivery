@@ -455,6 +455,28 @@ fun mapQuery(latitude: Double?, longitude: Double?, address: String): String = w
     else -> "geo:0,0"
 }
 
+/** Google Maps takes the destination plus at most 9 stops on the way in a directions link. */
+private const val MAPS_ROUTE_STOPS = 10
+
+/**
+ * Google Maps directions from where the courier is through the deliveries still ahead, in the route's
+ * order (the store's, the same the app follows), each by its written address like "Abrir navegação":
+ * coordinates land on the wrong house number. Null with fewer than two deliveries ahead. Waze takes
+ * one destination only, so this link is Google Maps' (the browser opens it without the app).
+ */
+fun routeDirections(route: CourierRoute): String? {
+    val ahead = route.stops.filter { it.status in setOf("NEXT", "ON_ROUTE", "ASSIGNED") }
+        .sortedWith(compareBy<Stop>({ it.deliveryId != route.nextDeliveryId }, { it.retryQueued }, { it.sequence }))
+        .map { stopSearch(it.address, it.neighborhood) }
+        .filter { it.isNotBlank() }
+        .take(MAPS_ROUTE_STOPS)
+    if (ahead.size < 2) return null
+    val encode = { text: String -> java.net.URLEncoder.encode(text, "UTF-8").replace("+", "%20") }
+    return "https://www.google.com/maps/dir/?api=1&travelmode=driving" +
+        "&destination=" + encode(ahead.last()) +
+        "&waypoints=" + ahead.dropLast(1).joinToString("%7C") { encode(it) }
+}
+
 /** What to search for a stop: street and number, then bairro, then the rest (city, CEP) as the provider wrote it. */
 fun stopSearch(address: String, neighborhood: String?): String {
     val bairro = neighborhood?.trim().orEmpty()
@@ -938,6 +960,12 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                             NextStop(next)
                             NavigationButton("Abrir navegação", "Google Maps, Waze ou o aplicativo de mapas instalado") {
                                 actions.navigate(mapQuery(next.latitude, next.longitude, stopSearch(next.address, next.neighborhood)))
+                            }
+                            // Every delivery still ahead in one Google Maps trip, in the route's order.
+                            routeDirections(route)?.let { directions ->
+                                TextButton(onClick = { actions.navigate(directions) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text("Ver a rota inteira no Google Maps")
+                                }
                             }
                             // The swipe is the confirmation: no extra dialog between the courier and the next stop.
                             // iFood asked for the customer's code: the code card takes its place, same size and spot.
