@@ -1,6 +1,22 @@
-// iFood's own call (webhook): one POST per event, signed in X-IFood-Signature. No acknowledgment: a
-// 2xx answer is the receipt, anything else makes iFood send it again (for up to 15 min).
+// iFood's own call (webhook): one POST per event, signed in X-IFood-Signature (developer.ifood.com.br →
+// Events → Webhook). No acknowledgment: 202 Accepted is the receipt, anything else makes iFood send it
+// again (for up to 15 min). Every 30 s iFood also sends a KEEPALIVE (presence): only a 202 keeps the
+// stores online on iFood; any other answer or a timeout turns them offline.
 import { parseEvents, type IfoodConfig, type IfoodEvent } from "./ifood.ts";
+
+/**
+ * Null when the call is not iFood's presence check. Otherwise the answer's body: none in the portal's
+ * "por aplicativo" mode (the 202 alone keeps every store online); in "por merchant" mode, the listed
+ * merchants this platform serves (IFOOD_MERCHANTS), since stores left out of the answer go offline.
+ */
+export function keepAlive(payload: unknown, config: IfoodConfig): { merchantIds?: string[] } | null {
+  const event = payload as { code?: unknown; fullCode?: unknown; merchantIds?: unknown } | null;
+  if (!event || typeof event !== "object" || Array.isArray(event)) return null;
+  if (event.code !== "KEEPALIVE" && event.fullCode !== "KEEPALIVE") return null;
+  if (!Array.isArray(event.merchantIds)) return {};
+  const ours = new Set([...config.merchants.values()].map(merchant => merchant.toLowerCase()));
+  return { merchantIds: event.merchantIds.filter((id): id is string => typeof id === "string" && ours.has(id.toLowerCase())) };
+}
 
 const hex = (bytes: Uint8Array) => [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
 

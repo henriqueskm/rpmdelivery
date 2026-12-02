@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { validSignature, webhookEvents } from "../../supabase/functions/_shared/ifood-webhook.ts";
+import { keepAlive, validSignature, webhookEvents } from "../../supabase/functions/_shared/ifood-webhook.ts";
 import { takeEvents, type IntakeDeps } from "../../supabase/functions/_shared/ifood-intake.ts";
 import { parseEvents } from "../../supabase/functions/_shared/ifood.ts";
 
@@ -26,6 +26,23 @@ test("webhook: aceita só a assinatura certa do corpo exato (HMAC-SHA256 com o c
   assert.equal(await validSignature(bytes(body), null, SECRET), false);
   assert.equal(await validSignature(bytes(body), "", SECRET), false);
   assert.equal(await validSignature(bytes(body), "abc", SECRET), false);
+});
+
+test("webhook: o exemplo assinado da documentação do iFood é aceito (secret dummysecret, hex)", async () => {
+  // developer.ifood.com.br → Events → Webhook → Validação de assinatura, "Testando a validação".
+  const body = '{"code":"PLC","createdAt":"2023-02-20T18:19:03.20162269Z","fullCode":"PLACED","id":"a38ba215-f949-4b2c-982a-0582a9d0c10e","merchantId":"cad65e8f-6fc6-438a-b159-e64a902a6b9a","orderId":"2c97e104-35ed-4c18-85d7-854a40b6b9e3"}';
+  assert.equal(await validSignature(bytes(body), "6f9ed23a7b505a3b6907c5f6eb2ad1b056fbf35a643d365a9a072ed7aabca153", "dummysecret"), true);
+  assert.equal(await validSignature(bytes(body), "invalid_signature_here", "dummysecret"), false);
+});
+
+test("webhook: KEEPALIVE (presença) responde sem tocar em pedidos; no modo por merchant, só as lojas daqui", () => {
+  assert.deepEqual(keepAlive({ code: "KEEPALIVE", fullCode: "KEEPALIVE", id: "k1" }, config), {});
+  assert.deepEqual(keepAlive({ code: "KEEPALIVE", fullCode: "KEEPALIVE", id: "k2",
+    merchantIds: [MERCHANT.toUpperCase(), "cad65e8f-6fc6-438a-b159-e64a902a6b9a", OTHER_MERCHANT, 7] }, config),
+  { merchantIds: [MERCHANT.toUpperCase(), OTHER_MERCHANT] });
+  assert.equal(keepAlive({ code: "PLC", id: "e1", merchantId: MERCHANT }, config), null);
+  assert.equal(keepAlive([{ code: "KEEPALIVE" }], config), null);
+  assert.equal(keepAlive(null, config), null);
 });
 
 test("webhook: cada evento vai para a sua loja; loja não vinculada e evento sem id ficam de fora", () => {

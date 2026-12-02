@@ -145,9 +145,14 @@ iFood (um POST por evento, X-IFood-Signature) ──▶ Edge Function ifood-webh
    evento de uma loja do IFOOD_MERCHANTS → ifood_webhook_actor: o dono ativo da loja (ou gerente)
    o mesmo caminho da leitura (ifood-intake): pedido novo, cancelamento, pedido de código
       ifood_import_order / ifood_cancel_order (service_role, em nome do dono) → import_order / cancel_order
-   200 feito; 503 algo para tentar de novo (o iFood reenvia por até 15 min)
+   202 feito; 503 algo para tentar de novo (o iFood reenvia por até 15 min)
+iFood KEEPALIVE a cada 30 s (presença) ──▶ 202 na hora (sem log)
 ```
 
+Referência: developer.ifood.com.br → Events → Webhook (Conceitos, Validação de assinatura, Presença), lida em 02/12/2026.
+
+- **Presença (KEEPALIVE):** com o webhook ligado, o iFood decide se as lojas aparecem **online** pelo KEEPALIVE: só **202** mantém online; outro código ou demora acima de 5 s deixa offline. No modo "por aplicativo" (padrão do portal) o 202 vale para todas as lojas. No modo "por merchant" a resposta lista as lojas do `IFOOD_MERCHANTS` que o iFood perguntou. Presença por webhook e por leitura não valem juntas: com o webhook, a loja fica online enquanto a função responder, mesmo com o painel fechado (antes, só com a leitura ativa). O iFood ainda exige horário de funcionamento e cardápio para receber pedidos.
+- **Avisos do iFood:** falhas geram e-mails (diário, alerta crítico a cada 4 h) e o iFood desliga o webhook depois de 72 h sem correção.
 - **Leitura de 30 s continua:** fica de reserva. As duas chegam ao mesmo pedido pelo id do iFood, então nada entra duas vezes.
 - **Em nome do dono:** o pedido do webhook fica como criado pelo dono da loja (`created_by`), porque não há usuário logado. As regras são as mesmas do painel (`import_order`).
 - **Nada pessoal no log:** só contagens.
@@ -157,14 +162,15 @@ iFood (um POST por evento, X-IFood-Signature) ──▶ Edge Function ifood-webh
 1. Publicar a função **sem** a checagem de JWT (o iFood não manda JWT do Supabase; a assinatura é a checagem):
    `npx supabase functions deploy ifood-webhook --no-verify-jwt --workdir .`
 2. Os segredos são os mesmos da leitura (`IFOOD_CLIENT_ID`, `IFOOD_CLIENT_SECRET`, `IFOOD_MERCHANTS`). Nada novo.
-3. No portal do desenvolvedor do iFood, no aplicativo, cadastrar a URL do webhook:
-   `https://<projeto>.supabase.co/functions/v1/ifood-webhook`
-4. Fazer um pedido de teste e conferir nos logs da função a linha `ifood-webhook {"events":1,...,"imported":1}`.
-   Se aparecer `invalid signature`, o formato da assinatura é outro e precisa de ajuste (a documentação do iFood não pôde ser lida por aqui).
+3. No portal do desenvolvedor do iFood: Meus Apps → o app → Webhook. Habilitar, cadastrar a URL
+   `https://<projeto>.supabase.co/functions/v1/ifood-webhook` (presença "por aplicativo") e salvar.
+   Só depois que a função publicada responde 202 ao KEEPALIVE; senão as lojas ficam offline no iFood.
+4. Usar "Testar conexão" no portal, depois fazer um pedido de teste e conferir nos logs da função a linha `ifood-webhook {"events":1,...,"imported":1}`.
+   `invalid signature` no log quer dizer client secret diferente do app cadastrado.
 
 ## Ainda não verificado
 
-- **Webhook:** a assinatura segue o formato usado pelas integrações públicas (HMAC-SHA256 em hexadecimal, também aceito em base64). O primeiro pedido de teste confirma. Também não confirmamos se, com o webhook ligado, o iFood continua entregando os eventos na leitura de 30 s; os dois caminhos convivem sem duplicar.
+- **Webhook:** a assinatura segue a documentação (HMAC-SHA256 do corpo bruto em hexadecimal) e o exemplo assinado de lá passa nos testes. Falta o primeiro evento de verdade. Também não confirmamos se, com o webhook ligado, o iFood continua entregando os eventos na leitura de 30 s; os dois caminhos convivem sem duplicar.
 
 - **Envio real dos passos ao iFood:** testado contra a documentação, com testes de unidade e de banco. A primeira rota de verdade com um pedido de teste vai confirmar.
 - **Pedido ainda não confirmado no gestor:** se a loja não aceitou o pedido no gestor do iFood, o `assignDriver` pode ser recusado. O painel avisa.
