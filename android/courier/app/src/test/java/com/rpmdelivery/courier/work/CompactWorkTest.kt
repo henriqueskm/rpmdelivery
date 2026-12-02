@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
@@ -62,8 +63,8 @@ class CompactWorkTest {
         compose.runOnIdle { controller.restore() }
         compose.onNode(hasText("Maria Aparecida dos Santos Albuquerque de Vasconcelos") and hasAnyAncestor(hasTestTag("next-stop")))
             .performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Vila Mariana · Prazo", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("2ª tentativa", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Vila Mariana · 2ª tentativa").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("deadline-clock").performScrollTo().assertIsDisplayed()
         captureEvidence(compose, "work-07-next-stop-320-font150")
         // With large text on a small phone the top part scrolls, so every action stays reachable.
         for (label in listOf("Abrir navegação", "Deslize para confirmar a entrega", "Não consegui entregar")) {

@@ -224,6 +224,45 @@ fun stopLabel(stop: Stop): String = when (stop.status) {
     else -> "Na rota"
 }
 
+/**
+ * The same tones as the store's panel: green with time to spare, orange at 10 minutes or less,
+ * red at 5 or less, and red when late.
+ */
+enum class DeadlineTone { ON_TIME, NEAR, CRITICAL, LATE }
+
+data class Countdown(val text: String, val tone: DeadlineTone)
+
+const val NEAR_DEADLINE_MINUTES = 10L
+const val CRITICAL_DEADLINE_MINUTES = 5L
+
+/**
+ * The stop's deadline as a countdown: "Faltam 25 min · até 19:40", "Atrasado 3 min · era até 19:40".
+ * Minutes left round up and minutes late round down, like the store's panel. Null without a deadline.
+ */
+fun countdown(deadlineAt: String?, now: java.time.Instant, zone: ZoneId = ZoneId.systemDefault()): Countdown? {
+    val due = deadlineAt?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() } ?: return null
+    val clock = clockTime(deadlineAt, zone)
+    val millis = java.time.Duration.between(now, due).toMillis()
+    fun span(minutes: Long) = if (minutes < 60) "$minutes min"
+        else "${minutes / 60}h" + (minutes % 60).let { if (it > 0) " $it min" else "" }
+    if (millis <= 0) {
+        val late = -millis / 60_000
+        val lateText = when {
+            late == 0L -> "Atrasado agora"
+            late >= 24 * 60 -> "Atrasado mais de 1 dia"
+            else -> "Atrasado ${span(late)}"
+        }
+        return Countdown("$lateText · era até $clock", DeadlineTone.LATE)
+    }
+    val left = (millis + 59_999) / 60_000
+    val tone = when {
+        left <= CRITICAL_DEADLINE_MINUTES -> DeadlineTone.CRITICAL
+        left <= NEAR_DEADLINE_MINUTES -> DeadlineTone.NEAR
+        else -> DeadlineTone.ON_TIME
+    }
+    return Countdown("Faltam ${span(left)} · até $clock", tone)
+}
+
 /** Local clock time (HH:mm) of a server timestamp, or null when absent or unreadable. */
 fun clockTime(value: String?, zone: ZoneId = ZoneId.systemDefault()): String? = value?.let {
     runCatching { OffsetDateTime.parse(it).atZoneSameInstant(zone).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrNull()
