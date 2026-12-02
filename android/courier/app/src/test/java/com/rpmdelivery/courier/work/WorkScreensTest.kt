@@ -560,16 +560,14 @@ class WorkScreensTest {
         // "Aparência" in the menu, following the phone at first.
         compose.onNodeWithContentDescription("Abrir menu").performClick()
         compose.waitForIdle()
-        // Chosen right there: three options side by side, the phone's setting picked.
-        compose.onNodeWithText("Sistema").performScrollTo().assertIsSelected()
-        compose.onNodeWithText("Claro").assertIsNotSelected()
-        compose.onNodeWithText("Escuro").assertIsNotSelected().assertHeightIsAtLeast(48.dp)
+        // The sun at the top of the menu: the phone is light, so is the app.
+        val toggle = compose.onNodeWithContentDescription("Modo escuro")
+        toggle.assertIsOff().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         captureEvidence(compose, "work-dark-00-choose-390")
-        compose.onNodeWithText("Escuro").performClick()
+        toggle.performClick()
         compose.waitForIdle()
         assertEquals(ThemeMode.Dark, ThemePreference.mode(app).value)
-        compose.onNodeWithText("Escuro").assertIsSelected()
-        compose.onNodeWithText("Sistema").assertIsNotSelected()
+        toggle.assertIsOn()
         captureEvidence(compose, "work-dark-01-menu-390")
         // Kept on the phone: a new start reads it back.
         ThemePreference.reset()
@@ -598,12 +596,15 @@ class WorkScreensTest {
         compose.waitForIdle()
         captureEvidence(compose, "work-dark-07-chat-390")
 
-        // Back to "Claro": the light theme again.
+        // The moon again: back to the phone's own mode, which the app follows from then on.
         compose.onNodeWithText("‹ Voltar").performClick()
         compose.onNodeWithText("‹ Voltar").performClick()
         compose.waitForIdle()
-        compose.runOnIdle { ThemePreference.set(app, ThemeMode.Light) }
+        compose.onNodeWithContentDescription("Abrir menu").performClick()
         compose.waitForIdle()
-        assertEquals(ThemeMode.Light, ThemePreference.mode(app).value)
+        compose.onNodeWithContentDescription("Modo escuro").assertIsOn().performClick()
+        compose.waitForIdle()
+        assertEquals(ThemeMode.System, ThemePreference.mode(app).value)
+        compose.onNodeWithContentDescription("Modo escuro").assertIsOff()
     }
 }
