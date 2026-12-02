@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase/client";
 import {
-  CHAT_RETRY_MS, chatLines, chatRefusal, newClientId, parseChatMessage, parseChatView, settleOutgoing,
-  type ChatView, type Outgoing,
+  CHAT_RETRY_MS, chatLines, chatRefusal, newClientId, parseChatMessage, parseChatView, parseCustomerChatView, settleOutgoing,
+  type ChatView, type CustomerChatView, type Outgoing,
 } from "./chat";
 
-export type ChatScreen = null | { kind: "list" } | { kind: "chat"; shiftId: string };
+export type ChatScreen = null | { kind: "list" } | { kind: "chat"; shiftId: string } | { kind: "customer"; deliveryId: string };
 
 /**
  * The store's side of the chat. The open conversation is read again with every board read (every
@@ -25,6 +25,21 @@ export function useShiftChats(enabled: boolean, receivedAt: number) {
   const shiftId = screen?.kind === "chat" ? screen.shiftId : null;
 
   useEffect(() => { latestOutbox.current = outbox; }, [outbox]);
+
+  // A courier ↔ customer conversation, read only, again after every board read.
+  const deliveryId = screen?.kind === "customer" ? screen.deliveryId : null;
+  const [customer, setCustomer] = useState<CustomerChatView | null>(null);
+  useEffect(() => {
+    if (!enabled || !deliveryId) return;
+    let active = true;
+    void getSupabase().rpc("get_delivery_chat", { p_delivery_id: deliveryId }).then(({ data, error }) => {
+      if (!active) return;
+      const fresh = error ? null : parseCustomerChatView(data);
+      setLoadFailed(!fresh);
+      if (fresh) setCustomer(fresh);
+    });
+    return () => { active = false; };
+  }, [enabled, deliveryId, receivedAt]);
 
   // Read the open conversation, again after every board read.
   useEffect(() => {
@@ -119,12 +134,18 @@ export function useShiftChats(enabled: boolean, receivedAt: number) {
     setScreen({ kind: "chat", shiftId: target });
   }, []);
   const openList = useCallback(() => setScreen({ kind: "list" }), []);
+  const openCustomer = useCallback((target: string) => {
+    setCustomer(current => current?.deliveryId === target ? current : null);
+    setLoadFailed(false);
+    setScreen({ kind: "customer", deliveryId: target });
+  }, []);
   const close = useCallback(() => setScreen(null), []);
 
   const shown = view && view.shiftId === shiftId ? view : null;
   const lines = useMemo(() => chatLines(shown, shiftId ? outbox[shiftId] ?? [] : [], "STORE"), [shown, shiftId, outbox]);
   const waiting = Object.values(outbox).reduce((sum, list) => sum + list.filter(item => !item.failed).length, 0);
-  return { screen, view: shown, loadFailed, lines, waiting, open, openList, close, send, retry, discard };
+  const customerShown = customer && customer.deliveryId === deliveryId ? customer : null;
+  return { screen, view: shown, customer: customerShown, loadFailed, lines, waiting, open, openList, openCustomer, close, send, retry, discard };
 }
 
 export type ShiftChats = ReturnType<typeof useShiftChats>;

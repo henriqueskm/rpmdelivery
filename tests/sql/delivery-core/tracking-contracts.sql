@@ -113,7 +113,7 @@ select core_test.check('retried stop goes after the remaining first attempts',
 -- ---------------------------------------------------------
 select core_test.check('answer carries only the public fields',
  (select array_agg(k order by k) from jsonb_object_keys(core_test.public_view('t3')) k)
-  =array['courier','courierArea','deliveredAt','destination','distanceMeters','issueReason','restaurantName','startedAt','status','stopsBefore']);
+  =array['chat','courier','courierArea','deliveredAt','destination','distanceMeters','issueReason','restaurantName','startedAt','status','stopsBefore']);
 select core_test.check('no customer data of any stop leaks',
  not exists (select 1 from (values ('t1'),('t2'),('t3'),('t4')) t(k)
   where position('Sigiloso' in core_test.public_view(t.k)::text)>0

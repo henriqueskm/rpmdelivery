@@ -27,11 +27,54 @@ class ShiftChatTest {
             """{"shiftId":"s-1","side":"COURIER","courierName":"Ana","storeName":"Cozinha da Vila","open":true,"unread":1,
                "messages":[{"id":"m-1","clientId":"c-1","from":"STORE","body":"Pedido pronto","sentAt":"2026-12-02T17:05:00Z","readAt":null},
                            {"id":"m-2","clientId":"c-2","from":"COURIER","body":"Ok","sentAt":"2026-12-02T17:06:00Z","readAt":"2026-12-02T17:07:00Z"}]}"""))!!
-        assertEquals(listOf(true, false), view.messages.map { it.fromStore })
+        assertEquals(listOf(true, false), view.messages.map { it.theirs })
         assertNull("no open shift, no conversation", parseChatView(Json.parseToJsonElement("null")))
         assertThrows(WorkProblem::class.java) {
             parseChatMessage(Json.parseToJsonElement("""{"id":"m","clientId":"c","from":"ADMIN","body":"x","sentAt":"t"}"""))
         }
+    }
+
+    @Test fun theCustomerConversationIsReadFromTheHomeAndTheDelivery() {
+        val home = parseHome(Json.parseToJsonElement(
+            """{"stores":[],"shift":null,"route":null,
+               "customerChats":[{"deliveryId":"d-1","open":true,"unread":1,"lastId":"k-1","lastBody":"Já estou descendo"},
+                                {"deliveryId":"d-2","open":false,"unread":0,"lastId":null,"lastBody":null}]}"""))
+        assertEquals(listOf(CustomerChatSummary("d-1", true, 1, "k-1", "Já estou descendo"),
+            CustomerChatSummary("d-2", false, 0, null, null)), home.customerChats)
+        assertEquals("an older server has none", emptyList<CustomerChatSummary>(),
+            parseHome(Json.parseToJsonElement("""{"stores":[],"shift":null,"route":null}""")).customerChats)
+
+        val view = parseDeliveryChatView(Json.parseToJsonElement(
+            """{"deliveryId":"d-1","side":"COURIER","courierName":"Ana","customerName":"Helena Prado","storeName":"Cozinha da Vila",
+               "open":true,"unread":1,
+               "messages":[{"id":"k-1","clientId":"c-1","from":"CUSTOMER","body":"Já estou descendo","sentAt":"2026-12-02T17:05:00Z","readAt":null},
+                           {"id":"k-2","clientId":"c-2","from":"COURIER","body":"Cheguei","sentAt":"2026-12-02T17:06:00Z","readAt":null}]}"""))
+        assertEquals("d-1", view.shiftId)
+        assertEquals("the title is the customer", "Helena Prado", view.storeName)
+        assertEquals(listOf(true, false), view.messages.map { it.theirs })
+        assertThrows(WorkProblem::class.java) {
+            parseDeliveryMessage(Json.parseToJsonElement("""{"id":"m","clientId":"c","from":"STORE","body":"x","sentAt":"t"}"""))
+        }
+        assertEquals("Vista pelo cliente", Tick.Read.label(customer = true))
+        assertEquals("Vista pela loja", Tick.Read.label(customer = false))
+    }
+
+    @Test fun aNewCustomerMessageRingsOnceAndNotOnTheFirstRead() {
+        val quiet = CourierHome(emptyList(), null, null, customerChats = listOf(CustomerChatSummary("d-1", true, 0, null, null)))
+        val one = quiet.copy(customerChats = listOf(CustomerChatSummary("d-1", true, 1, "k-1", "Pode deixar na portaria")))
+        assertNull("the first read compares with nothing", customerChatAlert(null, one))
+        assertEquals("k-1", customerChatAlert(quiet, one)?.lastId)
+        assertNull("the same message rings once", customerChatAlert(one, one))
+        assertNull("seen: nothing rings", customerChatAlert(one, quiet))
+    }
+
+    @Test fun ridingMeansQuickRepliesOnly() {
+        Motion.record(8f, atMillis = 1_000)
+        assertTrue("30 km/h a moment ago", Motion.moving(now = 3_000))
+        assertFalse("an old reading says nothing", Motion.moving(now = 30_000))
+        Motion.record(0.5f, atMillis = 40_000)
+        assertFalse("walking to the door", Motion.moving(now = 41_000))
+        Motion.record(0f, atMillis = 0)
     }
 
     @Test fun ticksClockForWaitingOneForSentTwoForSeen() {

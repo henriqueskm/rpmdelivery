@@ -26,7 +26,7 @@ test("área aproximada e distância só passam quando bem formadas", () => {
 });
 
 test("resposta do get_tracking é validada antes de virar tela", () => {
-  assert.deepEqual(parseTracking(base), { ...base, stopsBefore: 2 });
+  assert.deepEqual(parseTracking(base), { ...base, stopsBefore: 2, chat: null });
   for (const bad of [null, [], "x", { ...base, status: "LOST" }, { ...base, restaurantName: "" }])
     assert.equal(parseTracking(bad), null);
   const odd = parseTracking({ ...base, stopsBefore: -1, courier: { latitude: 91, longitude: 0, recordedAt: "x" },

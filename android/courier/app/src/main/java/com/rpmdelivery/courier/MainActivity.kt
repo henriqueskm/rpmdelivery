@@ -40,8 +40,16 @@ class MainActivity : ComponentActivity() {
         openChat(intent)
     }
 
-    /** Opened by a store message: straight to the conversation. */
+    /** Opened by a store or customer message: straight to the conversation. */
     private fun openChat(incoming: Intent?) {
+        if (incoming?.action == ShiftNotifications.OPEN_CUSTOMER_CHAT) {
+            val deliveryId = incoming.getStringExtra(ShiftNotifications.EXTRA_DELIVERY) ?: return
+            incoming.action = null
+            ShiftNotifications.cancelCustomerChat(this)
+            auth.work.show(Section.Home)
+            auth.work.openCustomerChat(deliveryId)
+            return
+        }
         if (incoming?.action != ShiftNotifications.OPEN_CHAT) return
         incoming.action = null
         ShiftNotifications.cancelChat(this)

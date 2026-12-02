@@ -87,6 +87,12 @@ interface CourierWorkRepository {
     suspend fun sendMessage(shiftId: String, body: String, clientId: String): ChatMessage = throw WorkProblem(WorkCopy.GENERIC)
     /** The courier opened the conversation: the store's messages are seen (two ticks in the panel). */
     suspend fun markChatRead(shiftId: String) = Unit
+    /** The conversation with the customer of a stop on the street. */
+    suspend fun customerChat(deliveryId: String): ChatView = throw WorkProblem(WorkCopy.GENERIC)
+    /** Sends a message to the customer, saved once per [clientId]; it rings their browser when they asked for it. */
+    suspend fun sendCustomerMessage(deliveryId: String, body: String, clientId: String): ChatMessage = throw WorkProblem(WorkCopy.GENERIC)
+    /** The courier opened it: the customer's messages are seen (two ticks on their page). */
+    suspend fun markCustomerChatRead(deliveryId: String) = Unit
     /** Deletes the photo and the mark. */
     suspend fun removePhoto()
 }
@@ -329,6 +335,15 @@ class SupabaseCourierWork(
         }))
     override suspend fun markChatRead(shiftId: String) {
         rpc("mark_shift_chat_read", buildJsonObject { put("p_shift_id", shiftId) })
+    }
+    override suspend fun customerChat(deliveryId: String): ChatView =
+        parseDeliveryChatView(rpc("get_delivery_chat", buildJsonObject { put("p_delivery_id", deliveryId) }))
+    override suspend fun sendCustomerMessage(deliveryId: String, body: String, clientId: String): ChatMessage =
+        parseDeliveryMessage(rpc("send_delivery_message", buildJsonObject {
+            put("p_delivery_id", deliveryId); put("p_body", body); put("p_client_id", clientId)
+        }))
+    override suspend fun markCustomerChatRead(deliveryId: String) {
+        rpc("mark_delivery_chat_read", buildJsonObject { put("p_delivery_id", deliveryId) })
     }
     override suspend fun settleRoute(routeId: String) {
         rpc("settle_courier_route", buildJsonObject { put("p_route_id", routeId) })

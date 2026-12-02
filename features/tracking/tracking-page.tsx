@@ -3,6 +3,7 @@ import { Brand } from "@/components/brand";
 import {
   TRACKING_STEPS, clockTime, refreshSeconds, stopsBeforeText, trackingView, type Tracking,
 } from "@/lib/tracking/view";
+import { TrackingChat } from "./tracking-chat";
 import { TrackingMap } from "./tracking-map";
 import { TrackingMascot } from "./tracking-mascot";
 import { useTracking } from "./use-tracking";
@@ -46,6 +47,7 @@ function TrackingDetails({ token, tracking, offline }: { token: string; tracking
         <p>{view.detail}</p>
         {stops && <p className="tracking-chip">{stops}</p>}
       </section>
+      {tracking.chat && <TrackingChat token={token} summary={tracking.chat} />}
       <TrackingMascot token={token} tracking={tracking} live={live} />
       {view.showMap && <TrackingMap courier={tracking.courier} courierArea={tracking.courierArea}
         destination={tracking.destination} distanceMeters={tracking.distanceMeters} />}

@@ -100,3 +100,9 @@
 @media (pointer: coarse) { .ops-courier-footer-chat { min-height: 44px; } }
 /* The courier card: the balloon sits next to the close button. */
 .ops-courier-card-actions { display: flex; align-items: center; gap: 8px; }
+
+/* The couriers' conversations with customers: below the store's own, read only. */
+.ops-chat-customers { flex-shrink: 0; max-height: 45%; overflow-y: auto; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ops-chat-customers .ops-chat-list { flex: none; overflow: visible; }
+.ops-chat-customers h3 { margin: 0 16px 2px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #5d665b; }
+.ops-chat-who { display: block; font-size: 11px; font-weight: 700; color: #5d665b; margin-bottom: 2px; overflow-wrap: anywhere; }

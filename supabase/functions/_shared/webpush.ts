@@ -19,6 +19,8 @@ export type ClaimedPush = {
   type: string;
   trackingToken: string;
   restaurantName: string;
+  /** COURIER_MESSAGE: the courier's newest message. */
+  message?: string | null;
   subscriptions: PushSubscriptionKeys[];
 };
 
@@ -76,11 +78,13 @@ export function readPushConfig(get: (name: string) => string | undefined): PushC
   return { publicKey: publicKey!, privateKey: privateKey!, subject };
 }
 
-const COPY: Record<string, (store: string) => { title: string; body: string }> = {
+const COPY: Record<string, (store: string, message: string) => { title: string; body: string }> = {
   TRACKING_LINK: store => ({ title: "Seu pedido saiu para entrega", body: `${store}: acompanhe o entregador pelo mapa.` }),
   NEXT_DELIVERY: store => ({ title: "Você é o próximo!", body: `O entregador de ${store} está indo até você agora.` }),
   COURIER_NEARBY: store => ({ title: "Seu pedido está chegando!", body: `O entregador de ${store} está quase aí. Vá recebê-lo na porta.` }),
   DELIVERY_COMPLETED: store => ({ title: "Pedido entregue", body: `Bom apetite! Obrigado por pedir em ${store}.` }),
+  COURIER_MESSAGE: (store, message) => ({ title: `Entregador de ${store}`,
+    body: message || "Mandou uma mensagem. Toque para ver." }),
 };
 
 /** What the service worker shows. The link is relative: the worker opens it on the site's own origin. */
@@ -91,7 +95,7 @@ export function pushMessage(item: ClaimedPush): PushMessage {
   const token = item.trackingToken.toLowerCase();
   const store = item.restaurantName.trim().replace(/\s+/g, " ").slice(0, 60);
   return {
-    ...copy(store),
+    ...copy(store, (item.message ?? "").trim().replace(/\s+/g, " ").slice(0, 140)),
     // One notification per order in the tray: each new one replaces the last.
     tag: `rpm-${token}`,
     url: `/acompanhar/${token}`,

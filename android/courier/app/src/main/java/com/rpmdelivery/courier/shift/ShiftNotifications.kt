@@ -125,6 +125,31 @@ object ShiftNotifications {
     }
     fun cancelChat(context: Context) = NotificationManagerCompat.from(context).cancel(CHAT_ID)
 
+    const val CUSTOMER_CHAT_ID = 2011
+    /** A customer wrote from the tracking page: "Mensagem de Maria", opening that conversation. */
+    fun customerChat(context: Context, deliveryId: String, customerName: String, body: String, unread: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val who = customerName.ifBlank { "o cliente" }
+        val title = if (unread > 1) "$unread mensagens de $who" else "Mensagem de $who"
+        NotificationManagerCompat.from(context).notify(CUSTOMER_CHAT_ID, NotificationCompat.Builder(context, ALERT_CHANNEL)
+            .setSmallIcon(R.drawable.navigation_arrow)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(context, 3,
+                Intent(context, MainActivity::class.java).setAction(OPEN_CUSTOMER_CHAT).putExtra(EXTRA_DELIVERY, deliveryId)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .build())
+    }
+    fun cancelCustomerChat(context: Context) = NotificationManagerCompat.from(context).cancel(CUSTOMER_CHAT_ID)
+    const val OPEN_CUSTOMER_CHAT = "com.rpmdelivery.courier.OPEN_CUSTOMER_CHAT"
+    const val EXTRA_DELIVERY = "deliveryId"
+
     /** Opens the app straight on the conversation. */
     const val OPEN_CHAT = "com.rpmdelivery.courier.OPEN_CHAT"
     private fun openChat(context: Context): PendingIntent = PendingIntent.getActivity(context, 2,

@@ -36,7 +36,7 @@ import { RouteTracker, routesToRelease } from "./route-tracker";
 import { ConfirmDialog, type Confirmation } from "./live/confirm-dialog";
 import { ChatDialog } from "./live/chat-dialog";
 import { useShiftChats } from "./live/use-shift-chats";
-import { conversations, totalUnread } from "./live/chat";
+import { conversations, customerConversations, totalUnread } from "./live/chat";
 import { useOperationsClock } from "./use-operations-clock";
 import { Icon } from "./ui";
 import { availableCouriers, courierLabel, plural } from "./model";
@@ -238,6 +238,8 @@ function OperationsWorkspace({
   const boardChats = live?.board.chats;
   const chatList = useMemo(() => conversations(state.couriers, boardChats), [state.couriers, boardChats]);
   const chatUnread = totalUnread(boardChats);
+  const boardCustomerChats = live?.board.customerChats;
+  const customerChatList = useMemo(() => customerConversations(boardCustomerChats), [boardCustomerChats]);
   const chatUnreadBy = useMemo(() => Object.fromEntries((boardChats ?? []).map(c => [c.shiftId, c.unread])), [boardChats]);
   // A new courier message rings like a new issue (when the store turned the sound on).
   const heardUnread = useRef(chatUnread);
@@ -352,7 +354,7 @@ function OperationsWorkspace({
         {/* The dialogs live here, outside any menu: the store menu and the Motoboys "⋯" both open them. */}
         {live && <CourierPay restaurantId={live.restaurantId} ref={payMenu} trigger={false} />}
         {live && <DayClose restaurantId={live.restaurantId} ref={dayCloseMenu} trigger={false} onClosed={() => void live.refresh()} />}
-        {live && <ChatDialog chat={chat} list={chatList} />}
+        {live && <ChatDialog chat={chat} list={chatList} customers={customerChatList} />}
       </header>
       <div className="ops-body">
         {/* The top line already says "Central de despacho": the page title stays for screen readers only. */}

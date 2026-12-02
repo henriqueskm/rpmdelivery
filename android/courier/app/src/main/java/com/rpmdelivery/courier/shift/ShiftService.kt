@@ -28,6 +28,8 @@ import com.rpmdelivery.courier.work.ArrivalTarget
 import com.rpmdelivery.courier.work.alertsBetween
 import com.rpmdelivery.courier.work.ChatPresence
 import com.rpmdelivery.courier.work.chatAlert
+import com.rpmdelivery.courier.work.customerChatAlert
+import com.rpmdelivery.courier.work.Motion
 import com.rpmdelivery.courier.work.arrivalTarget
 import com.rpmdelivery.courier.work.atStore
 import com.rpmdelivery.courier.work.awaitingPickup
@@ -53,6 +55,8 @@ class ShiftService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var repository: CourierWorkRepository
     private val buffer = LocationBuffer()
+    /** The last route reading, for the speed when the GPS does not give one. */
+    private var lastFix: Location? = null
     private var loop: Job? = null
     /** Realtime while the shift is open: the read follows the store's change at once. */
     private var live: LiveSignals? = null
@@ -94,6 +98,14 @@ class ShiftService : Service() {
         override fun onLocationChanged(location: Location) {
             if (location.isFake()) return
             buffer.add(location.toPoint())
+            // Riding or stopped: the customer conversation only takes typing with the motorcycle stopped.
+            val previous = lastFix
+            Motion.record(when {
+                location.hasSpeed() -> location.speed
+                previous != null && location.time > previous.time -> location.distanceTo(previous) / ((location.time - previous.time) / 1000f)
+                else -> 0f
+            })
+            lastFix = location
         }
         override fun onProviderEnabled(provider: String) = Unit
         override fun onProviderDisabled(provider: String) = Unit
@@ -174,6 +186,12 @@ class ShiftService : Service() {
         if (message != null && !ChatPresence.open)
             ShiftNotifications.chat(this, home.shift?.restaurantName.orEmpty(), message.lastBody.orEmpty(), message.unread)
         if ((home.chat?.unread ?: 0) == 0) ShiftNotifications.cancelChat(this)
+        // A customer wrote from the tracking page: same ring, with their name.
+        val fromCustomer = customerChatAlert(last, home)
+        if (fromCustomer != null && !ChatPresence.open) ShiftNotifications.customerChat(this, fromCustomer.deliveryId,
+            home.route?.stops?.find { it.deliveryId == fromCustomer.deliveryId }?.customerName.orEmpty(),
+            fromCustomer.lastBody.orEmpty(), fromCustomer.unread)
+        if (home.customerChats.none { it.unread > 0 }) ShiftNotifications.cancelCustomerChat(this)
         last = home
         urgent = awaitingPickup(home)
         stayAwake(urgent)

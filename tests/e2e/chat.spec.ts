@@ -177,3 +177,49 @@ test("chat: Conversas no rodapé dos motoboys, o balão na ficha e Conversar na 
   await page.setViewportSize({ width: 360, height: 760 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("chat: a loja lê as conversas dos motoboys com os clientes, sem escrever", async ({ page }) => {
+  const chat = chatBackend();
+  const customerChats = [
+    { deliveryId: "d-1050", customerName: "Marina Costa", courierName: "Ana", open: true, count: 2,
+      lastAt: ago(1), lastFrom: "CUSTOMER", lastBody: "Pode deixar na portaria" },
+    { deliveryId: "d-1044", customerName: "Rui Prado", courierName: "Bruno", open: false, count: 1,
+      lastAt: ago(40), lastFrom: "COURIER", lastBody: "Cheguei" },
+  ];
+  const read: string[] = [];
+  const board = chat.handlers.get_operations_board;
+  await mockSupabase(page, { existing: true, rpc: {
+    ...chat.handlers,
+    get_operations_board: async body => {
+      const reply = await board(body);
+      return reply === "abort" ? reply : { ...reply, json: { ...(reply.json as object), customerChats } };
+    },
+    get_delivery_chat: body => {
+      read.push(String(body.p_delivery_id));
+      return { json: { deliveryId: "d-1050", side: "STORE", courierName: "Ana", customerName: "Marina Costa", storeName: "Cozinha da Vila",
+        open: true, unread: 0, messages: [
+          { id: "k1", clientId: "k1", from: "COURIER", body: "Cheguei", sentAt: ago(2), readAt: ago(2) },
+          { id: "k2", clientId: "k2", from: "CUSTOMER", body: "Pode deixar na portaria", sentAt: ago(1), readAt: null },
+        ] } };
+    },
+  } });
+  await openPanel(page);
+
+  await page.locator(".ops-alert-toolbar").getByRole("button", { name: /^Conversas/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Conversas" });
+  const customers = dialog.getByRole("region", { name: "Com clientes" });
+  await expect(customers.getByRole("listitem")).toHaveCount(2);
+  await expect(customers.getByRole("button", { name: "Marina Costa, com Ana" })).toContainText("Cliente: Pode deixar na portaria");
+  await expect(customers.getByRole("button", { name: "Rui Prado, com Bruno, entrega encerrada" })).toContainText("Bruno: Cheguei");
+  await dialog.screenshot({ path: test.info().outputPath("customer-chats-list.png") });
+
+  await customers.getByRole("button", { name: "Marina Costa, com Ana" }).click();
+  const thread = page.getByRole("dialog", { name: "Marina Costa" });
+  await expect(thread.getByText("Conversa de Ana com o cliente. A loja só acompanha.")).toBeVisible();
+  await expect(thread.getByRole("listitem").filter({ hasText: "Pode deixar na portaria" })).toContainText("Cliente");
+  await expect(thread.getByRole("listitem").filter({ hasText: "Cheguei" })).toContainText("Ana");
+  await expect(thread.getByRole("textbox")).toHaveCount(0);
+  expect(read).toContain("d-1050");
+  await thread.getByRole("button", { name: "Voltar para as conversas" }).click();
+  await expect(dialog.getByRole("region", { name: "Com clientes" })).toBeVisible();
+});

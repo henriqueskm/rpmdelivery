@@ -457,4 +457,69 @@ class WorkScreensTest {
         compose.onNodeWithContentDescription("Conversar com a loja").assertIsDisplayed()
         node("1º").assertIsDisplayed()
     }
+
+    @Test fun theCourierTalksToTheCustomerOfTheStopWithQuickRepliesWhileRiding() {
+        fake.customerChats = true
+        show()
+        node("Pedir turno").performClick()
+        fake.approve(); fake.assign(); fake.release(); reload()
+        node("Peguei a maquininha").performClick()
+        compose.waitForIdle()
+        swipe("Deslize para iniciar a rota")
+        fake.customerSays("d-1", "Pode deixar na portaria"); reload()
+
+        // No button on the stop: the conversations button on the top line counts what the customer sent.
+        compose.onNodeWithContentDescription("Falar com o cliente", substring = true).assertDoesNotExist()
+        val conversations = compose.onNodeWithContentDescription("Conversas com a loja e os clientes, 1 mensagem nova")
+            .assertHeightIsAtLeast(48.dp)
+        captureEvidence(compose, "work-customer-chat-00-stop-390")
+        // On the street it opens on "Clientes": the route's customers, with what waits.
+        conversations.performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Clientes, 1 mensagem nova").assertIsSelected()
+        compose.onNodeWithContentDescription("Loja").assertIsNotSelected()
+        val row = compose.onNodeWithContentDescription("Pode deixar na portaria", substring = true).assertHeightIsAtLeast(64.dp)
+        captureEvidence(compose, "work-customer-chat-00-list-390")
+        row.performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Conversa com o cliente").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Cliente: Pode deixar na portaria", substring = true).assertIsDisplayed()
+        assertTrue("opening it marks it seen", fake.calls.contains("mark_delivery_chat_read"))
+        captureEvidence(compose, "work-customer-chat-01-open-390")
+
+        // Riding: the quick replies only, no typing.
+        try {
+            Motion.record(8f)
+            compose.mainClock.advanceTimeBy(2_100)
+            compose.onNodeWithText("Em movimento: só as respostas rápidas. Pare a moto para escrever.").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Mensagem").assertDoesNotExist()
+            captureEvidence(compose, "work-customer-chat-02-riding-390")
+            val rung = fake.notified
+            compose.onNodeWithText("Cheguei").assertHeightIsAtLeast(48.dp).performClick()
+            compose.waitForIdle()
+            assertTrue(fake.calls.contains("send_delivery_message:Cheguei"))
+            assertTrue("the customer's browser rings now, not on the next dispatch", fake.notified > rung)
+            fake.customerReads("d-1"); reload()
+            compose.onNodeWithContentDescription("Vista pelo cliente", substring = true).assertIsDisplayed()
+
+            // Stopped: typing comes back.
+            Motion.record(0f)
+            compose.mainClock.advanceTimeBy(2_100)
+            compose.onNodeWithContentDescription("Mensagem").performTextInput("Estou no portão azul")
+            compose.onNodeWithText("Enviar").performClick()
+            compose.waitForIdle()
+            assertEquals(1, fake.customerMessages["d-1"]!!.count { it.body == "Estou no portão azul" })
+        } finally { Motion.record(0f, atMillis = 0) }
+
+        // "‹ Voltar" goes back to the customers; "Loja" is the shift's conversation; out again, the route.
+        compose.onNodeWithText("‹ Voltar").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Clientes").assertIsSelected()
+        compose.onNodeWithContentDescription("Loja").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Nenhuma mensagem ainda. Fale com a loja por aqui.").assertIsDisplayed()
+        compose.onNodeWithText("‹ Voltar").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Conversas com a loja e os clientes").assertIsDisplayed()
+    }
 }
