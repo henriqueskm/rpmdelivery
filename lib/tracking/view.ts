@@ -1,5 +1,6 @@
 // What the customer's tracking page shows for each answer of get_tracking.
 // Pure: the page component only renders this.
+import { parseChatSummary, type TrackingChatSummary } from "./chat.ts";
 
 export type TrackingStatus =
   | "PREPARING" | "ON_ROUTE" | "NEXT" | "ATTEMPT_FAILED"
@@ -23,6 +24,8 @@ export type Tracking = {
   destination: TrackingPoint | null;
   startedAt: string | null;
   deliveredAt: string | null;
+  /** The chat with the courier: null for an iFood order, or before the order leaves with nothing said. */
+  chat: TrackingChatSummary | null;
 };
 
 const STATUSES: readonly TrackingStatus[] = [
@@ -71,6 +74,7 @@ export function parseTracking(value: unknown): Tracking | null {
     destination: point(item.destination),
     startedAt: text(item.startedAt),
     deliveredAt: text(item.deliveredAt),
+    chat: parseChatSummary(item.chat),
   };
 }
 

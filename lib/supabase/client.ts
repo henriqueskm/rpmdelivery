@@ -58,6 +58,10 @@ type Database = {
       get_shift_chat: { Args: { p_shift_id: string }; Returns: unknown };
       mark_shift_chat_read: { Args: { p_shift_id: string }; Returns: unknown };
       send_shift_message: { Args: { p_shift_id: string; p_body: string; p_client_id: string }; Returns: unknown };
+      get_tracking_chat: { Args: { p_token: string }; Returns: unknown };
+      mark_tracking_chat_read: { Args: { p_token: string }; Returns: unknown };
+      send_tracking_message: { Args: { p_token: string; p_body: string; p_client_id: string }; Returns: unknown };
+      get_delivery_chat: { Args: { p_delivery_id: string }; Returns: unknown };
       get_delivery_report: { Args: { p_restaurant_id: string; p_days: number }; Returns: unknown };
       get_day_close_report: { Args: { p_restaurant_id: string; p_close_id: string }; Returns: unknown };
       close_store_day: { Args: { p_restaurant_id: string; p_request_id: string }; Returns: unknown };
