@@ -57,6 +57,7 @@ export function Operations({
   accountAction,
   courierManagementHref,
   storeHref,
+  reportsHref,
   preview = false,
   initialScenario = "demo",
   restaurantId,
@@ -69,6 +70,8 @@ export function Operations({
   courierManagementHref?: string;
   /** Real data: the owner's "Dados da loja" page. */
   storeHref?: string;
+  /** Real data: the "Relatórios" page. */
+  reportsHref?: string;
   preview?: boolean;
   initialScenario?: Scenario;
 }) {
@@ -94,6 +97,7 @@ export function Operations({
       accountAction={accountAction}
       courierManagementHref={courierManagementHref}
       storeHref={storeHref}
+      reportsHref={reportsHref}
       scenarioRef={scenarioRef}
     />
   );
@@ -106,6 +110,7 @@ export function Operations({
       accountAction={accountAction}
       courierManagementHref={courierManagementHref}
       storeHref={storeHref}
+      reportsHref={reportsHref}
       preview={preview}
       scenario={scenario}
       onScenario={changeScenario}
@@ -123,6 +128,8 @@ function LiveOperations({ restaurantId, ...props }: {
   courierManagementHref?: string;
   /** Real data: the owner's "Dados da loja" page. */
   storeHref?: string;
+  /** Real data: the "Relatórios" page. */
+  reportsHref?: string;
   scenarioRef: RefObject<HTMLSelectElement | null>;
 }) {
   const { state, refresh, retry } = useOperationsBoard(restaurantId);
@@ -136,7 +143,7 @@ function LiveOperations({ restaurantId, ...props }: {
         <Brand />
         <div className="ops-account">
           {props.storeHref
-            ? <StoreMenu restaurantName={props.restaurantName} email={props.email} storeHref={props.storeHref}
+            ? <StoreMenu restaurantName={props.restaurantName} email={props.email} storeHref={props.storeHref} reportsHref={props.reportsHref}
                 courierManagementHref={props.courierManagementHref} signOut={props.accountAction} />
             : <><div>
                 <strong>{props.restaurantName}</strong>
@@ -169,6 +176,7 @@ function OperationsWorkspace({
   accountAction,
   courierManagementHref,
   storeHref,
+  reportsHref,
   preview,
   scenario,
   onScenario,
@@ -185,6 +193,8 @@ function OperationsWorkspace({
   courierManagementHref?: string;
   /** Real data: the owner's "Dados da loja" page. */
   storeHref?: string;
+  /** Real data: the "Relatórios" page. */
+  reportsHref?: string;
   preview: boolean;
   scenario: Scenario;
   onScenario: (scenario: Scenario) => void;
@@ -304,7 +314,7 @@ function OperationsWorkspace({
         <div className="ops-account">
           {/* Real store: everything about the account lives in the side menu, "Sair" included. */}
           {storeHref ? <>
-            <StoreMenu restaurantName={restaurantName} email={email} storeHref={storeHref}
+            <StoreMenu restaurantName={restaurantName} email={email} storeHref={storeHref} reportsHref={reportsHref}
               courierManagementHref={courierManagementHref} signOut={accountAction}
               onPay={live ? () => payMenu.current?.open() : undefined}
               onDayClose={live ? () => dayCloseMenu.current?.open() : undefined}

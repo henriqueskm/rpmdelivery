@@ -18,6 +18,7 @@ export function Dashboard() {
     <Operations
       courierManagementHref="/motoboys"
       storeHref="/loja"
+      reportsHref="/relatorios"
       key={state.restaurant.id}
       restaurantId={state.restaurant.id}
       restaurantName={state.restaurant.name}

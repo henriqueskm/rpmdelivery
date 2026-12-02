@@ -55,6 +55,7 @@ type Database = {
       review_shift: { Args: Record<string, unknown>; Returns: unknown };
       get_courier_pay: { Args: { p_restaurant_id: string; p_day?: string }; Returns: unknown };
       get_day_close: { Args: { p_restaurant_id: string }; Returns: unknown };
+      get_delivery_report: { Args: { p_restaurant_id: string; p_days: number }; Returns: unknown };
       get_day_close_report: { Args: { p_restaurant_id: string; p_close_id: string }; Returns: unknown };
       close_store_day: { Args: { p_restaurant_id: string; p_request_id: string }; Returns: unknown };
       get_courier_card: { Args: { p_shift_id: string }; Returns: unknown };
