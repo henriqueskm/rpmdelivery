@@ -36,6 +36,8 @@ select core_test.as_actor(n,format($s$select public.start_route(%L,1)$s$,core_te
 -- G passes by the store BEFORE delivering: that point never counts as the arrival.
 select core_test.as_actor(31,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(jsonb_build_object(
  'latitude',-23.0058,'longitude',-46.8389,'accuracy',5,'recordedAt',clock_timestamp()))))$s$,core_test.s('route_g')));
+-- PGlite's clock ticks in milliseconds: wait so this point is not at the same instant as the last one.
+select pg_sleep(0.005);
 select core_test.as_actor(n,format($s$select public.complete_delivery(core_test.id(%s),%L,%L,-23.0148,-46.8389,8)$s$,
  9986+k,core_test.s('route_'||c),core_test.s('a'||c)))
  from (values ('g',31,1),('h',32,2)) v(c,n,k);
@@ -50,12 +52,16 @@ select core_test.as_actor(31,format($s$select to_jsonb(public.record_courier_loc
 select core_test.check('on the way, 470 m away: still heading back (the point at the store before the delivery does not count)',
  (select status='RETURNING' from public.routes where id=core_test.s('route_g')));
 
+-- PGlite's clock ticks in milliseconds: wait so this point is not at the same instant as the last one.
+select pg_sleep(0.005);
 select core_test.as_actor(31,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(jsonb_build_object(
  'latitude',-23.0062,'longitude',-46.8389,'accuracy',80,'recordedAt',clock_timestamp()))))$s$,core_test.s('route_g')));
 select core_test.check('near the store with a poor signal (80 m): still heading back',
  (select status='RETURNING' from public.routes where id=core_test.s('route_g')));
 
 -- At the store (45 m off the pin, 10 m accuracy), followed by a later point in the same batch.
+-- PGlite's clock ticks in milliseconds: wait so this point is not at the same instant as the last one.
+select pg_sleep(0.005);
 select set_config('core.at_store',(clock_timestamp())::text,false);
 select set_config('core.points_stored',core_test.as_actor(31,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(
  jsonb_build_object('latitude',-23.0062,'longitude',-46.8389,'accuracy',10,'recordedAt',%L),
