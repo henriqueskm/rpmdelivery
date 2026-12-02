@@ -799,7 +799,18 @@ test("fechar o dia: encerra o turno de quem não está em rota e guarda o relat�
 
 test("acompanhar rotas: tela com cada rota na rua, entregas em ordem e ocorrência para decidir", async ({ page }) => {
   const backend = storeBackend();
-  await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  const read = backend.handlers.get_operations_board;
+  // Both stops came from iFood: iFood accepted 1051 up to "Saiu para entrega" and refused 1050's.
+  const handlers = { ...backend.handlers, get_operations_board: async (body: Record<string, unknown>) => {
+    const reply = await read(body);
+    return reply === "abort" ? reply : { json: { ...(reply.json as object),
+      orderSources: ["1050", "1051"].map(reference => ({ deliveryId: `d-${reference}`, source: "IFOOD", app: "iFood", externalId: `ifood-${reference}` })),
+      ifoodProgress: [
+        { deliveryId: "d-1050", sent: 3, failedStep: 4, pending: false },
+        { deliveryId: "d-1051", sent: 4, failedStep: null, pending: false },
+      ] } };
+  } };
+  await mockSupabase(page, { existing: true, rpc: handlers });
   await openPanel(page);
   await page.getByRole("button", { name: "Acompanhar rotas" }).click();
   const tracker = page.getByRole("dialog", { name: "Acompanhar rotas" });
@@ -813,6 +824,12 @@ test("acompanhar rotas: tela com cada rota na rua, entregas em ordem e ocorrênc
   await expect(stops.nth(0)).toContainText("Ocorrência");
   await expect(stops.nth(1)).toContainText("#1051 · Aclimação");
   await expect(stops.nth(1)).toContainText("Próxima");
+  // Each iFood order says how far iFood accepted it; the refused one says where to check.
+  const refused = stops.nth(0).locator(".ops-ifood-progress");
+  await expect(refused).toHaveText("! iFood recusou \"Saiu para entrega\" · Confira o pedido no gestor do iFood.");
+  await expect(refused).toHaveAttribute("title", "O iFood não aceitou o aviso \"Saiu para entrega\" deste pedido. Confira o pedido no gestor do iFood.");
+  await expect(stops.nth(1).locator(".ops-ifood-progress")).toHaveText("iFood ✓ Saiu para entrega");
+  await r7.screenshot({ path: test.info().outputPath("ifood-progress-route.png") });
   // The route waiting for the store comes first, with its release button.
   const r6 = tracker.getByRole("article", { name: "Rota R-6", exact: true });
   await expect(r6).toContainText("Dani Lima");

@@ -4,8 +4,22 @@ import type { DemoOrder } from "./model";
 import { deadlineAt } from "./deadlines";
 import { originLabel, originTitle } from "./order-origin";
 import { paymentText } from "./payment";
+import { ifoodProgressView, type IfoodProgress } from "./ifood-progress";
 
 const time = (at: number) => new Date(at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * An iFood order once its route left: how far iFood accepted the progress ("iFood ✓ Saiu para
+ * entrega"), or which step it refused, so the store knows which order to check in iFood's manager.
+ */
+export function IfoodProgressLine({ progress }: { progress: IfoodProgress | undefined }) {
+  const view = ifoodProgressView(progress);
+  if (!view) return null;
+  return <span className={`ops-ifood-progress is-${view.tone}`} title={view.title}>
+    {view.tone === "refused" && <span aria-hidden="true">! </span>}{view.text}
+    {view.tone === "refused" && <span className="ops-visually-hidden"> · Confira o pedido no gestor do iFood.</span>}
+  </span>;
+}
 
 /** The whole order, as the store needs it at a glance: who, where, how it is paid and by when. */
 /** "Pedido #1049" and where it came from. */
@@ -31,6 +45,9 @@ export function OrderDetails({ order, title = true }: { order: DemoOrder; title?
       {order.notes && <div><dt>Observações</dt><dd dir="auto" className="ops-order-card-notes">{order.notes}</dd></div>}
       <div><dt>Pagamento</dt><dd>{paymentText(order.payment)}</dd></div>
       <div><dt>Horário</dt><dd>Pedido às {time(order.orderedAt)} · entregar até {time(deadlineAt(order))}</dd></div>
+      {ifoodProgressView(order.ifood) && <div><dt>Andamento</dt><dd><IfoodProgressLine progress={order.ifood} />
+        {order.ifood?.failedStep != null && <><br /><span className="ops-order-card-muted">Confira o pedido no gestor do iFood.</span></>}
+      </dd></div>}
     </dl>
   </div>;
 }
