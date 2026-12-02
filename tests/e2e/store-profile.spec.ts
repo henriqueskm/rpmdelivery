@@ -177,3 +177,15 @@ test("menu da loja: páginas, pagamentos e sair com confirmação", async ({ pag
   await expect(confirm).toBeHidden();
   await expect(page).toHaveURL(/\/dashboard$/);
 });
+
+test("o logo RpmDelivery leva de volta à central de despacho, não ao login", async ({ page }) => {
+  await mockSupabase(page, { existing: true, rpc: { get_delivery_report: () => ({ json: null }) } });
+  await signIn(page);
+  // In the panel itself, and from the store's other pages.
+  await expect(page.getByRole("link", { name: "RpmDelivery — voltar ao painel" })).toHaveAttribute("href", "/dashboard");
+  for (const path of ["/loja", "/relatorios"]) {
+    await page.goto(path);
+    await page.getByRole("link", { name: "RpmDelivery — voltar ao painel" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+  }
+});
