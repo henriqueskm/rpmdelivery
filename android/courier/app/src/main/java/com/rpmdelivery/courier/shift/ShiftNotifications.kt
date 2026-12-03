@@ -70,8 +70,8 @@ object ShiftNotifications {
         val shift = home?.shift
         val route = home?.route
         return when {
-            route != null && route.status == "RETURNING" -> "Voltando para a loja" + if (tracking) " · localização ativa" else ""
-            route != null && route.status == "ON_ROUTE" -> "Rota em andamento" + if (tracking) " · localização ativa" else ""
+            route != null && route.status == "RETURNING" -> "Voltando para a loja" + street(tracking)
+            route != null && route.status == "ON_ROUTE" -> "Rota em andamento" + street(tracking)
             route != null && route.pickupReleased -> "Rota pronta para retirada"
             route != null -> "A loja está montando sua rota"
             shift?.status == "PENDING" -> "Aguardando a loja aprovar seu turno"
@@ -80,6 +80,31 @@ object ShiftNotifications {
             else -> "Turno aberto"
         }
     }
+
+    /** On the street without the GPS on, the line itself says what brings it back. */
+    private fun street(tracking: Boolean) = if (tracking) " · localização ativa" else " · abra o app para ligar a localização"
+
+    /**
+     * Android refused the GPS with the app in the background (a weak connection at the route start, for
+     * example). Rings once per route; opening the app turns it on, and this line goes away.
+     */
+    const val LOCATION_OFF_ID = 2012
+    fun locationOff(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val text = "Abra o app para o cliente e a loja verem você chegando."
+        NotificationManagerCompat.from(context).notify(LOCATION_OFF_ID, NotificationCompat.Builder(context, ALERT_CHANNEL)
+            .setSmallIcon(R.drawable.navigation_arrow)
+            .setContentTitle("Sua localização não ligou")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context))
+            .build())
+    }
+    fun cancelLocationOff(context: Context) = NotificationManagerCompat.from(context).cancel(LOCATION_OFF_ID)
 
     /** Rings once per moment. Without the notification permission (Android 13+) it stays silent. */
     fun alert(context: Context, alert: ShiftAlert, home: CourierHome) {

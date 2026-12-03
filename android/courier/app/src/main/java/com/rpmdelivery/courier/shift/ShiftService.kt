@@ -62,6 +62,8 @@ class ShiftService : Service() {
     private var live: LiveSignals? = null
     private var last: CourierHome? = null
     private var trackingRoute: String? = null
+    /** The route whose GPS Android refused (app in the background): the courier was told once to open the app. */
+    private var locationOff: String? = null
     /** On the way to the store of an approved shift: where to arrive. */
     private var approaching: ArrivalTarget? = null
     private var arrival: Job? = null
@@ -142,6 +144,10 @@ class ShiftService : Service() {
         promote(tracking = locating)
         // The app is visible now: the only moment Android lets the location start on the way to the store.
         last?.let(::arrivalTarget)?.let { if (approaching == null) startApproach(it) }
+        // ...and on the route: the app names the route it shows (track), or the service knows it already.
+        val street = intent?.getStringExtra(EXTRA_ROUTE)
+            ?: last?.route?.takeIf { it.status == "ON_ROUTE" || it.status == "RETURNING" }?.routeId
+        if (street != null && trackingRoute != street) startTracking(street)
         if (loop?.isActive != true) loop = scope.launch {
             while (isActive) {
                 val seen = LiveNudges.count.value
@@ -206,6 +212,7 @@ class ShiftService : Service() {
         RouteBubble.setRoute(this, route != null)
         if (route != null && trackingRoute != route.routeId) startTracking(route.routeId)
         if (route == null && trackingRoute != null) { send(); stopTracking() }
+        if (route == null && locationOff != null) { locationOff = null; ShiftNotifications.cancelLocationOff(this) }
         send()
         if (route?.status == "ON_ROUTE") notifyCustomers(route.routeId)
         refreshOngoing(home)
@@ -244,12 +251,21 @@ class ShiftService : Service() {
         }
     }
 
+    /**
+     * Starts sharing the GPS of [routeId]. Android only allows it while the app is on screen (or the
+     * service already holds the location type), so from the background it may be refused: then nothing is
+     * marked as tracking, the next read tries again, the app tries again each time it shows, and the
+     * courier is told once to open the app. A lost connection afterwards never stops it: the points wait
+     * in the buffer and go when the internet comes back.
+     */
     private fun startTracking(routeId: String) {
         stopTracking()
         // Precise or approximate: the network provider still gives the customer a moving point.
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
-        if (!promote(tracking = true)) return
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            locationRefused(routeId); return
+        }
+        if (!promote(tracking = true)) { locationRefused(routeId); return }
         val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         try {
             for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
@@ -257,7 +273,15 @@ class ShiftService : Service() {
                     manager.requestLocationUpdates(provider, POINT_MS, POINT_METERS, listener, Looper.getMainLooper())
             }
             trackingRoute = routeId
-        } catch (_: SecurityException) { promote(tracking = false) }
+            if (locationOff != null) { locationOff = null; ShiftNotifications.cancelLocationOff(this) }
+            last?.let(::refreshOngoing)
+        } catch (_: SecurityException) { promote(tracking = false); locationRefused(routeId) }
+    }
+
+    private fun locationRefused(routeId: String) {
+        if (locationOff == routeId) return
+        locationOff = routeId
+        ShiftNotifications.locationOff(this)
     }
 
     private fun stopTracking() {
@@ -319,7 +343,12 @@ class ShiftService : Service() {
         }
     }
 
-    /** Foreground with the type the moment needs: location only while sharing it. */
+    /**
+     * Foreground with the type the moment needs: location only while sharing it. True only when it got
+     * what was asked: a location refused here still leaves the service in the foreground for the alerts,
+     * but answers false, so the route is not taken as tracked (before 1.0.10 it answered true and the GPS
+     * stayed silent until the app was closed and opened again).
+     */
     private fun promote(tracking: Boolean): Boolean {
         val type = when {
             tracking && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
@@ -331,8 +360,9 @@ class ShiftService : Service() {
                 ShiftNotifications.ongoing(this, last, tracking), type)
             true
         } catch (_: RuntimeException) {
-            // Android refused the location type (permission revoked, app not allowed now): keep the alerts.
-            if (tracking) promote(tracking = false) else false
+            // Android refused the location type (permission revoked, app in the background): keep the alerts.
+            if (tracking) promote(tracking = false)
+            false
         }
     }
 
@@ -353,6 +383,7 @@ class ShiftService : Service() {
             trackingRoute = null
         }
         buffer.clear()
+        if (locationOff != null) { locationOff = null; ShiftNotifications.cancelLocationOff(this) }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -379,10 +410,18 @@ class ShiftService : Service() {
         /** Renewed on every read; if reads stop (no network, crash), the processor sleeps again after this. */
         private const val WAKE_LOCK_MS = 2 * 60_000L
 
+        const val EXTRA_ROUTE = "routeId"
+
         /** Called by the app while it is visible, which Android requires to start a foreground service. */
         fun start(context: Context) {
             try { ContextCompat.startForegroundService(context, Intent(context, ShiftService::class.java)) }
             catch (_: IllegalStateException) { /* Not allowed right now; the next visible moment starts it. */ }
+        }
+
+        /** The app is on screen with [routeId] on the street: the GPS starts now if it is not on yet. */
+        fun track(context: Context, routeId: String) {
+            try { ContextCompat.startForegroundService(context, Intent(context, ShiftService::class.java).putExtra(EXTRA_ROUTE, routeId)) }
+            catch (_: IllegalStateException) { /* Not allowed right now; the next visible moment tries again. */ }
         }
         /** Sign-out or a shift ended on screen: stop at once, without waiting for the next read. */
         fun stop(context: Context) {
