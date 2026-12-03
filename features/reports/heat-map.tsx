@@ -26,6 +26,28 @@ const geojson = (spots: Spot[]) => ({
   })),
 });
 
+const ROAD = /^(road|bridge|tunnel)-(?!.*label)/;
+
+/**
+ * The light base map keeps the heat colors in front, but its streets and bairro names were too
+ * faint to read (user feedback, 2026-12-03). Streets get a mid gray and every name dark text on a
+ * white halo. Returns the first name layer, so the heat goes under the names, never over them.
+ */
+function sharpenBase(map: MapboxMap): string | undefined {
+  let firstLabel: string | undefined;
+  for (const layer of map.getStyle()?.layers ?? []) {
+    if (layer.type === "symbol" && layer.layout?.["text-field"] !== undefined) {
+      firstLabel ??= layer.id;
+      map.setPaintProperty(layer.id, "text-color", "#2a2e33");
+      map.setPaintProperty(layer.id, "text-halo-color", "rgba(255,255,255,0.9)");
+      map.setPaintProperty(layer.id, "text-halo-width", 1.5);
+    } else if (layer.type === "line" && ROAD.test(layer.id)) {
+      map.setPaintProperty(layer.id, "line-color", layer.id.endsWith("-case") ? "#b9bdc2" : "#d2d5d9");
+    }
+  }
+  return firstLabel;
+}
+
 /**
  * Where the store delivers most: a heat map of the delivered addresses (rounded to about 100 m by
  * the server). The map is made once per page visit (Mapbox bills each new map); a new period only
@@ -58,19 +80,21 @@ export function HeatMap({ spots }: { spots: Spot[] }) {
       created.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
       created.on("error", () => { if (!ready.current) setFailed(true); });
       created.on("load", () => {
+        const labels = sharpenBase(created);
         created.addSource("deliveries", { type: "geojson", data: geojson(latest.current) });
         created.addLayer({
           id: "deliveries-heat", type: "heatmap", source: "deliveries",
           paint: {
-            // A spot with more deliveries weighs more; past 10 it is as hot as it gets.
-            "heatmap-weight": ["interpolate", ["linear"], ["get", "deliveries"], 1, 0.35, 10, 1],
+            // A spot with more deliveries weighs more; past 10 it is as hot as it gets. A single
+            // delivery still shows as a clear green on the streets.
+            "heatmap-weight": ["interpolate", ["linear"], ["get", "deliveries"], 1, 0.5, 10, 1],
             "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 10, 0.8, 15, 2],
             "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 10, 14, 15, 32],
-            "heatmap-opacity": 0.85,
+            "heatmap-opacity": 0.9,
             "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
               0, "rgba(29,102,64,0)", 0.2, "#b9dfc6", 0.45, "#5fae7c", 0.7, "#f2b33d", 1, "#d9480f"],
           },
-        });
+        }, labels);
         ready.current = true;
         // The period may have changed while the map was loading.
         const now = pointsBounds(latest.current);
