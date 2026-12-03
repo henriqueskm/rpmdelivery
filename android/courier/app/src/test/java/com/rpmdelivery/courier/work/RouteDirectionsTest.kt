@@ -37,6 +37,16 @@ class RouteDirectionsTest {
         assertNull(routeDirections(route("d2", stop("d1", 1, "DELIVERED", "Rua A 1"), stop("d2", 2, "NEXT", "Rua B 2"))))
     }
 
+    @Test fun theLinkStartsWhereThePhoneIsSoGoogleMapsOpenedColdKeepsEveryStop() {
+        val stops = arrayOf(stop("d1", 1, "NEXT", "Rua A 1"), stop("d2", 2, "ON_ROUTE", "Rua B 2"))
+        val here = GpsPoint(-23.0051, -46.8392, 8.0, "2026-12-03T12:00:00Z")
+        val link = routeDirections(route("d1", *stops), here)!!
+        assertTrue(link, link.contains("&travelmode=driving&origin=-23.0051%2C-46.8392&destination=Rua%20B%202&"))
+        assertTrue(link, link.endsWith("&waypoints=Rua%20A%201"))
+        assertFalse("no GPS reading: Google Maps starts from its own location",
+            routeDirections(route("d1", *stops))!!.contains("origin="))
+    }
+
     @Test fun googleMapsTakesTenDeliveriesAtMost() {
         val stops = (1..12).map { stop("d$it", it, if (it == 1) "NEXT" else "ON_ROUTE", "Rua $it") }
         val link = routeDirections(route("d1", *stops.toTypedArray()))!!

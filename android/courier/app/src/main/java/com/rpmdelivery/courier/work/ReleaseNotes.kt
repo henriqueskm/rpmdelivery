@@ -18,6 +18,7 @@ val RELEASE_NOTES = ReleaseNotes("1.0.8", listOf(
     "Modo escuro" to "No menu, o botão de sol e lua troca entre claro e escuro. O app começa no mesmo modo do celular.",
     "Entrega concluída" to "Ao confirmar a entrega aparece um ✓, a próxima parada entra deslizando e o valor do topo sobe contando.",
     "Rota liberada" to "Quando a loja libera a rota e a tela acende, o app abre direto na rota para iniciar, mesmo que a conversa estivesse aberta.",
+    "Rota inteira no Google Maps" to "\"Ver a rota inteira no Google Maps\" abre com todas as paradas já no primeiro toque.",
 ))
 
 /**
