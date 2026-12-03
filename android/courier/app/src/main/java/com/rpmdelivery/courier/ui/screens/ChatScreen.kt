@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import com.rpmdelivery.courier.R
 import com.rpmdelivery.courier.shift.ShiftNotifications
 import com.rpmdelivery.courier.ui.theme.Green
+import com.rpmdelivery.courier.ui.theme.GreenFill
 import com.rpmdelivery.courier.ui.theme.Ink
 import com.rpmdelivery.courier.ui.theme.SoftCoral
 import com.rpmdelivery.courier.ui.theme.SoftGreen
@@ -93,7 +94,7 @@ fun ChatButton(unread: Int, onOpen: () -> Unit, customers: Boolean = false) {
     }
     IconButton(onClick = onOpen, modifier = Modifier.size(48.dp).semantics { contentDescription = label }) {
         BadgedBox(badge = {
-            if (unread > 0) Badge(containerColor = Green, contentColor = Color.White) { Text(if (unread > 9) "9+" else "$unread") }
+            if (unread > 0) Badge(containerColor = GreenFill, contentColor = Color.White) { Text(if (unread > 9) "9+" else "$unread") }
         }) {
             Icon(painterResource(R.drawable.chat_bubble), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         }
@@ -137,23 +138,29 @@ fun ChatScreen(work: WorkController) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = work::backFromChat, modifier = Modifier.heightIn(min = 48.dp)) { Text("‹ Voltar", fontSize = 16.sp) }
+            // The title in the middle of the screen; the back button keeps its corner and the title never runs under it.
+            Box(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+                TextButton(onClick = work::backFromChat, modifier = Modifier.align(Alignment.CenterStart).heightIn(min = 48.dp)) {
+                    Text("‹ Voltar", fontSize = 16.sp)
+                }
                 val storeName = state.home?.shift?.restaurantName
-                Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                Column(Modifier.padding(horizontal = 100.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(when {
                             customer -> view?.storeName?.ifBlank { null } ?: stopName ?: "Cliente"
                             tabs -> "Conversas"
                             else -> view?.storeName?.ifBlank { null } ?: storeName ?: "Loja"
                         },
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.semantics { heading() })
                     Text(when {
                             customer -> "Conversa com o cliente"
                             tabs -> storeName ?: "Loja e clientes da rota"
                             else -> "Conversa do turno"
                         }, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -218,7 +225,7 @@ private fun unreadLabel(name: String, unread: Int) = when (unread) {
 
 @Composable
 private fun UnreadBadge(unread: Int) {
-    if (unread > 0) Badge(containerColor = Green, contentColor = Color.White) { Text(if (unread > 9) "9+" else "$unread") }
+    if (unread > 0) Badge(containerColor = GreenFill, contentColor = Color.White) { Text(if (unread > 9) "9+" else "$unread") }
 }
 
 /** On the street: "Loja" (the shift's conversation) and "Clientes" (the route's customers), each with what waits. */

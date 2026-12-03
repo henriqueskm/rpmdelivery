@@ -37,6 +37,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import com.rpmdelivery.courier.R
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalContext
+import com.rpmdelivery.courier.ui.theme.ThemeMode
+import com.rpmdelivery.courier.ui.theme.ThemePreference
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -90,6 +110,29 @@ fun WorkShell(work: WorkController, registration: CourierRegistration, busy: Boo
 }
 
 /**
+ * Sun or moon at the top of the menu, a switch like the phone's own. The app starts in the phone's
+ * mode; a tap goes to the other one. Going back to the phone's own mode follows the phone again.
+ */
+@Composable
+private fun ThemeToggle(dark: Boolean, onToggle: () -> Unit) {
+    val knob by animateDpAsState(if (dark) 0.dp else 30.dp, label = "theme-knob")
+    val shape = RoundedCornerShape(100.dp)
+    Box(Modifier.size(width = 64.dp, height = 48.dp)
+        .toggleable(value = dark, role = Role.Switch, onValueChange = { onToggle() })
+        .semantics { contentDescription = "Modo escuro" },
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 64.dp, height = 34.dp).clip(shape)
+            .background(if (dark) Color(0xFF050806) else Color(0xFF7D8680))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)) {
+            Icon(painterResource(if (dark) R.drawable.dark_mode else R.drawable.light_mode), contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.align(if (dark) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 9.dp).size(18.dp))
+            Box(Modifier.align(Alignment.CenterStart).offset { IntOffset((4.dp + knob).roundToPx(), 0) }.size(26.dp).background(Color.White, CircleShape))
+        }
+    }
+}
+
+/**
  * The side menu: who is signed in, the parts of the app and "Sair". Opened by the ☰ on the top line only:
  * swiping from the edge would fight the swipe-to-confirm on the route.
  */
@@ -105,13 +148,23 @@ fun CourierDrawer(
     onSignOut: () -> Unit,
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val theme = ThemePreference.mode(context).collectAsState().value ?: ThemeMode.System
+    val systemDark = isSystemInDarkTheme()
+    val dark = when (theme) { ThemeMode.System -> systemDark; ThemeMode.Light -> false; ThemeMode.Dark -> true }
     // With the drawer state the sheet also takes the back gesture while open.
     // The app's own surface, not Material's tinted default.
     ModalDrawerSheet(drawerState = drawer, modifier = Modifier.widthIn(max = 320.dp),
         drawerContainerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BrandMark()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    BrandMark()
+                    ThemeToggle(dark, onToggle = {
+                        val next = !dark
+                        ThemePreference.set(context, if (next == systemDark) ThemeMode.System else if (next) ThemeMode.Dark else ThemeMode.Light)
+                    })
+                }
                 Text(registration.name.ifBlank { "Motoboy" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.semantics { heading() })
                 listOf(registration.model, registration.plate).filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let {

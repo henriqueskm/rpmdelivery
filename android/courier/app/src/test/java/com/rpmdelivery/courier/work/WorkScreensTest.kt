@@ -19,6 +19,8 @@ import com.rpmdelivery.courier.auth.completeProfile
 import com.rpmdelivery.courier.captureEvidence
 import com.rpmdelivery.courier.ui.CourierApp
 import com.rpmdelivery.courier.ui.theme.CourierTheme
+import com.rpmdelivery.courier.ui.theme.ThemeMode
+import com.rpmdelivery.courier.ui.theme.ThemePreference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +44,7 @@ class WorkScreensTest {
     private val auth = FakeAuth().apply { current = completeProfile }
     private lateinit var controller: AuthController
     private lateinit var work: WorkController
-    @After fun cleanup() { scope.cancel() }
+    @After fun cleanup() { scope.cancel(); ThemePreference.reset() }
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private fun show(grant: Boolean = true) {
@@ -546,5 +548,63 @@ class WorkScreensTest {
         compose.onNodeWithText("‹ Voltar").performClick()
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Conversas com a loja e os clientes").assertIsDisplayed()
+    }
+
+    @Test fun theCourierPicksDarkModeInTheMenuAndItStaysOnThePhone() {
+        fake.customerChats = true
+        fake.home = fake.home.copy(today = Today(3, 3000, 2100, 5100))
+        show()
+        node("Pedir turno").performClick()
+        fake.approve(); reload()
+
+        // "Aparência" in the menu, following the phone at first.
+        compose.onNodeWithContentDescription("Abrir menu").performClick()
+        compose.waitForIdle()
+        // The sun at the top of the menu: the phone is light, so is the app.
+        val toggle = compose.onNodeWithContentDescription("Modo escuro")
+        toggle.assertIsOff().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        captureEvidence(compose, "work-dark-00-choose-390")
+        toggle.performClick()
+        compose.waitForIdle()
+        assertEquals(ThemeMode.Dark, ThemePreference.mode(app).value)
+        toggle.assertIsOn()
+        captureEvidence(compose, "work-dark-01-menu-390")
+        // Kept on the phone: a new start reads it back.
+        ThemePreference.reset()
+        assertEquals(ThemeMode.Dark, ThemePreference.mode(app).value)
+        node("Início").performClick()
+        compose.waitForIdle()
+        captureEvidence(compose, "work-dark-02-queue-390")
+
+        // The route, the day's summary and the conversations, all in the dark.
+        fake.assign(); fake.release(); reload()
+        node("Peguei a maquininha").performClick()
+        compose.waitForIdle()
+        captureEvidence(compose, "work-dark-03-pickup-390")
+        swipe("Deslize para iniciar a rota")
+        fake.customerSays("d-1", "Pode deixar na portaria"); reload()
+        captureEvidence(compose, "work-dark-04-route-390")
+        compose.onNodeWithContentDescription("A receber hoje", substring = true).performClick()
+        compose.waitForIdle()
+        captureEvidence(compose, "work-dark-05-today-390")
+        compose.onNodeWithContentDescription("Fechar o resumo do dia", substring = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Conversas com a loja e os clientes, 1 mensagem nova").performClick()
+        compose.waitForIdle()
+        captureEvidence(compose, "work-dark-06-customers-390")
+        compose.onNodeWithContentDescription("Pode deixar na portaria", substring = true).performClick()
+        compose.waitForIdle()
+        captureEvidence(compose, "work-dark-07-chat-390")
+
+        // The moon again: back to the phone's own mode, which the app follows from then on.
+        compose.onNodeWithText("‹ Voltar").performClick()
+        compose.onNodeWithText("‹ Voltar").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Abrir menu").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Modo escuro").assertIsOn().performClick()
+        compose.waitForIdle()
+        assertEquals(ThemeMode.System, ThemePreference.mode(app).value)
+        compose.onNodeWithContentDescription("Modo escuro").assertIsOff()
     }
 }

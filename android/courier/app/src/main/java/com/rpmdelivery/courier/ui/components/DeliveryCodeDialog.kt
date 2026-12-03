@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rpmdelivery.courier.ui.theme.Green
+import com.rpmdelivery.courier.ui.theme.GreenFill
+import androidx.compose.ui.graphics.Color
 import com.rpmdelivery.courier.work.CodePrompt
 
 /**
@@ -97,7 +99,7 @@ fun DeliveryCodeDialog(prompt: CodePrompt, onConfirm: (String) -> Unit, onCancel
                             Text("Cancelar")
                         }
                         Button(onClick = { onConfirm(digits) }, enabled = ready,
-                            colors = ButtonDefaults.buttonColors(containerColor = Green),
+                            colors = ButtonDefaults.buttonColors(containerColor = GreenFill, contentColor = Color.White),
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                             Text(if (prompt.sending) "Conferindo…" else "Confirmar", fontWeight = FontWeight.SemiBold)
                         }
