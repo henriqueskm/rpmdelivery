@@ -11,12 +11,11 @@ import androidx.core.content.edit
  */
 data class ReleaseNotes(val version: String, val items: List<Pair<String, String>>)
 
-val RELEASE_NOTES = ReleaseNotes("1.0.6", listOf(
-    "Conversa com a loja" to "Toque no balão no canto de cima para falar com a loja durante o turno. O número no balão são as mensagens novas.",
-    "Respostas rápidas" to "\"Estou chegando\", \"Cliente não atende\", \"Trânsito\" e \"Ok\" vão com um toque.",
-    "Funciona sem internet" to "Sem sinal, a mensagem fica com um relógio e sai sozinha quando a internet voltar. ✓ é enviada; ✓✓ é que a loja viu.",
-    "Aviso com som" to "Com o app fechado, a mensagem da loja chega com o som do RpmDelivery. Toque no aviso para abrir a conversa.",
-    "Só do turno" to "A conversa vale para o turno e é apagada quando a loja fecha o dia.",
+val RELEASE_NOTES = ReleaseNotes("1.0.7", listOf(
+    "Conversa com os clientes" to "No balão do canto de cima agora tem duas abas: Loja e Clientes. Fale com o cliente de cada parada enquanto o pedido está na rua. Pedidos do iFood não têm essa conversa.",
+    "Resumo de hoje" to "Toque no valor do topo para ver as entregas e os ganhos do dia. \"Ver histórico completo\" mostra os outros dias.",
+    "Modo escuro" to "No menu, o botão de sol e lua troca entre claro e escuro. O app começa no mesmo modo do celular.",
+    "Entrega concluída" to "Ao confirmar a entrega aparece um ✓, a próxima parada entra deslizando e o valor do topo sobe contando.",
 ))
 
 /**

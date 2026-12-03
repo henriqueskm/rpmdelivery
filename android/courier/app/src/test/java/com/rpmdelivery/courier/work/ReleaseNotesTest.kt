@@ -35,7 +35,7 @@ class ReleaseNotesTest {
         var closed = false
         compose.setContent { CourierTheme { NotesDialog(onClose = { closed = true }) } }
         compose.onNodeWithText("Novidades da versão ${RELEASE_NOTES.version}").assertIsDisplayed()
-        compose.onNodeWithText("Conversa com a loja").assertIsDisplayed()
+        compose.onNodeWithText(RELEASE_NOTES.items.first().first).assertIsDisplayed()
         compose.onNodeWithText("Entendi").assertHeightIsAtLeast(48.dp).performClick()
         assertTrue(closed)
     }
