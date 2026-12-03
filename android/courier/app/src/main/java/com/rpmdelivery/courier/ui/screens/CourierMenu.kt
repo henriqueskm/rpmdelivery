@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +87,12 @@ fun WorkShell(work: WorkController, registration: CourierRegistration, busy: Boo
     val scope = rememberCoroutineScope()
     // The day's summary under the earnings pill.
     var todayOpen by rememberSaveable { mutableStateOf(false) }
+    // "Rota pronta para retirada" opened the app: nothing stays over the route.
+    LaunchedEffect(state.routeCalls) {
+        if (state.routeCalls == 0) return@LaunchedEffect
+        todayOpen = false
+        drawer.snapTo(DrawerValue.Closed)
+    }
     // Only the ☰ opens it; once open, a swipe or a tap outside closes it.
     ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawer.isOpen, drawerContent = {
         CourierDrawer(drawer, registration, state.home?.shift, state.section,

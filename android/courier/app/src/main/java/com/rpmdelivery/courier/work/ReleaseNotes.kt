@@ -11,11 +11,13 @@ import androidx.core.content.edit
  */
 data class ReleaseNotes(val version: String, val items: List<Pair<String, String>>)
 
-val RELEASE_NOTES = ReleaseNotes("1.0.7", listOf(
+// 1.0.8 keeps the 1.0.7 notes: most couriers come straight from 1.0.6.
+val RELEASE_NOTES = ReleaseNotes("1.0.8", listOf(
     "Conversa com os clientes" to "No balão do canto de cima agora tem duas abas: Loja e Clientes. Fale com o cliente de cada parada enquanto o pedido está na rua. Pedidos do iFood não têm essa conversa.",
     "Resumo de hoje" to "Toque no valor do topo para ver as entregas e os ganhos do dia. \"Ver histórico completo\" mostra os outros dias.",
     "Modo escuro" to "No menu, o botão de sol e lua troca entre claro e escuro. O app começa no mesmo modo do celular.",
     "Entrega concluída" to "Ao confirmar a entrega aparece um ✓, a próxima parada entra deslizando e o valor do topo sobe contando.",
+    "Rota liberada" to "Quando a loja libera a rota e a tela acende, o app abre direto na rota para iniciar, mesmo que a conversa estivesse aberta.",
 ))
 
 /**

@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
         incoming.removeExtra(PickupWake.EXTRA)
         showOverLockScreen(true)
         ShiftNotifications.cancel(this, ShiftAlert.PICKUP_RELEASED)
-        auth.work.show(Section.Home)
+        auth.work.showRoute()
     }
 
     @Suppress("DEPRECATION") // The window flags are the only way on Android 8.0 (API 26).
