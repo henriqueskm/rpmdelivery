@@ -607,4 +607,40 @@ class WorkScreensTest {
         assertEquals(ThemeMode.System, ThemePreference.mode(app).value)
         compose.onNodeWithContentDescription("Modo escuro").assertIsOff()
     }
+
+    @Test fun aDeliveredStopShowsItsCheckThenTheNextComesInAndTheEarningsCountUp() {
+        fake.home = fake.home.copy(today = Today(3, 3000, 2100, 5100))
+        show()
+        node("Pedir turno").performClick()
+        fake.approve(); fake.assign(); fake.release(); reload()
+        node("Peguei a maquininha").performClick()
+        compose.waitForIdle()
+        swipe("Deslize para iniciar a rota")
+        compose.onNode(hasTestTag("next-stop") and hasAnyDescendant(hasText("Helena Prado"))).assertExists()
+        captureEvidence(compose, "work-motion-00-before-390")
+
+        // The delivery pays R$ 7,00: the next read of the day says so.
+        fake.home = fake.home.copy(today = Today(4, 3000, 2800, 5800))
+        val confirm = node("Deslize para confirmar a entrega")
+        compose.mainClock.autoAdvance = false
+        confirm.performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(350)
+        // The ✓ over the stop that ended, and the pill counting with "+R$ 7,00" beside it.
+        compose.onNode(hasTestTag("stop-done") and hasText("Entregue", substring = true)).assertExists()
+        compose.onNodeWithText("+R$ 7,00").assertExists()
+        captureEvidence(compose, "work-motion-01-delivered-390")
+        compose.mainClock.advanceTimeBy(500)
+        captureEvidence(compose, "work-motion-02-next-coming-390")
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        // Settled: the next stop, the value of the day, and the ✓ gone.
+        compose.onNodeWithTag("stop-done").assertDoesNotExist()
+        compose.onNode(hasTestTag("next-stop") and hasAnyDescendant(hasText("Igor Nunes"))).assertExists()
+        compose.onNodeWithContentDescription("A receber hoje: R$ 58,00, 4 entregas. Ver o resumo do dia").assertIsDisplayed()
+        compose.onNodeWithText("R$ 58,00").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNodeWithText("+R$ 7,00").assertDoesNotExist()
+        captureEvidence(compose, "work-motion-03-next-390")
+    }
 }

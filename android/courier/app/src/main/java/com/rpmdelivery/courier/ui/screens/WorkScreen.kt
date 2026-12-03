@@ -12,6 +12,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.height
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -402,23 +420,53 @@ fun WorkHeader(work: WorkController, onMenu: () -> Unit, todayOpen: Boolean = fa
     }
 }
 
-/** Money to receive today. Tapping it drops the day's summary; nothing about past days is read before the history. */
+/**
+ * Money to receive today. Tapping it drops the day's summary; nothing about past days is read before the
+ * history. When a delivery adds to it, the value counts up, the pill gives a little bounce and a green
+ * "+R$ 7,00" opens beside the value for a moment. The first value of the day just shows.
+ */
 @Composable
 private fun EarningsPill(today: Today, open: Boolean, onOpen: () -> Unit) {
     val deliveries = if (today.deliveries == 1) "1 entrega" else "${today.deliveries} entregas"
+    val motion = rememberMotion()
+    val shown = remember { Animatable(today.totalCents.toFloat()) }
+    val bounce = remember { Animatable(1f) }
+    var gain by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(today.totalCents) {
+        val from = shown.value.roundToInt()
+        val to = today.totalCents
+        if (!motion || to <= from) { shown.snapTo(to.toFloat()); gain = null; return@LaunchedEffect }
+        gain = to - from
+        launch {
+            bounce.animateTo(1.1f, spring(dampingRatio = 0.4f, stiffness = 700f))
+            bounce.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 300f))
+        }
+        shown.animateTo(to.toFloat(), tween(EARNINGS_COUNT_MS, easing = FastOutSlowInEasing))
+        delay(EARNINGS_GAIN_MS)
+        gain = null
+    }
     Surface(onClick = onOpen, shape = RoundedCornerShape(100.dp), color = PillColor, contentColor = Color.White,
         shadowElevation = 4.dp,
-        modifier = Modifier.heightIn(min = 48.dp).semantics {
+        modifier = Modifier.heightIn(min = 48.dp).graphicsLayer { scaleX = bounce.value; scaleY = bounce.value }.semantics {
             contentDescription = "A receber hoje: ${reais(today.totalCents)}, $deliveries. " +
                 if (open) "Fechar o resumo do dia" else "Ver o resumo do dia"
         }) {
-        Row(Modifier.padding(start = 18.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        Row(Modifier.padding(start = 18.dp, end = 14.dp, top = 10.dp, bottom = 10.dp).animateContentSize(),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(reais(today.totalCents), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            // Digits all the same width: the counting value never shakes the pill.
+            Text(reais(shown.value.roundToInt()), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+            AnimatedVisibility(gain != null, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                Text("+${reais(gain ?: 0)}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+                    modifier = Modifier.background(GreenFill, RoundedCornerShape(100.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+            }
             Text(if (open) "▴" else "▾", fontSize = 14.sp)
         }
     }
 }
+
+private const val EARNINGS_COUNT_MS = 900
+private const val EARNINGS_GAIN_MS = 1_400L
 
 /**
  * The day's summary, dropped from the pill on the top line over about 40% of the screen: the
@@ -1014,18 +1062,26 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
             }
             else -> {
                 Heading("Minha rota", "Entrega ${minOf(route.settled + 1, total)} de $total", "Em rota")
+                RouteProgress(route)
                 LocationOff(actions)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                // Delivered (or reported): the stop leaves to the left, the way the thumb went, and the
-                // next one comes in from the right. The leaving stop keeps its ✓ swipe while it goes.
+                // Delivered (or reported): the stop stays a moment under a big ✓ "Entregue", then leaves to
+                // the left, the way the thumb went, and the next one comes in from the right.
                 val motion = rememberMotion()
                 AnimatedContent(targetState = route.next, contentKey = { it?.deliveryId }, label = "next-stop",
                     transitionSpec = {
                         if (!motion) EnterTransition.None togetherWith ExitTransition.None
-                        else (slideInHorizontally(tween(320)) { it } + fadeIn(tween(320))) togetherWith
-                            (slideOutHorizontally(tween(320)) { -it } + fadeOut(tween(220)))
+                        else (slideInHorizontally(tween(420, delayMillis = STOP_DONE_MS, easing = FastOutSlowInEasing)) { it / 2 } +
+                            fadeIn(tween(320, delayMillis = STOP_DONE_MS))) togetherWith
+                            (slideOutHorizontally(tween(380, delayMillis = STOP_DONE_MS, easing = FastOutSlowInEasing)) { -it / 2 } +
+                                scaleOut(tween(380, delayMillis = STOP_DONE_MS), targetScale = 0.94f) +
+                                fadeOut(tween(300, delayMillis = STOP_DONE_MS)))
                     }) { next ->
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // The stop on its way out: how it ended, from the route as it is now.
+                    val leaving = motion && transition.targetState == EnterExitState.PostExit
+                    val ended = next?.let { n -> route.stops.find { it.deliveryId == n.deliveryId }?.status }
+                    StopFrame(done = if (leaving && next != null && ended != null && ended !in OPEN_STOP) ended else null,
+                        name = next?.customerName.orEmpty()) {
                         if (next == null) {
                             Text("A loja está decidindo o que fazer com a entrega que não deu certo. Se ela não decidir em 10 minutos, você volta com o pedido para a loja. A tela se atualiza sozinha.",
                                 style = MaterialTheme.typography.bodyLarge)
@@ -1071,6 +1127,69 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
             route.store.phone?.let { phone ->
                 TextButton(onClick = { actions.dial(phone) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ligar para a loja") }
             }
+        }
+    }
+}
+
+/** How long the finished stop stays on screen under its ✓ before the next one comes in. */
+private const val STOP_DONE_MS = 650
+private val OPEN_STOP = setOf("ON_ROUTE", "NEXT", "PENDING", "ASSIGNED")
+
+/** The stop's content, and over it, on its way out, how it ended. */
+@Composable
+private fun StopFrame(done: String?, name: String, content: @Composable () -> Unit) {
+    Box {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
+        if (done != null) StopDone(delivered = done == "DELIVERED", name = name, modifier = Modifier.matchParentSize())
+    }
+}
+
+/** A big ✓ that springs in over the finished stop, with a confirming buzz, before it slides away. */
+@Composable
+private fun StopDone(delivered: Boolean, name: String, modifier: Modifier) {
+    val haptics = LocalHapticFeedback.current
+    val pop = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delivered) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 380f))
+    }
+    val back = if (delivered) SoftGreen else MaterialTheme.colorScheme.surfaceVariant
+    Box(modifier.testTag("stop-done").background(back, RoundedCornerShape(16.dp)).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(24.dp)) {
+            Box(Modifier.size(76.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = pop.value.coerceIn(0f, 1f) }
+                .background(if (delivered) GreenFill else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
+                contentAlignment = Alignment.Center) {
+                Text(if (delivered) "✓" else "!", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(if (delivered) "Entregue" else "Ocorrência enviada", style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold, color = if (delivered) Green else MaterialTheme.colorScheme.onSurface)
+            if (name.isNotBlank()) Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * One segment per stop under "Minha rota": green once delivered, coral when it did not work out,
+ * half green for the stop the courier is going to. Each segment fills as its stop ends.
+ */
+@Composable
+private fun RouteProgress(route: CourierRoute) {
+    val green = Green
+    val coral = Coral
+    val empty = MaterialTheme.colorScheme.outlineVariant
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        route.stops.forEach { stop ->
+            val target = when {
+                stop.status == "DELIVERED" -> green
+                stop.status in setOf("ATTEMPT_FAILED", "RETURN_TO_STORE", "CANCELLED") -> coral
+                stop.deliveryId == route.nextDeliveryId -> green.copy(alpha = 0.35f)
+                else -> empty
+            }
+            val color by animateColorAsState(target, tween(500, delayMillis = STOP_DONE_MS / 2), label = "stop-segment")
+            Box(Modifier.weight(1f).height(6.dp).background(color, RoundedCornerShape(100.dp)))
         }
     }
 }
