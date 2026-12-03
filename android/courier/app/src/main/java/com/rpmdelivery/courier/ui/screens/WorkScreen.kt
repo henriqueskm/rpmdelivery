@@ -207,6 +207,14 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
     // On the street (route started or heading back) the bubble over the maps app may show.
     val onStreet = state.home?.route?.status.let { it == "ON_ROUTE" || it == "RETURNING" }
     LaunchedEffect(onStreet, state.home != null) { if (state.home != null) RouteBubble.setRoute(context, onStreet) }
+    // On the street, each time the app is on screen: the moment Android lets the GPS start. With a weak
+    // connection at the start, the service only learned of the route later, in the background, where
+    // Android refuses the location; it stays refused until the app shows again (phone test 2026-12-03).
+    val streetRoute = state.home?.route?.routeId?.takeIf { onStreet }
+    LifecycleResumeEffect(streetRoute) {
+        if (streetRoute != null) ShiftService.track(context, streetRoute)
+        onPauseOrDispose { }
+    }
 
     // Permissions are asked at the moment they make sense; a refusal never blocks the work.
     var locationOn by remember { mutableStateOf(hasLocation(context)) }

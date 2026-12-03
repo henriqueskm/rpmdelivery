@@ -11,8 +11,8 @@ import androidx.core.content.edit
  */
 data class ReleaseNotes(val version: String, val items: List<Pair<String, String>>)
 
-val RELEASE_NOTES = ReleaseNotes("1.0.9", listOf(
-    "Fechar o botão flutuante" to "Fora do app, segure o botão laranja e arraste até o ✕ embaixo da tela. Ele some até o fim da rota e volta na próxima.",
+val RELEASE_NOTES = ReleaseNotes("1.0.10", listOf(
+    "Localização com internet fraca" to "A localização liga na hora em que você inicia a rota, mesmo sem internet, e os pontos vão quando a conexão volta. Se o celular bloquear, um aviso pede para abrir o app.",
 ))
 
 /**
