@@ -212,7 +212,8 @@ test("service worker e atalho da Tela de Início do pedido", async ({ page }) =>
   expect(worker.headers()["cache-control"]).toContain("no-cache");
   const manifest = await page.request.get(`/acompanhar/${token.toUpperCase()}/manifest.webmanifest`);
   expect(manifest.headers()["content-type"]).toContain("application/manifest+json");
-  expect(await manifest.json()).toMatchObject({ start_url: `/acompanhar/${token}`, scope: `/acompanhar/${token}`, display: "standalone" });
+  // One app for every order: installed once, the next order's link opens in it; the icon opens this order.
+  expect(await manifest.json()).toMatchObject({ id: "/acompanhar", start_url: `/acompanhar/${token}`, scope: "/acompanhar", display: "standalone" });
   expect((await page.request.get("/acompanhar/nao-e-token/manifest.webmanifest")).status()).toBe(404);
   await mockTracking(page, { body: states.onRoute });
   await page.goto(`/acompanhar/${token}`);

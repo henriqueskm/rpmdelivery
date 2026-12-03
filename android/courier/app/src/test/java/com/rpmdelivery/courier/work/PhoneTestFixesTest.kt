@@ -56,4 +56,23 @@ class PhoneTestFixesTest {
         RouteBubble.setRoute(app, false)
         assertFalse(RouteBubble.shown)
     }
+
+    @Test fun droppedOnTheCrossTheBubbleStaysAwayUntilTheRouteEnds() {
+        assertTrue("on the ✕", RouteBubble.overTarget(500f, 1700f, 520f, 1690f, radius = 128f))
+        assertFalse("far from it", RouteBubble.overTarget(500f, 900f, 520f, 1690f, radius = 128f))
+        assertFalse(RouteBubble.shouldShow(routeActive = true, appVisible = false, allowed = true, dismissed = true))
+
+        ShadowSettings.setCanDrawOverlays(true)
+        RouteBubble.setRoute(app, true); RouteBubble.setAppVisible(app, false)
+        assertTrue(RouteBubble.shown)
+        RouteBubble.dismiss(app)
+        assertFalse(RouteBubble.shown)
+        // In and out of the app, or the next read of the same route: still away.
+        RouteBubble.setAppVisible(app, true); RouteBubble.setAppVisible(app, false)
+        RouteBubble.setRoute(app, true)
+        assertFalse(RouteBubble.shown)
+        // The route ended; the next one brings it back.
+        RouteBubble.setRoute(app, false); RouteBubble.setRoute(app, true)
+        assertTrue(RouteBubble.shown)
+    }
 }
