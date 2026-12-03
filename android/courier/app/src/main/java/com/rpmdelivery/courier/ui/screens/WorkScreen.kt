@@ -78,6 +78,7 @@ import androidx.compose.material3.IconButton
 import com.rpmdelivery.courier.auth.CourierRegistration
 import com.rpmdelivery.courier.registration.BrazilianPhone
 import com.rpmdelivery.courier.work.Section
+import com.rpmdelivery.courier.work.GpsPoint
 import com.rpmdelivery.courier.work.NotesSeen
 import com.rpmdelivery.courier.work.RELEASE_NOTES
 import com.rpmdelivery.courier.BuildConfig
@@ -245,6 +246,7 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
         retry = work::refresh,
         openHistory = work::openHistory,
         navigate = { query -> open(Intent(Intent.ACTION_VIEW, query.toUri()), "Nenhum aplicativo de mapas encontrado neste aparelho.") },
+        position = { CurrentPosition.read(context) },
         dial = { phone -> open(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri()), "Nenhum aplicativo de telefone encontrado neste aparelho.") },
         invite = InviteActions(
             scan = { scanning = true },
@@ -553,6 +555,8 @@ class WorkActions(
     val openHistory: () -> Unit = {},
     /** Opens a geo: URI in the installed maps app. */
     val navigate: (String) -> Unit,
+    /** The phone's latest GPS reading, if recent: the start of "Ver a rota inteira no Google Maps". */
+    val position: () -> GpsPoint? = { null },
     val dial: (String) -> Unit,
     val invite: InviteActions = InviteActions(),
 )
@@ -587,8 +591,12 @@ private const val MAPS_ROUTE_STOPS = 10
  * order (the store's, the same the app follows), each by its written address like "Abrir navegação":
  * coordinates land on the wrong house number. Null with fewer than two deliveries ahead. Waze takes
  * one destination only, so this link is Google Maps' (the browser opens it without the app).
+ *
+ * [origin]: where the phone is. Without one, Google Maps opened cold (not in memory) starts from its own
+ * location, still unknown, and keeps only the destination: the courier saw one address, then all of them
+ * on the second tap. The courier's own position is a coordinate on purpose; the stops stay addresses.
  */
-fun routeDirections(route: CourierRoute): String? {
+fun routeDirections(route: CourierRoute, origin: GpsPoint? = null): String? {
     val ahead = route.stops.filter { it.status in setOf("NEXT", "ON_ROUTE", "ASSIGNED") }
         .sortedWith(compareBy<Stop>({ it.deliveryId != route.nextDeliveryId }, { it.retryQueued }, { it.sequence }))
         .map { stopSearch(it.address, it.neighborhood) }
@@ -597,6 +605,7 @@ fun routeDirections(route: CourierRoute): String? {
     if (ahead.size < 2) return null
     val encode = { text: String -> java.net.URLEncoder.encode(text, "UTF-8").replace("+", "%20") }
     return "https://www.google.com/maps/dir/?api=1&travelmode=driving" +
+        (origin?.let { "&origin=${it.latitude}%2C${it.longitude}" } ?: "") +
         "&destination=" + encode(ahead.last()) +
         "&waypoints=" + ahead.dropLast(1).joinToString("%7C") { encode(it) }
 }
@@ -1098,7 +1107,8 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                             }
                             // Every delivery still ahead in one Google Maps trip, in the route's order.
                             routeDirections(route)?.let { directions ->
-                                TextButton(onClick = { actions.navigate(directions) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                TextButton(onClick = { actions.navigate(routeDirections(route, actions.position()) ?: directions) },
+                                    modifier = Modifier.heightIn(min = 48.dp)) {
                                     Text("Ver a rota inteira no Google Maps")
                                 }
                             }

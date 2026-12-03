@@ -155,6 +155,22 @@ class ShiftChatTest {
         assertNull(work.state.value.chat)
     }
 
+    @Test fun aReleasedRouteWakesThePhoneOnTheRouteNotOnTheConversation() = runTest {
+        val work = WorkController(fake, this, onExpired = { }, refreshMillis = 3_600_000)
+        fake.requestShift("r-1"); fake.approve()
+        work.refresh(); advanceUntilIdle()
+        work.show(Section.Profile)
+        work.openChat(); advanceUntilIdle()
+        assertTrue(work.state.value.chatOpen)
+
+        // The screen was locked on the conversation; "Rota pronta para retirada" turns it on.
+        work.showRoute(); advanceUntilIdle()
+        assertFalse("the route, with its swipe to start", work.state.value.chatOpen)
+        assertEquals(Section.Home, work.state.value.section)
+        assertEquals("the screen closes the summary and the menu", 1, work.state.value.routeCalls)
+        assertFalse(ChatPresence.open)
+    }
+
     @Test fun noShiftNoChat() = runTest {
         val work = WorkController(fake, this, onExpired = { }, refreshMillis = 3_600_000)
         work.refresh(); advanceUntilIdle()

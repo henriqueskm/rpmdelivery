@@ -52,6 +52,8 @@ data class WorkState(
     val customerChatId: String? = null,
     /** On the street, the "Clientes" tab of the conversations: the route's customers to pick from. */
     val customerList: Boolean = false,
+    /** Counts the times "Rota pronta para retirada" opened the app: the screen closes what was over the route. */
+    val routeCalls: Int = 0,
 ) {
     /** Store messages the courier has not seen: the badge on the "Loja" tab. */
     val storeUnread: Int get() = home?.chat?.unread ?: 0
@@ -359,6 +361,16 @@ class WorkController(
         loadHistory()
     }
     fun closeHistory() = show(Section.Home)
+
+    /**
+     * "Rota pronta para retirada" woke the phone: the route with its swipe to start, whatever was open before
+     * (a conversation, another part of the menu). The screen closes the day's summary and the menu too.
+     */
+    fun showRoute() {
+        closeChat()
+        show(Section.Home)
+        mutable.update { it.copy(routeCalls = it.routeCalls + 1) }
+    }
 
     /** Opens a part of the side menu. Ganhos reads the history each time it opens. */
     fun show(section: Section) {
