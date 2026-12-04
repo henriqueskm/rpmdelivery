@@ -148,11 +148,9 @@ import com.rpmdelivery.courier.ui.components.SwipeToConfirm
 import com.rpmdelivery.courier.ui.components.DeliveryCodeDialog
 import com.rpmdelivery.courier.ui.theme.Amber
 import com.rpmdelivery.courier.ui.theme.Coral
-import com.rpmdelivery.courier.ui.theme.CoralFill
 import com.rpmdelivery.courier.ui.theme.GreenFill
 import com.rpmdelivery.courier.ui.theme.PillColor
 import com.rpmdelivery.courier.ui.theme.Scrim
-import com.rpmdelivery.courier.ui.theme.SoftAmber
 import com.rpmdelivery.courier.ui.theme.Green
 import com.rpmdelivery.courier.ui.theme.SoftCoral
 import com.rpmdelivery.courier.ui.theme.SoftGreen
@@ -389,7 +387,10 @@ private fun RouteSheetScreen(state: WorkState, route: CourierRoute, actions: Wor
                             Text("${entregues(route.delivered)} de ${route.stops.size}", style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(if (open) "▾" else "▴", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Its own target inside the row: a tap here opens Maps, not the list.
+                        WholeRouteButton(route, actions)
+                        Text(if (open) "▾" else "▴", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 12.dp))
                     }
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1117,11 +1118,7 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                             Refusal(refusal)
                         } else {
                             NextStop(next, route.store.address,
-                                navigate = { actions.navigate(mapQuery(next.latitude, next.longitude, stopSearch(next.address, next.neighborhood))) },
-                                // Every delivery still ahead in one Google Maps trip, in the route's order.
-                                wholeRoute = routeDirections(route)?.let { directions ->
-                                    { actions.navigate(routeDirections(route, actions.position()) ?: directions) }
-                                })
+                                navigate = { actions.navigate(mapQuery(next.latitude, next.longitude, stopSearch(next.address, next.neighborhood))) })
                             // One swipe, two steps: "cheguei" first, then "entregue". The GPS usually takes the
                             // first step alone at the door; the swipe covers a wrong pin or a weak signal. A server
                             // without arrivals (arrivalKnown false) goes straight to "entregue".
@@ -1155,7 +1152,7 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
         }
         // On the street the stops and the store's phone live in the bottom sheet.
         if (withStops) {
-            if (route.stops.isNotEmpty()) StopList(route)
+            if (route.stops.isNotEmpty()) StopList(route, actions)
             route.store.phone?.let { phone ->
                 TextButton(onClick = { actions.dial(phone) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ligar para a loja") }
             }
@@ -1280,11 +1277,11 @@ private fun entregas(count: Int) = if (count == 1) "1 entrega" else "$count entr
 private fun entregues(count: Int) = if (count == 1) "1 entregue" else "$count entregues"
 
 /**
- * The stop: who and where in one card, with "Navegar" (and "Rota inteira" with two or more deliveries
- * ahead) as round buttons at its side; then the deadline and the payment as a short list.
+ * The stop: who and where in one card, with "Navegar" as a round button at its side ("Rota inteira"
+ * is by the list of deliveries); then the deadline and the payment as a short list.
  */
 @Composable
-private fun NextStop(stop: Stop, storeAddress: String?, navigate: (() -> Unit)? = null, wholeRoute: (() -> Unit)? = null) {
+private fun NextStop(stop: Stop, storeAddress: String?, navigate: (() -> Unit)? = null) {
     Column(Modifier.testTag("next-stop"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface,
             shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1301,15 +1298,7 @@ private fun NextStop(stop: Stop, storeAddress: String?, navigate: (() -> Unit)? 
                     if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (navigate != null || wholeRoute != null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        navigate?.let { RoundAction("Navegar", R.drawable.navigation_arrow, GreenFill, Color.White, it) }
-                        wholeRoute?.let {
-                            RoundAction("Rota inteira", R.drawable.route_all, MaterialTheme.colorScheme.outlineVariant,
-                                MaterialTheme.colorScheme.onSurface, it)
-                        }
-                    }
-                }
+                navigate?.let { RoundAction("Navegar", R.drawable.navigation_arrow, GreenFill, Color.White, it) }
             }
         }
         StopFacts(stop)
@@ -1375,16 +1364,16 @@ private fun rememberCountdown(deadlineAt: String?): Countdown? {
     return countdown(deadlineAt, now)
 }
 
-/** The deadline in the store panel's colors: green, orange at 10 minutes, red at 5 and when late. */
+/** The deadline in the store panel's colors, on the text only: green, orange at 10 minutes, red at 5 and when late. */
 @Composable
 private fun DeadlineClock(clock: Countdown) {
-    val (background, content) = when (clock.tone) {
-        DeadlineTone.ON_TIME -> Color.Transparent to Green
-        DeadlineTone.NEAR -> SoftAmber to Amber
-        DeadlineTone.CRITICAL -> SoftCoral to Coral
-        DeadlineTone.LATE -> CoralFill to Color.White
+    // Only the text changes color; the line keeps the list's background ("Atrasado…" says late in words).
+    val content = when (clock.tone) {
+        DeadlineTone.ON_TIME -> Green
+        DeadlineTone.NEAR -> Amber
+        DeadlineTone.CRITICAL, DeadlineTone.LATE -> Coral
     }
-    FactLine("Prazo", clock.text, content, background, "deadline-clock")
+    FactLine("Prazo", clock.text, content, Color.Transparent, "deadline-clock")
 }
 
 /**
@@ -1425,12 +1414,33 @@ private fun TakeAlong(kit: RouteKit, tookMachine: Boolean?, onTook: (Boolean) ->
 }
 
 @Composable
-private fun StopList(route: CourierRoute) {
+private fun StopList(route: CourierRoute, actions: WorkActions) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text("Entregas da rota", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.semantics { heading() })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Entregas da rota", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f).semantics { heading() })
+            WholeRouteButton(route, actions)
+        }
         StopRows(route)
+    }
+}
+
+/**
+ * "Rota inteira": every delivery still ahead in one Google Maps trip, in the route's order. Beside
+ * "Entregas da rota", where the list of those deliveries lives; nothing with fewer than two ahead.
+ */
+@Composable
+private fun WholeRouteButton(route: CourierRoute, actions: WorkActions) {
+    val directions = routeDirections(route) ?: return
+    Surface(onClick = { actions.navigate(routeDirections(route, actions.position()) ?: directions) },
+        shape = RoundedCornerShape(100.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface, modifier = Modifier.heightIn(min = 48.dp)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(painterResource(R.drawable.route_all), contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("Rota inteira", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 

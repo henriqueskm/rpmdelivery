@@ -13,7 +13,7 @@ data class ReleaseNotes(val version: String, val items: List<Pair<String, String
 
 val RELEASE_NOTES = ReleaseNotes("1.0.12", listOf(
     "Chegar e entregar no mesmo lugar" to "O botão \"Cheguei no cliente\" virou deslizar: \"Deslize ao chegar no cliente\". Se o GPS avisar o cliente sozinho, ele vira \"Deslize para confirmar a entrega\" na hora.",
-    "Tela da entrega mais limpa" to "Endereço sem CEP nem \"Brasil\", botões redondos de Navegar e Rota inteira ao lado, e prazo e pagamento numa lista curta. \"Não consegui entregar\" ficou discreto, à direita.",
+    "Tela da entrega mais limpa" to "Endereço sem CEP nem \"Brasil\", botão redondo de Navegar ao lado do cliente, Rota inteira no rodapé \"Entregas da rota\", e prazo e pagamento numa lista curta (o prazo muda a cor da letra). \"Não consegui entregar\" ficou discreto, à direita.",
 ))
 
 /**

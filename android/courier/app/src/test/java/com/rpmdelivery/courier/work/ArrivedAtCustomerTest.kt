@@ -159,16 +159,22 @@ class ArrivedAtCustomerScreenTest {
 
     /** The courier's phone in dark mode, paid order on time: both steps, for the record. */
     @Test @Config(qualifiers = "pt-rBR-w412dp-h915dp-xxhdpi")
-    fun darkPhoneCaptureOfBothSteps() {
+    fun darkPhoneCaptureOfBothSteps() = phoneCapture(ThemeMode.Dark, minutesLeft = 30, name = "dark")
+
+    /** Light mode, 8 minutes left: the deadline turns orange on its text only. */
+    @Test @Config(qualifiers = "pt-rBR-w412dp-h915dp-xxhdpi")
+    fun lightPhoneCaptureOfBothSteps() = phoneCapture(ThemeMode.Light, minutesLeft = 8, name = "light")
+
+    private fun phoneCapture(mode: ThemeMode, minutesLeft: Long, name: String) {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
-        ThemePreference.set(context, ThemeMode.Dark)
+        ThemePreference.set(context, mode)
         try {
             org.robolectric.Shadows.shadowOf(context)
                 .grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.POST_NOTIFICATIONS)
             val fake = FakeWork()
             fake.home = fake.home.copy(shift = Shift("shift-1", "r-1", "Cozinha da Vila", "ON_ROUTE", null))
             fake.assign()
-            val deadline = java.time.OffsetDateTime.now().plusMinutes(30).toString()
+            val deadline = java.time.OffsetDateTime.now().plusMinutes(minutesLeft).plusSeconds(30).toString()
             fake.home = fake.home.copy(route = fake.home.route!!.let { route ->
                 route.copy(status = "ON_ROUTE", pickupReleased = true, nextDeliveryId = "d-1",
                     store = route.store.copy(address = "Rua Comendador Franco, 100, Centro, Itatiba - SP, 13250-000, Brasil"),
@@ -186,10 +192,11 @@ class ArrivedAtCustomerScreenTest {
             compose.runOnIdle { controller.restore() }
             compose.waitForIdle()
             compose.onNodeWithText("Deslize ao chegar no cliente").performScrollTo().assertIsDisplayed()
-            captureEvidence(compose, "work-16-stop-dark-412-before")
+            compose.onNodeWithText("Rota inteira").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            captureEvidence(compose, "work-16-stop-$name-412-before")
             swipe("Deslize ao chegar no cliente")
             compose.onNodeWithText("Deslize para confirmar a entrega").performScrollTo().assertIsDisplayed()
-            captureEvidence(compose, "work-17-stop-dark-412-after")
+            captureEvidence(compose, "work-17-stop-$name-412-after")
         } finally {
             ThemePreference.set(context, ThemeMode.System)
         }
