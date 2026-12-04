@@ -271,6 +271,29 @@ fun countdown(deadlineAt: String?, now: java.time.Instant, zone: ZoneId = ZoneId
     return Countdown("Faltam ${span(left)} · até $clock", tone)
 }
 
+private val CEP = Regex("""\d{5}-?\d{3}""")
+
+/**
+ * The address to read at a glance: "Rua X, 480" without the country, the CEP and, when it is the
+ * store's own city, the "Cidade - UF" part. A bairro the provider glued to the number ("480 - Centro")
+ * goes too when [neighborhood] already shows it. Display only: navigation keeps the full address.
+ */
+fun shortAddress(address: String, neighborhood: String? = null, storeAddress: String? = null): String {
+    val parts = address.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+    if (parts.size <= 1) return address.trim()
+    while (parts.size > 1 && (parts.last().lowercase() in setOf("brasil", "brazil") || CEP.matches(parts.last()))) parts.removeAt(parts.lastIndex)
+    val last = parts.last()
+    val city = last.substringBefore(" - ").trim()
+    if (parts.size > 1 && " - " in last && !last.first().isDigit() && storeAddress?.contains(city, ignoreCase = true) == true) {
+        parts.removeAt(parts.lastIndex)
+    }
+    val bairro = neighborhood?.trim().orEmpty()
+    return parts.joinToString(", ") { part ->
+        if (bairro.isNotEmpty() && part.substringAfter(" - ", "").trim().equals(bairro, ignoreCase = true)) part.substringBefore(" - ").trim()
+        else part
+    }
+}
+
 /** Local clock time (HH:mm) of a server timestamp, or null when absent or unreadable. */
 fun clockTime(value: String?, zone: ZoneId = ZoneId.systemDefault()): String? = value?.let {
     runCatching { OffsetDateTime.parse(it).atZoneSameInstant(zone).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrNull()

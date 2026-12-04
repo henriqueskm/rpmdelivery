@@ -11,8 +11,9 @@ import androidx.core.content.edit
  */
 data class ReleaseNotes(val version: String, val items: List<Pair<String, String>>)
 
-val RELEASE_NOTES = ReleaseNotes("1.0.11", listOf(
-    "Cheguei no cliente" to "Ao chegar na porta do cliente, ele recebe o aviso \"O entregador chegou!\" sozinho, pela localização. Se o aviso não for (pino errado ou GPS fraco), toque em \"Cheguei no cliente\".",
+val RELEASE_NOTES = ReleaseNotes("1.0.12", listOf(
+    "Chegar e entregar no mesmo lugar" to "O botão \"Cheguei no cliente\" virou deslizar: \"Deslize ao chegar no cliente\". Se o GPS avisar o cliente sozinho, ele vira \"Deslize para confirmar a entrega\" na hora.",
+    "Tela da entrega mais limpa" to "Endereço sem CEP nem \"Brasil\", botão redondo de Navegar ao lado do cliente, Rota inteira no rodapé \"Entregas da rota\", e prazo e pagamento numa lista curta (o prazo muda a cor da letra). \"Não consegui entregar\" ficou discreto, à direita.",
 ))
 
 /**

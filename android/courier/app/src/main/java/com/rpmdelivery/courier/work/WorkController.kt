@@ -483,7 +483,8 @@ class WorkController(
     /** "Cheguei" at the next customer's door, when the GPS did not see it (wrong pin, weak signal). */
     fun markArrived(route: CourierRoute, stop: Stop) {
         if (stop.arrivedAt != null || !stop.arrivalKnown) return
-        act("Cliente avisado que você chegou.") {
+        // No banner: the line over the swipe already says it, with the time.
+        act(null) {
             repository.markArrived(route.routeId, stop.deliveryId)
             // "O entregador chegou" to the customer's browser now, not at the next dispatch.
             notifyCustomers(route.routeId)
@@ -675,7 +676,7 @@ class WorkController(
     }
 
     /** [onRefused]: a refusal the caller turns into its own screen (true) instead of a message. */
-    private fun act(success: String, onRefused: (WorkProblem) -> Boolean = { false }, command: suspend () -> Unit) {
+    private fun act(success: String?, onRefused: (WorkProblem) -> Boolean = { false }, command: suspend () -> Unit) {
         if (mutable.value.busy) return
         mutable.update { it.copy(busy = true, message = null, notice = null) }
         scope.launch {

@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.ColumnScope
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -131,6 +132,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -146,11 +148,9 @@ import com.rpmdelivery.courier.ui.components.SwipeToConfirm
 import com.rpmdelivery.courier.ui.components.DeliveryCodeDialog
 import com.rpmdelivery.courier.ui.theme.Amber
 import com.rpmdelivery.courier.ui.theme.Coral
-import com.rpmdelivery.courier.ui.theme.CoralFill
 import com.rpmdelivery.courier.ui.theme.GreenFill
 import com.rpmdelivery.courier.ui.theme.PillColor
 import com.rpmdelivery.courier.ui.theme.Scrim
-import com.rpmdelivery.courier.ui.theme.SoftAmber
 import com.rpmdelivery.courier.ui.theme.Green
 import com.rpmdelivery.courier.ui.theme.SoftCoral
 import com.rpmdelivery.courier.ui.theme.SoftGreen
@@ -162,6 +162,8 @@ import com.rpmdelivery.courier.work.Store
 import com.rpmdelivery.courier.work.WorkController
 import com.rpmdelivery.courier.work.WorkState
 import com.rpmdelivery.courier.work.clockTime
+import com.rpmdelivery.courier.work.shortAddress
+import com.rpmdelivery.courier.work.Countdown
 import com.rpmdelivery.courier.work.countdown
 import com.rpmdelivery.courier.work.DeadlineTone
 import androidx.compose.runtime.produceState
@@ -385,7 +387,10 @@ private fun RouteSheetScreen(state: WorkState, route: CourierRoute, actions: Wor
                             Text("${entregues(route.delivered)} de ${route.stops.size}", style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(if (open) "▾" else "▴", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Its own target inside the row: a tap here opens Maps, not the list.
+                        WholeRouteButton(route, actions)
+                        Text(if (open) "▾" else "▴", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 12.dp))
                     }
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -556,7 +561,7 @@ class WorkActions(
     val complete: (CourierRoute, Stop) -> Unit,
     /** An iFood stop that asked for the customer's code: opens the code card instead of "Entregue". */
     val openCode: (Stop) -> Unit = {},
-    /** "Cheguei no cliente": the customer and iFood hear the courier is at the door. */
+    /** "Deslize ao chegar no cliente": the customer and iFood hear the courier is at the door. */
     val arrived: (CourierRoute, Stop) -> Unit = { _, _ -> },
     val fail: (CourierRoute, Stop, FailureReason, String) -> Unit,
     val arrive: (CourierRoute) -> Unit,
@@ -1107,37 +1112,38 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                                 style = MaterialTheme.typography.bodyLarge)
                             Refusal(refusal)
                         } else if (failing) {
-                            NextStop(next)
+                            NextStop(next, route.store.address)
                             FailureForm(busy, onBack = { failing = false },
                                 onSend = { reason, notes -> failing = false; actions.fail(route, next, reason, notes) })
                             Refusal(refusal)
                         } else {
-                            NextStop(next)
-                            NavigationButton("Abrir navegação", "Google Maps, Waze ou o aplicativo de mapas instalado") {
-                                actions.navigate(mapQuery(next.latitude, next.longitude, stopSearch(next.address, next.neighborhood)))
-                            }
-                            // Every delivery still ahead in one Google Maps trip, in the route's order.
-                            routeDirections(route)?.let { directions ->
-                                TextButton(onClick = { actions.navigate(routeDirections(route, actions.position()) ?: directions) },
-                                    modifier = Modifier.heightIn(min = 48.dp)) {
-                                    Text("Ver a rota inteira no Google Maps")
+                            NextStop(next, route.store.address,
+                                navigate = { actions.navigate(mapQuery(next.latitude, next.longitude, stopSearch(next.address, next.neighborhood))) })
+                            // One swipe, two steps: "cheguei" first, then "entregue". The GPS usually takes the
+                            // first step alone at the door; the swipe covers a wrong pin or a weak signal. A server
+                            // without arrivals (arrivalKnown false) goes straight to "entregue".
+                            val arrived = !next.arrivalKnown || next.arrivedAt != null
+                            if (next.arrivalKnown) ArrivalNote(next.arrivedAt)
+                            // A fresh swipe for each step: the thumb starts over instead of staying at the end.
+                            key(arrived) {
+                                when {
+                                    !arrived -> SwipeToConfirm("Deslize ao chegar no cliente", busy,
+                                        MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.onSurface,
+                                        MaterialTheme.colorScheme.onSurface, busyLabel = "Avisando o cliente…") { actions.arrived(route, next) }
+                                    // iFood asked for the customer's code: the code card takes the swipe's place, same size and spot.
+                                    next.codeRequired -> DeliveryCodeButton(busy) { actions.openCode(next) }
+                                    // The swipe is the confirmation: no extra dialog between the courier and the next stop.
+                                    else -> SwipeToConfirm("Deslize para confirmar a entrega", busy, SoftGreen, Green, Green,
+                                        busyLabel = "Confirmando entrega…") { actions.complete(route, next) }
                                 }
                             }
-                            // At the door: the GPS usually says it alone; "Cheguei" covers a wrong pin or a weak signal.
-                            if (next.arrivalKnown) ArrivedAtDoor(next.arrivedAt != null, busy) { actions.arrived(route, next) }
-                            // The swipe is the confirmation: no extra dialog between the courier and the next stop.
-                            // iFood asked for the customer's code: the code card takes its place, same size and spot.
-                            if (next.codeRequired) DeliveryCodeButton(busy) { actions.openCode(next) }
-                            else SwipeToConfirm("Deslize para confirmar a entrega", busy, SoftGreen, Green, Green,
-                                busyLabel = "Confirmando entrega…") { actions.complete(route, next) }
                             Refusal(refusal)
-                            // A quiet link, set apart from the swipe: the exception never competes with "delivered".
-                            // A stray tap only opens the reason form, which still needs "Enviar para a loja".
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            // A quiet link at the right, apart from the swipe: the exception never competes with
+                            // "delivered". A stray tap only opens the reason form, which still needs "Enviar para a loja".
                             TextButton(onClick = { failing = true }, enabled = !busy,
                                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                                modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text("Não consegui entregar", style = MaterialTheme.typography.bodyMedium)
+                                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
+                                Text("Não consegui entregar", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -1146,7 +1152,7 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
         }
         // On the street the stops and the store's phone live in the bottom sheet.
         if (withStops) {
-            if (route.stops.isNotEmpty()) StopList(route)
+            if (route.stops.isNotEmpty()) StopList(route, actions)
             route.store.phone?.let { phone ->
                 TextButton(onClick = { actions.dial(phone) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ligar para a loja") }
             }
@@ -1160,7 +1166,7 @@ private val OPEN_STOP = setOf("ON_ROUTE", "NEXT", "PENDING", "ASSIGNED")
 
 /** The stop's content, and over it, on its way out, how it ended. */
 @Composable
-private fun StopFrame(done: String?, name: String, content: @Composable () -> Unit) {
+private fun StopFrame(done: String?, name: String, content: @Composable ColumnScope.() -> Unit) {
     Box {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
         if (done != null) StopDone(delivered = done == "DELIVERED", name = name, modifier = Modifier.matchParentSize())
@@ -1217,23 +1223,21 @@ private fun RouteProgress(route: CourierRoute) {
     }
 }
 
-/** In the place of the "Entregue" swipe, as tall and as green: a correct code marks the stop delivered. */
+/**
+ * One line over the swipe: before arrival, that the GPS tells the customer alone; after it (GPS or
+ * swipe), that the customer knows, and since when.
+ */
 @Composable
-private fun ArrivedAtDoor(arrived: Boolean, busy: Boolean, onClick: () -> Unit) {
-    if (arrived) {
-        // Same height as the button it replaces: the swipe below does not jump.
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("arrived-at-door")
-            .background(SoftGreen, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 10.dp)
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun ArrivalNote(arrivedAt: String?) {
+    Row(Modifier.fillMaxWidth().testTag("arrived-at-door").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (arrivedAt != null) {
             Text("✓", color = Green, fontWeight = FontWeight.Bold)
-            Text("O cliente já sabe que você chegou.", style = MaterialTheme.typography.bodyMedium, color = Green,
-                fontWeight = FontWeight.SemiBold)
-        }
-    } else {
-        OutlinedButton(onClick = onClick, enabled = !busy, shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text("Cheguei no cliente", fontWeight = FontWeight.SemiBold)
+            Text(listOfNotNull("Cliente avisado que você chegou", clockTime(arrivedAt)).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium, color = Green, fontWeight = FontWeight.SemiBold)
+        } else {
+            Text("Perto da casa, o GPS avisa o cliente sozinho.", style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1272,20 +1276,32 @@ private fun LocationOff(actions: WorkActions) {
 private fun entregas(count: Int) = if (count == 1) "1 entrega" else "$count entregas"
 private fun entregues(count: Int) = if (count == 1) "1 entregue" else "$count entregues"
 
+/**
+ * The stop: who and where in one card, with "Navegar" as a round button at its side ("Rota inteira"
+ * is by the list of deliveries); then the deadline and the payment as a short list.
+ */
 @Composable
-private fun NextStop(stop: Stop) {
-    Column(Modifier.testTag("next-stop"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        stop.reference?.let {
-            Text("Pedido #$it", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun NextStop(stop: Stop, storeAddress: String?, navigate: (() -> Unit)? = null) {
+    Column(Modifier.testTag("next-stop"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    stop.reference?.let {
+                        Text("Pedido #$it", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(stop.customerName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    // Short on screen; navigation and screen readers keep the whole address.
+                    Text(shortAddress(stop.address, stop.neighborhood, storeAddress), style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { contentDescription = stop.address })
+                    val details = listOfNotNull(stop.complement, stop.neighborhood, if (stop.attempts > 0) "${stop.attempts + 1}ª tentativa" else null)
+                    if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                navigate?.let { RoundAction("Navegar", R.drawable.navigation_arrow, GreenFill, Color.White, it) }
+            }
         }
-        Text(stop.customerName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(stop.address, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-        stop.complement?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        val details = listOfNotNull(stop.neighborhood, if (stop.attempts > 0) "${stop.attempts + 1}ª tentativa" else null)
-        if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        DeadlineClock(stop.deadlineAt)
-        PaymentBox(stop.payment)
+        StopFacts(stop)
         stop.notes?.let {
             Surface(color = SoftCoral, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Text("Observação: $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
@@ -1294,30 +1310,70 @@ private fun NextStop(stop: Stop) {
     }
 }
 
+/** A round button with its name under it: the whole of it is the touch target. */
+@Composable
+private fun RoundAction(label: String, icon: Int, background: Color, content: Color, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(12.dp), color = Color.Transparent) {
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp).widthIn(min = 64.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.size(48.dp).background(background, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
+            }
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** "Prazo" and "Pagamento" as two lines of one list; a line that needs attention takes its warning color. */
+@Composable
+private fun StopFacts(stop: Stop) {
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Column {
+            rememberCountdown(stop.deadlineAt)?.let {
+                DeadlineClock(it)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            PaymentLine(stop.payment)
+        }
+    }
+}
 
 /**
- * The deadline as a countdown in the store panel's colors: green, orange at 10 minutes, red at 5
- * and when late. It ticks every 15 seconds; nothing shows when the order has no deadline.
+ * One line of [StopFacts]: a small label over the value, so a long value ("Cobrar R$ 45,90 no cartão")
+ * keeps whole words at 320 dp and large text instead of squeezing beside the label.
  */
 @Composable
-private fun DeadlineClock(deadlineAt: String?) {
-    if (deadlineAt == null) return
+private fun FactLine(label: String, value: String, valueColor: Color, background: Color, tag: String, detail: String? = null) {
+    Column(Modifier.fillMaxWidth().background(background).padding(horizontal = 14.dp, vertical = 10.dp).testTag(tag)
+        .semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge,
+            color = if (background == Color.Transparent) MaterialTheme.colorScheme.onSurfaceVariant else valueColor)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = valueColor)
+        detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = valueColor) }
+    }
+}
+
+/** The deadline as a countdown, ticking every 15 seconds; null when the order has no deadline. */
+@Composable
+private fun rememberCountdown(deadlineAt: String?): Countdown? {
+    if (deadlineAt == null) return null
     val now by produceState(Instant.now(), deadlineAt) {
         while (true) { delay(15_000); value = Instant.now() }
     }
-    val clock = countdown(deadlineAt, now) ?: return
-    val (background, content) = when (clock.tone) {
-        DeadlineTone.ON_TIME -> SoftGreen to Green
-        DeadlineTone.NEAR -> SoftAmber to Amber
-        DeadlineTone.CRITICAL -> SoftCoral to Coral
-        DeadlineTone.LATE -> CoralFill to Color.White
+    return countdown(deadlineAt, now)
+}
+
+/** The deadline in the store panel's colors, on the text only: green, orange at 10 minutes, red at 5 and when late. */
+@Composable
+private fun DeadlineClock(clock: Countdown) {
+    // Only the text changes color; the line keeps the list's background ("Atrasado…" says late in words).
+    val content = when (clock.tone) {
+        DeadlineTone.ON_TIME -> Green
+        DeadlineTone.NEAR -> Amber
+        DeadlineTone.CRITICAL, DeadlineTone.LATE -> Coral
     }
-    Surface(color = background, shape = RoundedCornerShape(12.dp),
-        border = if (clock.tone == DeadlineTone.CRITICAL) BorderStroke(1.dp, Coral) else null,
-        modifier = Modifier.fillMaxWidth().testTag("deadline-clock")) {
-        Text(clock.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = content,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
-    }
+    FactLine("Prazo", clock.text, content, Color.Transparent, "deadline-clock")
 }
 
 /**
@@ -1325,16 +1381,10 @@ private fun DeadlineClock(deadlineAt: String?) {
  * to read at arm's length; an order without a payment says to check with the store.
  */
 @Composable
-private fun PaymentBox(payment: StopPayment?) {
+private fun PaymentLine(payment: StopPayment?) {
     val paid = payment?.collects == false
-    Surface(color = if (paid) SoftGreen else SoftCoral, shape = RoundedCornerShape(12.dp),
-        border = if (paid) null else BorderStroke(1.dp, Coral), modifier = Modifier.fillMaxWidth().testTag("stop-payment")) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(paymentTitle(payment), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                color = if (paid) Green else MaterialTheme.colorScheme.onSurface)
-            paymentDetail(payment)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        }
-    }
+    FactLine("Pagamento", paymentTitle(payment), if (paid) Green else MaterialTheme.colorScheme.onSurface,
+        if (paid) Color.Transparent else SoftCoral, "stop-payment", detail = paymentDetail(payment))
 }
 
 /**
@@ -1364,12 +1414,33 @@ private fun TakeAlong(kit: RouteKit, tookMachine: Boolean?, onTook: (Boolean) ->
 }
 
 @Composable
-private fun StopList(route: CourierRoute) {
+private fun StopList(route: CourierRoute, actions: WorkActions) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text("Entregas da rota", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.semantics { heading() })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Entregas da rota", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f).semantics { heading() })
+            WholeRouteButton(route, actions)
+        }
         StopRows(route)
+    }
+}
+
+/**
+ * "Rota inteira": every delivery still ahead in one Google Maps trip, in the route's order. Beside
+ * "Entregas da rota", where the list of those deliveries lives; nothing with fewer than two ahead.
+ */
+@Composable
+private fun WholeRouteButton(route: CourierRoute, actions: WorkActions) {
+    val directions = routeDirections(route) ?: return
+    Surface(onClick = { actions.navigate(routeDirections(route, actions.position()) ?: directions) },
+        shape = RoundedCornerShape(100.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface, modifier = Modifier.heightIn(min = 48.dp)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(painterResource(R.drawable.route_all), contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("Rota inteira", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -1381,8 +1452,10 @@ private fun StopRows(route: CourierRoute) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(stop.customerName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(listOfNotNull(stop.address, stop.neighborhood).joinToString(" · "), style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(listOfNotNull(shortAddress(stop.address, stop.neighborhood, route.store.address), stop.neighborhood)
+                        .joinToString(" · "), style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { contentDescription = listOfNotNull(stop.address, stop.neighborhood).joinToString(", ") })
                     Text(paymentTitle(stop.payment), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                         color = if (stop.payment?.collects == false) Green else Coral)
                 }
