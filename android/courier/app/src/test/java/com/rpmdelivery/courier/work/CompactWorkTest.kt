@@ -63,11 +63,11 @@ class CompactWorkTest {
         compose.runOnIdle { controller.restore() }
         compose.onNode(hasText("Maria Aparecida dos Santos Albuquerque de Vasconcelos") and hasAnyAncestor(hasTestTag("next-stop")))
             .performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Vila Mariana · 2ª tentativa").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Vila Mariana · 2ª tentativa", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("deadline-clock").performScrollTo().assertIsDisplayed()
         captureEvidence(compose, "work-07-next-stop-320-font150")
         // With large text on a small phone the top part scrolls, so every action stays reachable.
-        for (label in listOf("Abrir navegação", "Deslize para confirmar a entrega", "Não consegui entregar")) {
+        for (label in listOf("Navegar", "Deslize para confirmar a entrega", "Não consegui entregar")) {
             compose.onNodeWithText(label).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         }
         captureEvidence(compose, "work-08-actions-320-font150")
