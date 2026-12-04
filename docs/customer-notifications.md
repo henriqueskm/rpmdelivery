@@ -63,6 +63,7 @@ Migrations `20261123120000` e `20261123120100`. Grátis: não passa pela Meta.
 | A rota começa e há outras entregas antes | "Seu pedido saiu para entrega" |
 | A parada dele vira a próxima (inclusive a primeira da rota) | "Você é o próximo!" |
 | O motoboy chega a 500 m do endereço do pedido | "Seu pedido está chegando! Vá recebê-lo na porta." (também pelo WhatsApp) |
+| O motoboy chega na porta (GPS a 100 m ou "Cheguei no cliente" no app) | "O entregador chegou!" (só no navegador) |
 | Entregue | "Pedido entregue" |
 
 - **Android (Chrome, Samsung Internet):** funciona direto.
@@ -99,3 +100,12 @@ app do motoboy chama dispatch-notifications (como hoje; e a cada 30 s em rota)
 - **A página `/acompanhar/<token>`** já existe: veja `docs/delivery-core-commands.md`, fatia 4. O link só abre em produção depois do deploy do site com `PUBLIC_SITE_URL` apontando para ele.
 - **"Você é o próximo" pelo WhatsApp** (migration `20261115120000`) foi substituído pelo **"está chegando"** (migration `20261209120000`): mesmo gatilho do GPS que a notificação do navegador, a 500 m do cliente da vez, uma vez por pedido. Limite de 10 minutos e 3 tentativas.
 - **Na página de acompanhamento,** com o motoboy a 500 m, o título vira "Seu pedido está chegando!" e o entregador diz "Estou chegando! Vá me receber na porta.".
+
+## "O entregador chegou" (migration `20261222120100`)
+
+A chegada na porta é registrada uma vez por tentativa, em `deliveries.arrived_at` / `arrival_source`:
+
+- **GPS:** um ponto da rota a até 100 m do pino do cliente da vez, com precisão de 50 m ou melhor e de no máximo 2 minutos atrás (um ponto antigo enviado depois de uma queda de internet não conta).
+- **Botão:** "Cheguei no cliente" no app (`mark_arrived_at_customer`), para pino errado ou GPS fraco. Só o motoboy da rota, só para a parada da vez; repetir devolve o mesmo horário.
+
+Na chegada: a página mostra "O entregador chegou!", o navegador recebe o aviso (se o cliente ligou os avisos) e, em pedido iFood, o passo `arrivedAtDestination` entra na fila na hora, em vez de esperar o "Entregue". **Sem WhatsApp:** o "está chegando" já foi um minuto antes, e cada mensagem tem custo. Depois da chegada o "está chegando" não substitui mais o aviso "chegou". "Não consegui entregar" limpa a chegada: a nova tentativa chega de novo (a notificação e o passo do iFood continuam uma vez por pedido).

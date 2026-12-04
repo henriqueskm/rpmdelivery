@@ -61,6 +61,9 @@ test("mensagem de cada aviso, com o link relativo do pedido", () => {
   });
   assert.equal(pushMessage(claimed("NEXT_DELIVERY")).title, "Você é o próximo!");
   assert.equal(pushMessage(claimed("TRACKING_LINK")).title, "Seu pedido saiu para entrega");
+  assert.deepEqual(pushMessage(claimed("COURIER_ARRIVED")).body,
+    "O entregador de Pizzaria Boa está no seu endereço. Vá recebê-lo na porta.");
+  assert.equal(pushMessage(claimed("COURIER_ARRIVED")).title, "O entregador chegou!");
   assert.equal(pushMessage(claimed("DELIVERY_COMPLETED")).title, "Pedido entregue");
   // The courier's message shows as it is, on one line; without it, a generic line.
   const chat = pushMessage({ ...claimed("COURIER_MESSAGE"), message: "  Cheguei,\n pode descer?  " });

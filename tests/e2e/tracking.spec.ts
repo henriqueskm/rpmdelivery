@@ -196,6 +196,16 @@ test("antes da vez o mapa mostra só a região do entregador; na vez, o ponto ex
   await expect(page.getByRole("heading", { name: "Seu pedido está chegando!" })).toBeVisible();
   await expect(page.getByText("Vá recebê-lo na porta: o entregador está quase aí.")).toBeVisible();
   await expect(page.getByText("Estou chegando! Vá me receber na porta.")).toBeVisible();
+
+  // At the door (GPS within 100 m or "Cheguei" in the app): "chegou", still the same step and map.
+  mock.set({ body: { ...states.next, distanceMeters: 50, arrivedAt: "2026-11-13T22:55:00Z" } });
+  await page.clock.runFor(15_000);
+  await expect(page.getByRole("heading", { name: "O entregador chegou!" })).toBeVisible();
+  await expect(page.getByText("Ele está no seu endereço. Vá recebê-lo na porta.")).toBeVisible();
+  await expect(page.getByText("Cheguei! Estou aqui na frente. Pode vir me encontrar.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Etapas da entrega" }).locator("[aria-current=step]"))
+    .toContainText("Você é o próximo");
+  await expect(exact.locator(".tracking-marker-courier")).toBeVisible();
   // Same map all along: the area turned into the point without a new map load.
   expect(mock.styleLoads()).toBe(1);
   // The rider is small: the street under it stays readable.

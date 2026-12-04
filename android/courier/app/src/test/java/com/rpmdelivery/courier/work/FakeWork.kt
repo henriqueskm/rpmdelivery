@@ -99,6 +99,14 @@ internal class FakeWork : CourierWorkRepository {
         record("report_delivery_failure:$deliveryId:${reason.name}:$notes")
         update(deliveryId, "ATTEMPT_FAILED")
     }
+    override suspend fun markArrived(routeId: String, deliveryId: String) {
+        record("mark_arrived_at_customer:$deliveryId")
+        val route = home.route!!
+        if (route.stops.first { it.deliveryId == deliveryId }.status != "NEXT") throw WorkProblem.fromServer("RPM_DELIVERY_STATE")
+        home = home.copy(route = route.copy(stops = route.stops.map {
+            if (it.deliveryId == deliveryId) it.copy(arrivedAt = it.arrivedAt ?: "2026-11-14T15:20:00Z") else it
+        }))
+    }
     override suspend fun arriveAtStore(routeId: String, position: GpsPoint?) {
         record("arrive_at_store")
         farFromStore?.let { if (position != null) throw WorkProblem.fromServer("RPM_FAR_FROM_STORE $it") }

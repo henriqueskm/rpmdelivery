@@ -28,6 +28,8 @@ export type Tracking = {
   deliveredAt: string | null;
   /** The store's promise for this order (ordered at + promised minutes), when it has one. */
   promisedAt: string | null;
+  /** The courier is at the door (GPS within 100 m, or "Cheguei" in the app): only while this order is next. */
+  arrivedAt: string | null;
   /** The chat with the courier: null for an iFood order, or before the order leaves with nothing said. */
   chat: TrackingChatSummary | null;
 };
@@ -80,6 +82,7 @@ export function parseTracking(value: unknown): Tracking | null {
     startedAt: text(item.startedAt),
     deliveredAt: text(item.deliveredAt),
     promisedAt: text(item.promisedAt),
+    arrivedAt: item.status === "NEXT" ? text(item.arrivedAt) : null,
     chat: parseChatSummary(item.chat),
   };
 }
@@ -141,6 +144,8 @@ export function trackingView(tracking: Tracking): TrackingView {
           ? "O entregador está fazendo outra entrega antes da sua."
           : "O entregador já está na rua com o seu pedido." };
     case "NEXT":
+      if (tracking.arrivedAt) return { tone: "next", step: 2, showMap: true, title: "O entregador chegou!",
+        detail: "Ele está no seu endereço. Vá recebê-lo na porta." };
       if (isArriving(tracking)) return { tone: "next", step: 2, showMap: true, title: "Seu pedido está chegando!",
         detail: "Vá recebê-lo na porta: o entregador está quase aí." };
       return { tone: "next", step: 2, showMap: true, title: "Você é o próximo!",

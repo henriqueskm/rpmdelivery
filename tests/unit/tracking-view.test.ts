@@ -26,7 +26,11 @@ test("área aproximada e distância só passam quando bem formadas", () => {
 });
 
 test("resposta do get_tracking é validada antes de virar tela", () => {
-  assert.deepEqual(parseTracking(base), { ...base, stopsBefore: 2, promisedAt: null, store: null, chat: null });
+  assert.deepEqual(parseTracking(base), { ...base, stopsBefore: 2, promisedAt: null, arrivedAt: null, store: null, chat: null });
+  // The arrival counts only on the customer's turn.
+  assert.equal(parseTracking({ ...base, status: "NEXT", arrivedAt: "2026-11-13T22:55:00Z" })?.arrivedAt, "2026-11-13T22:55:00Z");
+  assert.equal(parseTracking({ ...base, arrivedAt: "2026-11-13T22:55:00Z" })?.arrivedAt, null);
+  assert.equal(parseTracking({ ...base, status: "NEXT", arrivedAt: 5 })?.arrivedAt, null);
   assert.deepEqual(parseTracking({ ...base, storeLocation: { latitude: -23.01, longitude: -46.83 } })?.store,
     { latitude: -23.01, longitude: -46.83 });
   for (const bad of [null, [], "x", { ...base, status: "LOST" }, { ...base, restaurantName: "" }])
@@ -51,6 +55,10 @@ test("cada status tem título, etapa e mapa quando é o próximo ou já há áre
   assert.equal(view("NEXT", { distanceMeters: 650 }).title, "Você é o próximo!");
   assert.equal(view("NEXT", { distanceMeters: 500 }).title, "Seu pedido está chegando!");
   assert.match(view("NEXT", { distanceMeters: 50 }).detail, /Vá recebê-lo na porta/);
+  // At the door ("Cheguei" or GPS within 100 m): it wins over the distance, still the same step.
+  const arrived = view("NEXT", { distanceMeters: 650, arrivedAt: "2026-11-13T22:55:00Z" });
+  assert.deepEqual([arrived.title, arrived.step, arrived.showMap], ["O entregador chegou!", 2, true]);
+  assert.match(arrived.detail, /no seu endereço/);
   assert.equal(view("ON_ROUTE", { distanceMeters: 500 }).title, "Seu pedido está a caminho");
   assert.deepEqual(["PREPARING", "ON_ROUTE", "ATTEMPT_FAILED", "RETURNING_TO_STORE", "DELIVERED", "CANCELLED"]
     .map(status => view(status).showMap), [false, false, false, false, false, false]);

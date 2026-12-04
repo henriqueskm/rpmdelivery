@@ -91,6 +91,30 @@ select core_test.check('new NEXT sees courier and own destination',
  and (core_test.public_view('t2')->'destination'->>'latitude')::numeric=-23.55
  and (core_test.public_view('t3')->>'stopsBefore')::int=1);
 
+-- "Cheguei" in the courier's app (migration 20261222120100).
+select core_test.check('before the arrival the page has no arrival time',
+ core_test.public_view('t2')->'arrivedAt'='null'::jsonb);
+select core_test.act(9);
+set role authenticated;
+select core_test.raises('"Cheguei" only for the next stop',
+ format($s$select public.mark_arrived_at_customer(%L,%L)$s$,core_test.s('route_w3'),core_test.s('t3')),'RPM_DELIVERY_STATE');
+select set_config('core.arrived',public.mark_arrived_at_customer(core_test.s('route_w3'),core_test.s('t2'))->>'arrivedAt',false);
+select core_test.check('"Cheguei" again (a lost answer) keeps the first time',
+ public.mark_arrived_at_customer(core_test.s('route_w3'),core_test.s('t2'))->>'arrivedAt'=current_setting('core.arrived'));
+select core_test.check('the courier''s route shows the arrival on that stop only',
+ (select bool_and((s->>'arrivedAt' is not null)=(s->>'deliveryId'=core_test.s('t2')::text))
+  from jsonb_array_elements(public.get_courier_route()->'stops') s));
+reset role;
+select core_test.act(5);
+set role authenticated;
+select core_test.raises('another courier cannot say they arrived',
+ format($s$select public.mark_arrived_at_customer(%L,%L)$s$,core_test.s('route_w3'),core_test.s('t2')),'RPM_ROUTE_NOT_FOUND');
+reset role;
+select core_test.check('the next customer sees "chegou" with the time; the others do not',
+ (core_test.public_view('t2')->>'arrivedAt')::timestamptz=current_setting('core.arrived')::timestamptz
+ and core_test.public_view('t3')->'arrivedAt'='null'::jsonb
+ and (select arrival_source='BUTTON' from public.deliveries where id=core_test.s('t2')));
+
 -- A stale point is hidden instead of showing a courier standing still.
 update public.courier_locations set recorded_at=recorded_at-interval '11 minutes'
  where route_id=core_test.s('route_w3');
@@ -106,6 +130,9 @@ select core_test.check('failed attempt shows the reason, never the courier note'
  and position('interfone' in core_test.public_view('t2')::text)=0
  and core_test.public_view('t2')->'destination'='null'::jsonb
  and core_test.public_view('t2')->'storeLocation'='null'::jsonb);
+select core_test.check('a failed attempt clears the arrival: the retry arrives again',
+ core_test.public_view('t2')->'arrivedAt'='null'::jsonb
+ and (select arrived_at is null and arrival_source is null from public.deliveries where id=core_test.s('t2')));
 select core_test.act(2);
 set role authenticated;
 select public.decide_delivery_failure(core_test.id(101),core_test.s('t2'),'RETRY');
@@ -120,7 +147,7 @@ select core_test.check('retried stop goes after the remaining first attempts',
 -- ---------------------------------------------------------
 select core_test.check('answer carries only the public fields',
  (select array_agg(k order by k) from jsonb_object_keys(core_test.public_view('t3')) k)
-  =array['chat','courier','courierArea','deliveredAt','destination','distanceMeters','issueReason','promisedAt','restaurantName','startedAt','status','stopsBefore','storeLocation']);
+  =array['arrivedAt','chat','courier','courierArea','deliveredAt','destination','distanceMeters','issueReason','promisedAt','restaurantName','startedAt','status','stopsBefore','storeLocation']);
 select core_test.check('the promise is the order time plus the promised minutes',
  (select o.promised_minutes is not null
    and (core_test.public_view('t3')->>'promisedAt')::timestamptz=o.ordered_at+make_interval(mins=>o.promised_minutes)

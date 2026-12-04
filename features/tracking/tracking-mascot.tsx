@@ -10,7 +10,8 @@ function speech(tracking: Tracking) {
       const stops = stopsBeforeText(tracking.stopsBefore);
       return stops ? `Já estou na rua! Faço ${stops} e depois vou até você.` : "Já estou na rua com o seu pedido!";
     }
-    case "NEXT": return isArriving(tracking)
+    case "NEXT": if (tracking.arrivedAt) return "Cheguei! Estou aqui na frente. Pode vir me encontrar.";
+      return isArriving(tracking)
       ? "Estou chegando! Vá me receber na porta."
       : "Agora é a sua vez! Estou indo até você.";
     case "DELIVERED": return "Entregue! Bom apetite.";
@@ -36,7 +37,7 @@ export function TrackingMascot({ token, tracking, live }: { token: string; track
         <p className="mascot-bubble">{line}</p>
         {state === "off" && (
           <>
-            <p className="mascot-offer">Quer que eu te avise quando sair, quando for a sua vez e quando eu estiver chegando? Funciona com esta página fechada.</p>
+            <p className="mascot-offer">Quer que eu te avise quando sair, quando for a sua vez e quando eu chegar? Funciona com esta página fechada.</p>
             <button type="button" className="button primary mascot-action" onClick={enable}>Avisar sobre minha entrega</button>
           </>
         )}
