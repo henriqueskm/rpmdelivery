@@ -498,6 +498,7 @@ function OperationsWorkspace({
               onCancelOrder={live ? askCancelOrder : undefined}
               onEditOrder={live ? openEditOrder : undefined}
               onRequeue={live ? (id) => void requeue(id) : undefined}
+              restaurantName={live ? restaurantName : undefined}
               onDefaultPromise={live ? () => setDeadlineTarget("default") : undefined}
               pending={saving}
               selected={selected}
@@ -583,7 +584,7 @@ function OperationsWorkspace({
         onIssues={openIssues} onCommand={issueCommand} onDeadline={live ? undefined : setDeadlineTarget}
         onRelease={release} onRevokeRelease={revokeRelease} onCancelRoute={live ? askCancelRoute : undefined} onEdit={edit}
         onCourierView={live ? undefined : (id) => { setCourierRouteId(id); courierDialog.current?.showModal(); }}
-        onChat={live ? chat.open : undefined} />
+        onChat={live ? chat.open : undefined} restaurantName={live ? restaurantName : undefined} />
       <IssueCenter dialogRef={issueDialog} state={state} now={now} onCommand={issueCommand} onFollow={followRoute} live={!!live}/>
     </main>
   );

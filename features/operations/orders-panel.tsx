@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { OrderActions } from "./order-actions";
+import { SendTrackingWhatsApp } from "./send-tracking-whatsapp";
 import { editableOrders, normalized, plural, type DemoState } from "./model";
 import { Badge, Empty, Icon } from "./ui";
 import { DeadlineText } from "./deadline-view";
@@ -20,6 +21,7 @@ export function OrdersPanel({
   onDefaultPromise,
   pending = false,
   now,
+  restaurantName,
 }: {
   state: DemoState;
   selected: string[];
@@ -37,6 +39,8 @@ export function OrdersPanel({
   onDefaultPromise?: () => void;
   pending?: boolean;
   now: number;
+  /** Real data: the store's name, for the tracking link sent from its own WhatsApp. */
+  restaurantName?: string;
 }) {
   // Brought back to the store: they wait for the store's choice, out of the dispatch list.
   const returned = state.orders.filter(o => o.delivery === "RETURN_TO_STORE" && o.status !== "CANCELLED");
@@ -149,7 +153,7 @@ export function OrdersPanel({
         ) : (
           visible.map((o) => (
             <div
-              className={`ops-order ${selected.includes(o.id) ? "is-selected" : ""}`}
+              className={`ops-order ${selected.includes(o.id) ? "is-selected" : ""} ${restaurantName ? "has-whatsapp" : ""}`}
               key={o.id}
               onPointerEnter={event => hover.enter(o.id, event)}
               onPointerLeave={hover.leave}
@@ -194,6 +198,8 @@ export function OrdersPanel({
               {onDeadline && <button className="ops-order-edit-promise" aria-label={`Editar prazo do pedido ${o.reference}`} title="Editar horário original e prazo prometido" onClick={() => onDeadline(o.id)}>Prazo</button>}
               {/* Real data: see the whole order, edit, the customer's tracking link, cancel. The demo keeps
                   "Prazo" in this place (its card still opens with the mouse). */}
+              {/* Real data: the tracking link from the store's own WhatsApp, one tap, always in sight. */}
+              {restaurantName && <SendTrackingWhatsApp order={o} restaurantName={restaurantName} />}
               {(onCancelOrder || onEditOrder || o.trackingToken) &&
                 <OrderActions order={o} pending={pending} onView={setViewing} onEdit={onEditOrder} onCancel={onCancelOrder} />}
               {o.notes && (

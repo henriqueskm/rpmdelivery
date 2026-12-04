@@ -66,6 +66,34 @@ test("acompanhar rotas: mini mapa com loja, motoboy e próxima entrega; horário
   await expect(page.locator(".ops-routes-map-canvas")).toHaveCount(0);
 });
 
+test("enviar o link pelo WhatsApp da loja: botão à vista no pedido e na tela de rotas, com ✓ depois", async ({ page, context, baseURL }) => {
+  await openPanel(page);
+  // WhatsApp itself is never reached: the new tab is answered here.
+  await context.route(/^https:\/\/wa\.me\//, route => route.fulfill({ contentType: "text/html", body: "<title>WhatsApp</title>" }));
+  const tab = page.getByRole("tab", { name: /^Pedidos/ });
+  if (await tab.isVisible()) await tab.click();
+  const send = page.getByRole("link", { name: "Enviar link do pedido 2003 pelo WhatsApp da loja" });
+  await expect(send).toBeVisible();
+  const href = new URL((await send.getAttribute("href"))!);
+  expect(href.origin + href.pathname).toBe("https://wa.me/5511988887777");
+  const text = href.searchParams.get("text")!.split("\n");
+  expect(text[0]).toBe("Olá! Acompanhe seu pedido de *Cozinha da Vila* por este link:");
+  expect(text[1]).toBe(new URL(`/acompanhar/${token(3)}`, baseURL).toString());
+  expect(text.at(-1)).toContain("permita as notificações");
+  await expect(send).toHaveAttribute("target", "_blank");
+  const [whatsApp] = await Promise.all([context.waitForEvent("page"), send.click()]);
+  await whatsApp.close();
+  // Opened once on this computer: the ✓ says so, and the store can still send it again.
+  await expect(page.getByRole("link", { name: "Link do pedido 2003 já aberto no WhatsApp da loja. Enviar de novo" })).toBeVisible();
+  await page.getByRole("button", { name: "Acompanhar rotas" }).click();
+  const tracker = page.getByRole("dialog", { name: "Acompanhar rotas" });
+  const next = tracker.getByRole("link", { name: "Enviar link do pedido 2002 pelo WhatsApp da loja" });
+  await expect(next).toHaveText("Enviar no WhatsApp");
+  expect(await next.getAttribute("href")).toContain(encodeURIComponent(`/acompanhar/${token(2)}`));
+  // Delivered: nothing left to send.
+  await expect(tracker.getByRole("link", { name: /pedido 2001 pelo WhatsApp/ })).toHaveCount(0);
+});
+
 test("copiar link de acompanhamento do pedido, no painel e na tela de rotas", async ({ page, context, baseURL }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openPanel(page);

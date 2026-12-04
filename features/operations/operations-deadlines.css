@@ -118,3 +118,61 @@
 @media (hover: hover) and (pointer: fine) {
   .operations .ops-release:not(:disabled):hover { background: #1d4531; }
 }
+
+/* The tracking link from the store's own WhatsApp (real data): one tap, beside "⋯", always in sight. */
+.ops-order.has-whatsapp { grid-template-columns: 18px minmax(0, 1fr) 44px 44px; }
+.ops-order.has-whatsapp .ops-order-menu { grid-column: 4; }
+.operations .ops-order-whatsapp {
+  position: relative;
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-block: -6px;
+  border-radius: 8px;
+  color: #1d7a46;
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .operations .ops-order-whatsapp:hover, .operations .ops-whatsapp-text:hover { background: #e6f3ea; }
+}
+/* Phone: the deadline line stays clear of the button (it otherwise runs under columns 3 and 4). */
+@media (max-width: 600px) {
+  .ops-order.has-whatsapp .ops-order-note,
+  .ops-order.has-whatsapp .ops-order-deadline { grid-column: 2 / 3; }
+}
+.operations .ops-order-whatsapp:focus-visible,
+.operations .ops-whatsapp-text:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }
+.ops-order-whatsapp-sent {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #1d7a46;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 0 0 2px #fff;
+}
+@media (max-width: 1099px) { .operations .ops-order-whatsapp { width: 44px; height: 44px; } }
+.ops-tracker-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.operations .ops-whatsapp-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: #1d7a46;
+  font-weight: 650;
+  text-decoration: none;
+}
