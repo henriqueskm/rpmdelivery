@@ -1,6 +1,7 @@
 import { useMemo, type RefObject } from "react";
 import { plural, type Command, type DemoOrder, type DemoRoute, type DemoState } from "./model";
 import { CopyTrackingLink } from "./copy-tracking-link";
+import { SendTrackingWhatsApp } from "./send-tracking-whatsapp";
 import { RoutesMap, type MapCourier, type MapStop } from "./routes-map";
 import { clockTime } from "./deadlines";
 import { DeadlineButton } from "./deadline-view";
@@ -30,6 +31,8 @@ export type RouteActions = {
   onIssues: () => void;
   /** Real data: "Conversar" with the route's courier (opens over this screen). */
   onChat?: (shiftId: string) => void;
+  /** Real data: the store's name, for the tracking link sent from its own WhatsApp. */
+  restaurantName?: string;
 };
 
 /**
@@ -126,7 +129,7 @@ const hints = {
 };
 
 function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelease, onEdit, onCancelRoute, onCourierView,
-  onDeadline, onCommand, onIssues, onChat }: RouteActions & { route: DemoRoute; state: DemoState; now: number; highlighted: boolean }) {
+  onDeadline, onCommand, onIssues, onChat, restaurantName }: RouteActions & { route: DemoRoute; state: DemoState; now: number; highlighted: boolean }) {
   const courier = state.couriers.find(c => c.id === r.courierId);
   const stops = r.orderIds.map(id => state.orders.find(o => o.id === id)!).filter(Boolean);
   const views = stops.map(o => ({ o, view: stopView(state, r.id, o) }));
@@ -167,7 +170,7 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
       {r.status === "RETURNING" && <p className="ops-tracker-returning">Voltando para a loja</p>}
       <ol className="ops-tracker-stops">
         {views.map(({ o, view }) => <Stop key={o.id} route={r} order={o} view={view} now={now} onIssues={onIssues}
-          onDeadline={onDeadline} onCommand={onCommand} live={!!onCancelRoute}
+          onDeadline={onDeadline} onCommand={onCommand} live={!!onCancelRoute} restaurantName={restaurantName}
           deliveredAt={state.deliveredAt?.[`${r.id}:${o.id}`]} />)}
       </ol>
       <p className={`ops-route-hint ${preparing ? waitingRelease ? "ops-pickup-waiting" : "ops-pickup-ready" : ""}`}>{hint}</p>
@@ -182,8 +185,8 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
   );
 }
 
-function Stop({ route, order: o, view, now, onIssues, onDeadline, onCommand, live, deliveredAt }: {
-  route: DemoRoute; order: DemoOrder; view: ReturnType<typeof stopView>; now: number; live: boolean;
+function Stop({ route, order: o, view, now, onIssues, onDeadline, onCommand, live, deliveredAt, restaurantName }: {
+  route: DemoRoute; order: DemoOrder; view: ReturnType<typeof stopView>; now: number; live: boolean; restaurantName?: string;
   onIssues: () => void; onDeadline?: (id: string) => void; onCommand: RouteActions["onCommand"];
   /** Real data: when it was delivered on this route. */
   deliveredAt?: number;
@@ -209,8 +212,10 @@ function Stop({ route, order: o, view, now, onIssues, onDeadline, onCommand, liv
         {o.farMeters !== undefined && <span className="ops-route-far">! Entregue a {distanceLabel(o.farMeters)} do endereço</span>}
         <IfoodProgressLine progress={o.ifood} />
         {failed && <button type="button" className="ops-tracker-decide" onClick={onIssues}>Decidir ocorrência #{o.reference}</button>}
-        {!view?.settled && !preparing && <span className="ops-tracker-link">
-          <CopyTrackingLink token={o.trackingToken} reference={o.reference} className="ops-link-button" /></span>}
+        {/* The store's WhatsApp works from the assembly on (the order left the list); the copy, on the street. */}
+        {!view?.settled && (restaurantName || !preparing) && <span className="ops-tracker-link">
+          {restaurantName && <SendTrackingWhatsApp order={o} restaurantName={restaurantName} variant="text" />}
+          {!preparing && <CopyTrackingLink token={o.trackingToken} reference={o.reference} className="ops-link-button" />}</span>}
         {route.status === "ON_ROUTE" && !view?.settled && deliveryEligible(o.delivery) && <details className="ops-route-cancel">
           <summary>Mais ações · #{o.reference}</summary>
           <button type="button" onClick={() => void onCommand({ type: "delivery-cancel", routeId: route.id, orderId: o.id,

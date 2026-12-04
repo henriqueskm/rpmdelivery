@@ -17,6 +17,12 @@ test("mensagens de saída e de próxima entrega levam loja e link", () => {
     `Olá! Seu pedido de Pizzaria Boa saiu para entrega. Acompanhe por aqui: ${url}`);
   assert.match(trackingMessage("NEXT", "Pizzaria Boa", url), /^Olá! Você é a próxima entrega de Pizzaria Boa\. .+ Acompanhe: https:/);
   assert.throws(() => trackingMessage("STARTED", "   ", url));
+  // From the store's own WhatsApp, at any moment of the order.
+  const share = trackingMessage("SHARE", "  Pizzaria   Boa ", url).split("\n");
+  assert.equal(share[0], "Olá! Acompanhe seu pedido de *Pizzaria Boa* por este link:");
+  assert.equal(share[1], url);
+  assert.match(share.join("\n"), /ver o entregador no mapa/);
+  assert.match(share.at(-1)!, /^Toque em \*Avisar sobre minha entrega\* e permita as notificações/);
 });
 
 test("wa.me recebe o telefone salvo sem + e o texto codificado", () => {
