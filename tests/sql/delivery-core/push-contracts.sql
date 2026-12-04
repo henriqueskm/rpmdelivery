@@ -138,11 +138,13 @@ select core_test.check('sent pushes are final',
 -- "Está chegando", delivered, and a browser that is gone
 -- ---------------------------------------------------------
 select core_test.as_actor(21,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(jsonb_build_object(
- 'latitude',-23.0108,'longitude',-46.8304,'accuracy',8,'recordedAt',clock_timestamp()+interval '1 second'))))$s$,core_test.s('route_p')));
+ 'latitude',-23.0127,'longitude',-46.8300,'accuracy',8,'recordedAt',clock_timestamp()+interval '1 second'))))$s$,core_test.s('route_p')));
 select core_test.as_actor(21,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(jsonb_build_object(
- 'latitude',-23.0102,'longitude',-46.8301,'accuracy',8,'recordedAt',clock_timestamp()+interval '2 seconds'))))$s$,core_test.s('route_p')));
+ 'latitude',-23.0118,'longitude',-46.8300,'accuracy',8,'recordedAt',clock_timestamp()+interval '2 seconds'))))$s$,core_test.s('route_p')));
 select core_test.check('within 500 m of the next customer: "está chegando", once',
  core_test.pushes('p1')='COURIER_NEARBY:PENDING,NEXT_DELIVERY:SENT,TRACKING_LINK:FAILED:SUPERSEDED');
+select core_test.check('200 m away has not arrived yet',
+ (select arrived_at is null from public.deliveries where id=core_test.s('p1')));
 select core_test.check('the others are not told',position('COURIER_NEARBY' in core_test.pushes('p2'))=0);
 select core_test.check('the same moment queues the WhatsApp "está chegando" to the customer, once',
  (select count(*)=1 and bool_and(n.status='PENDING' and n.destination=o.customer_phone and n.provider='meta_cloud')
@@ -152,9 +154,35 @@ select core_test.check('the same moment queues the WhatsApp "está chegando" to 
 select core_test.check('no WhatsApp "chegando" for the stops that are not next',
  not exists (select 1 from public.delivery_notifications where channel='WHATSAPP' and type='COURIER_NEARBY'
   and delivery_id in (core_test.s('p2'),core_test.s('p3'))));
+
+-- "O entregador chegou" by GPS (migration 20261222120100): within 100 m, accurate, recent.
+select core_test.as_actor(21,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(jsonb_build_object(
+ 'latitude',-23.0102,'longitude',-46.8301,'accuracy',80,'recordedAt',clock_timestamp()+interval '3 seconds'))))$s$,core_test.s('route_p')));
+select core_test.check('a weak GPS point at the door does not count',
+ (select arrived_at is null from public.deliveries where id=core_test.s('p1')));
+insert into public.courier_locations (courier_id, route_id, latitude, longitude, accuracy, recorded_at)
+ values (core_test.id(221), core_test.s('route_p'), -23.0102, -46.8301, 8, clock_timestamp()-interval '3 minutes');
+select core_test.check('an old point sent late does not count',
+ (select arrived_at is null from public.deliveries where id=core_test.s('p1')));
+select core_test.as_actor(21,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(jsonb_build_object(
+ 'latitude',-23.0102,'longitude',-46.8301,'accuracy',8,'recordedAt',clock_timestamp()+interval '4 seconds'))))$s$,core_test.s('route_p')));
+select core_test.check('at the door: arrived by GPS, and "chegou" replaces the "chegando" not sent yet',
+ (select arrived_at is not null and arrival_source='GPS' from public.deliveries where id=core_test.s('p1'))
+ and core_test.pushes('p1')='COURIER_ARRIVED:PENDING,COURIER_NEARBY:FAILED:SUPERSEDED,NEXT_DELIVERY:SENT,TRACKING_LINK:FAILED:SUPERSEDED'
+ and core_test.public_view('p1')->>'arrivedAt' is not null);
+select set_config('core.p1_arrived',(select arrived_at::text from public.deliveries where id=core_test.s('p1')),false);
+select core_test.as_actor(21,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(jsonb_build_object(
+ 'latitude',-23.0101,'longitude',-46.8300,'accuracy',8,'recordedAt',clock_timestamp()+interval '5 seconds'))))$s$,core_test.s('route_p')));
+select core_test.check('more points at the door: the same arrival, and "chegando" no longer cancels "chegou"',
+ (select arrived_at=current_setting('core.p1_arrived')::timestamptz from public.deliveries where id=core_test.s('p1'))
+ and core_test.pushes('p1')='COURIER_ARRIVED:PENDING,COURIER_NEARBY:FAILED:SUPERSEDED,NEXT_DELIVERY:SENT,TRACKING_LINK:FAILED:SUPERSEDED');
+select core_test.check('only the next stop arrives; an order from the panel queues nothing for iFood',
+ (select bool_and(arrived_at is null) from public.deliveries where id in (core_test.s('p2'),core_test.s('p3')))
+ and not exists (select 1 from private.ifood_order_actions where delivery_id=core_test.s('p1')));
 select core_test.as_actor(21,format($s$select public.complete_delivery(core_test.id(9991),%L,%L)$s$,core_test.s('route_p'),core_test.s('p1')));
-select core_test.check('delivered: "entregue" replaces the "chegando" nobody picked up',
- core_test.pushes('p1')='COURIER_NEARBY:FAILED:SUPERSEDED,DELIVERY_COMPLETED:PENDING,NEXT_DELIVERY:SENT,TRACKING_LINK:FAILED:SUPERSEDED');
+select core_test.check('delivered: "entregue" replaces the "chegou" nobody picked up; the arrival stays recorded',
+ core_test.pushes('p1')='COURIER_ARRIVED:FAILED:SUPERSEDED,COURIER_NEARBY:FAILED:SUPERSEDED,DELIVERY_COMPLETED:PENDING,NEXT_DELIVERY:SENT,TRACKING_LINK:FAILED:SUPERSEDED'
+ and (select arrived_at is not null from public.deliveries where id=core_test.s('p1')));
 select core_test.check('the new next customer hears it',
  core_test.pushes('p2')='NEXT_DELIVERY:PENDING,TRACKING_LINK:SENT');
 select core_test.check('but no WhatsApp "você é o próximo" any more (migration 20261209120000)',
@@ -183,7 +211,7 @@ select core_test.check('a push with no browser left is closed, not sent',
 
 -- WhatsApp "chegando" for p2: claimed with the link data, and dropped when late.
 select core_test.as_actor(21,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(jsonb_build_object(
- 'latitude',-23.0195,'longitude',-46.8497,'accuracy',8,'recordedAt',clock_timestamp()+interval '3 seconds'))))$s$,core_test.s('route_p')));
+ 'latitude',-23.0195,'longitude',-46.8497,'accuracy',8,'recordedAt',clock_timestamp()+interval '6 seconds'))))$s$,core_test.s('route_p')));
 set role service_role;
 select set_config('core.wa_claim',public.claim_route_notifications(core_test.id(21),core_test.s('route_p'))::text,false);
 reset role;

@@ -78,7 +78,7 @@ Migration `20261211120000_ifood_status.sql`. O iFood acompanha a entrega própri
 | 2 | `goingToOrigin` | logo depois do 1 |
 | 3 | `arrivedAtOrigin` | logo depois do 2 (o motoboy está na loja) |
 | 4 | `dispatch` | logo depois do 3: saiu para entregar |
-| 5 | `arrivedAtDestination` | o motoboy registra a parada na porta do cliente (entregue ou não) |
+| 5 | `arrivedAtDestination` | o motoboy chega na porta do cliente: GPS a 100 m ou "Cheguei no cliente" no app (migration `20261222120100`); sem isso, quando ele registra a parada (entregue ou não) |
 
 - **Por que tudo na saída:** o iFood **não tem como trocar o motoboy** de um pedido; um segundo `assignDriver` responde 409. Antes de **Iniciar rota**, a loja ainda pode desfazer a liberação ou trocar o motoboy, então avisar antes poderia mostrar ao cliente o motoboy errado. Na saída, a rota está fechada e o motoboy está na loja.
 - **Fila no banco** (`private.ifood_order_actions`): os passos são gravados na mesma transação da rota, uma linha por pedido e passo. Nenhum passo se repete, e o passo seguinte só sai depois que o iFood aceitou o anterior.

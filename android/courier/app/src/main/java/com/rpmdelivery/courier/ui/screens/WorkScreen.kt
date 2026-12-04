@@ -247,6 +247,7 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
         // Each swipe carries where the phone is: the server compares it with the address or the store.
         complete = { route, stop -> work.completeDelivery(route, stop, CurrentPosition.read(context)) },
         openCode = work::openDeliveryCode,
+        arrived = work::markArrived,
         fail = work::reportFailure,
         // "Cheguei" asks the GPS now when there is no recent reading: without a position the server refuses it.
         arrive = { route -> work.arriveAtStore(route) { CurrentPosition.fresh(context) } },
@@ -555,6 +556,8 @@ class WorkActions(
     val complete: (CourierRoute, Stop) -> Unit,
     /** An iFood stop that asked for the customer's code: opens the code card instead of "Entregue". */
     val openCode: (Stop) -> Unit = {},
+    /** "Cheguei no cliente": the customer and iFood hear the courier is at the door. */
+    val arrived: (CourierRoute, Stop) -> Unit = { _, _ -> },
     val fail: (CourierRoute, Stop, FailureReason, String) -> Unit,
     val arrive: (CourierRoute) -> Unit,
     /** Approved shift, on the way: "Cheguei na loja" puts the courier in line. */
@@ -1120,6 +1123,8 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                                     Text("Ver a rota inteira no Google Maps")
                                 }
                             }
+                            // At the door: the GPS usually says it alone; "Cheguei" covers a wrong pin or a weak signal.
+                            if (next.arrivalKnown) ArrivedAtDoor(next.arrivedAt != null, busy) { actions.arrived(route, next) }
                             // The swipe is the confirmation: no extra dialog between the courier and the next stop.
                             // iFood asked for the customer's code: the code card takes its place, same size and spot.
                             if (next.codeRequired) DeliveryCodeButton(busy) { actions.openCode(next) }
@@ -1213,6 +1218,26 @@ private fun RouteProgress(route: CourierRoute) {
 }
 
 /** In the place of the "Entregue" swipe, as tall and as green: a correct code marks the stop delivered. */
+@Composable
+private fun ArrivedAtDoor(arrived: Boolean, busy: Boolean, onClick: () -> Unit) {
+    if (arrived) {
+        // Same height as the button it replaces: the swipe below does not jump.
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("arrived-at-door")
+            .background(SoftGreen, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("✓", color = Green, fontWeight = FontWeight.Bold)
+            Text("O cliente já sabe que você chegou.", style = MaterialTheme.typography.bodyMedium, color = Green,
+                fontWeight = FontWeight.SemiBold)
+        }
+    } else {
+        OutlinedButton(onClick = onClick, enabled = !busy, shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Cheguei no cliente", fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
 @Composable
 private fun DeliveryCodeButton(busy: Boolean, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = !busy, shape = RoundedCornerShape(16.dp),

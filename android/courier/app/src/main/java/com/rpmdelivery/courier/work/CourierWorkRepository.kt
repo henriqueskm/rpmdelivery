@@ -44,6 +44,11 @@ interface CourierWorkRepository {
      * No answer from iFood or the internet: IFOOD_UNAVAILABLE (nothing changed, try again).
      */
     suspend fun verifyDeliveryCode(requestId: String, deliveryId: String, code: String, position: GpsPoint? = null)
+    /**
+     * "Cheguei": the courier is at the next customer's door. The customer's page says so, their browser
+     * hears it and iFood gets the arrival. Repeating it is harmless. Not the next stop: RPM_DELIVERY_STATE.
+     */
+    suspend fun markArrived(routeId: String, deliveryId: String): Unit = throw WorkProblem(WorkCopy.GENERIC)
     /** More than 300 m from the store: refused with RPM_FAR_FROM_STORE. */
     suspend fun arriveAtStore(routeId: String, position: GpsPoint? = null)
     /**
@@ -228,6 +233,9 @@ class SupabaseCourierWork(
         if (point == null) return
         put("p_latitude", point.latitude); put("p_longitude", point.longitude)
         point.accuracy?.let { put("p_accuracy", it) }
+    }
+    override suspend fun markArrived(routeId: String, deliveryId: String) {
+        rpc("mark_arrived_at_customer", buildJsonObject { put("p_route_id", routeId); put("p_delivery_id", deliveryId) })
     }
     override suspend fun reportFailure(requestId: String, routeId: String, deliveryId: String, reason: FailureReason, notes: String) {
         rpc("report_delivery_failure", buildJsonObject {

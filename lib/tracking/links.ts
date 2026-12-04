@@ -39,7 +39,7 @@ function shareMessage(store: string, url: string) {
     "• saber em que etapa está o seu pedido",
     "• falar com o entregador pelo chat quando ele sair",
     "",
-    "Toque em *Avisar sobre minha entrega* e permita as notificações: avisamos quando o pedido sair, quando for a sua vez e quando o entregador estiver chegando, mesmo com a página fechada.",
+    "Toque em *Avisar sobre minha entrega* e permita as notificações: avisamos quando o pedido sair, quando for a sua vez e quando o entregador chegar, mesmo com a página fechada.",
   ].join("\n");
 }
 

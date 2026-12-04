@@ -11,8 +11,8 @@ import androidx.core.content.edit
  */
 data class ReleaseNotes(val version: String, val items: List<Pair<String, String>>)
 
-val RELEASE_NOTES = ReleaseNotes("1.0.10", listOf(
-    "Localização com internet fraca" to "A localização liga na hora em que você inicia a rota, mesmo sem internet, e os pontos vão quando a conexão volta. Se o celular bloquear, um aviso pede para abrir o app.",
+val RELEASE_NOTES = ReleaseNotes("1.0.11", listOf(
+    "Cheguei no cliente" to "Ao chegar na porta do cliente, ele recebe o aviso \"O entregador chegou!\" sozinho, pela localização. Se o aviso não for (pino errado ou GPS fraco), toque em \"Cheguei no cliente\".",
 ))
 
 /**

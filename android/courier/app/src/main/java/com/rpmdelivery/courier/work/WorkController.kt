@@ -480,6 +480,16 @@ class WorkController(
             notifyCustomers(route.routeId)
         }
 
+    /** "Cheguei" at the next customer's door, when the GPS did not see it (wrong pin, weak signal). */
+    fun markArrived(route: CourierRoute, stop: Stop) {
+        if (stop.arrivedAt != null || !stop.arrivalKnown) return
+        act("Cliente avisado que você chegou.") {
+            repository.markArrived(route.routeId, stop.deliveryId)
+            // "O entregador chegou" to the customer's browser now, not at the next dispatch.
+            notifyCustomers(route.routeId)
+        }
+    }
+
     private var farContext: Triple<CourierRoute, Stop, GpsPoint?>? = null
     /** "Confirmar mesmo assim": the same request, now accepted far away and flagged for the store. */
     fun confirmFarDelivery() {

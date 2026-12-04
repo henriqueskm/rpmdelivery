@@ -112,15 +112,21 @@ select core_test.check('board: A is on the way for iFood (step 4), nothing waiti
 -- ---------------------------------------------------------
 -- At the customer's door
 -- ---------------------------------------------------------
-select core_test.as_actor(71,format($s$select public.complete_delivery(core_test.id(9932),%L,%L,-23.0148,-46.8389,8)$s$,
+-- "Cheguei" (migration 20261222120100): iFood hears it at the door, before the delivery.
+select core_test.as_actor(71,format($s$select public.mark_arrived_at_customer(%L,%L)$s$,
  core_test.s('route_i'),core_test.s('ia')));
 set role service_role;
 select set_config('core.ic5',public.claim_ifood_actions(core_test.id(70),core_test.id(111))::text,false);
 reset role;
-select core_test.check('delivered at the door: arrivedAtDestination for A',
+select core_test.check('arrived at the door: arrivedAtDestination for A, before the delivery',
  jsonb_array_length(current_setting('core.ic5')::jsonb)=1
  and current_setting('core.ic5')::jsonb->0->>'action'='arrivedAtDestination'
- and current_setting('core.ic5')::jsonb->0->>'orderId'='ifood-a');
+ and current_setting('core.ic5')::jsonb->0->>'orderId'='ifood-a'
+ and (select status='NEXT' from public.deliveries where id=core_test.s('ia')));
+select core_test.as_actor(71,format($s$select public.complete_delivery(core_test.id(9932),%L,%L,-23.0148,-46.8389,8)$s$,
+ core_test.s('route_i'),core_test.s('ia')));
+select core_test.check('delivered afterwards: step 5 is not queued twice',
+ (select count(*)=1 from private.ifood_order_actions where delivery_id=core_test.s('ia') and action='arrivedAtDestination'));
 
 -- A step reserved by a call that died is free again after 2 minutes; one waiting 6 hours is given up.
 update private.ifood_order_actions set claimed_until=clock_timestamp()-interval '1 second'

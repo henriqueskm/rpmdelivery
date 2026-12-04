@@ -82,6 +82,7 @@ const COPY: Record<string, (store: string, message: string) => { title: string; 
   TRACKING_LINK: store => ({ title: "Seu pedido saiu para entrega", body: `${store}: acompanhe o entregador pelo mapa.` }),
   NEXT_DELIVERY: store => ({ title: "Você é o próximo!", body: `O entregador de ${store} está indo até você agora.` }),
   COURIER_NEARBY: store => ({ title: "Seu pedido está chegando!", body: `O entregador de ${store} está quase aí. Vá recebê-lo na porta.` }),
+  COURIER_ARRIVED: store => ({ title: "O entregador chegou!", body: `O entregador de ${store} está no seu endereço. Vá recebê-lo na porta.` }),
   DELIVERY_COMPLETED: store => ({ title: "Pedido entregue", body: `Bom apetite! Obrigado por pedir em ${store}.` }),
   COURIER_MESSAGE: (store, message) => ({ title: `Entregador de ${store}`,
     body: message || "Mandou uma mensagem. Toque para ver." }),
