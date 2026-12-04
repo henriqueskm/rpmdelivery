@@ -22,8 +22,12 @@ export type Tracking = {
   /** Courier to this customer's pin: rounded up to 500 m before the turn, to 50 m on it. */
   distanceMeters: number | null;
   destination: TrackingPoint | null;
+  /** The store's pin while the order is still coming: the map shows from the kitchen on. */
+  store: TrackingPoint | null;
   startedAt: string | null;
   deliveredAt: string | null;
+  /** The store's promise for this order (ordered at + promised minutes), when it has one. */
+  promisedAt: string | null;
   /** The chat with the courier: null for an iFood order, or before the order leaves with nothing said. */
   chat: TrackingChatSummary | null;
 };
@@ -72,8 +76,10 @@ export function parseTracking(value: unknown): Tracking | null {
       ? { ...area, radiusMeters: radius, recordedAt: areaAt } : null,
     distanceMeters: typeof distance === "number" && Number.isFinite(distance) && distance >= 0 ? Math.round(distance) : null,
     destination: point(item.destination),
+    store: point(item.storeLocation),
     startedAt: text(item.startedAt),
     deliveredAt: text(item.deliveredAt),
+    promisedAt: text(item.promisedAt),
     chat: parseChatSummary(item.chat),
   };
 }
@@ -87,7 +93,7 @@ export type TrackingView = {
   showMap: boolean;
 };
 
-export const TRACKING_STEPS = ["Saiu da loja", "Em rota", "Você é o próximo", "Entregue"] as const;
+export const TRACKING_STEPS = ["Em preparo", "A caminho", "Você é o próximo", "Entregue"] as const;
 
 const ISSUE_DETAIL: Record<string, string> = {
   CUSTOMER_NOT_FOUND: "O entregador não encontrou você no endereço.",
@@ -118,15 +124,19 @@ export function isArriving(tracking: Tracking) {
   return tracking.status === "NEXT" && tracking.distanceMeters !== null && tracking.distanceMeters <= ARRIVING_METERS;
 }
 
+/** The store and the customer's address together say where it comes from and where it goes; one alone says nothing. */
+function hasPins(tracking: Tracking) {
+  return tracking.store !== null && tracking.destination !== null;
+}
+
 export function trackingView(tracking: Tracking): TrackingView {
   const store = tracking.restaurantName;
   switch (tracking.status) {
     case "PREPARING":
-      return { tone: "waiting", step: null, showMap: false, title: "Pedido em preparo",
+      return { tone: "waiting", step: 0, showMap: hasPins(tracking), title: "Pedido em preparo",
         detail: `O pedido ainda não saiu de ${store}.` };
     case "ON_ROUTE":
-      // The map only once there is an area to show: the customer's own pin alone says nothing.
-      return { tone: "moving", step: 1, showMap: tracking.courierArea !== null, title: "Seu pedido está a caminho",
+      return { tone: "moving", step: 1, showMap: tracking.courierArea !== null || hasPins(tracking), title: "Seu pedido está a caminho",
         detail: tracking.stopsBefore
           ? "O entregador está fazendo outra entrega antes da sua."
           : "O entregador já está na rua com o seu pedido." };
@@ -148,6 +158,24 @@ export function trackingView(tracking: Tracking): TrackingView {
       return { tone: "stopped", step: null, showMap: false, title: "Entrega cancelada",
         detail: `Fale com ${store} se tiver alguma dúvida.` };
   }
+}
+
+export type TrackingTime = { label: string; time: string; late: boolean };
+
+/**
+ * The big time under the steps: when it was delivered, or the store's promise while it is still coming
+ * ("Passou da previsão" once that time is gone, never a made-up new one). Nothing off the happy path.
+ */
+export function trackingTime(tracking: Tracking, now: number, timeZone?: string): TrackingTime | null {
+  if (tracking.status === "DELIVERED") {
+    const time = clockTime(tracking.deliveredAt, timeZone);
+    return time ? { label: "Entregue às", time, late: false } : null;
+  }
+  if (tracking.status !== "PREPARING" && tracking.status !== "ON_ROUTE" && tracking.status !== "NEXT") return null;
+  const time = clockTime(tracking.promisedAt, timeZone);
+  if (!time) return null;
+  const late = new Date(tracking.promisedAt!).getTime() < now;
+  return late ? { label: "Passou da previsão de", time, late } : { label: "Previsão de entrega até", time, late };
 }
 
 /** Seconds until the next refresh, or null when nothing else will change. */

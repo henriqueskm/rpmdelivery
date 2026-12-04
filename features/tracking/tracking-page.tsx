@@ -1,7 +1,8 @@
 "use client";
+import { useSyncExternalStore } from "react";
 import { Brand } from "@/components/brand";
 import {
-  TRACKING_STEPS, clockTime, refreshSeconds, stopsBeforeText, trackingView, type Tracking,
+  TRACKING_STEPS, clockTime, refreshSeconds, stopsBeforeText, trackingTime, trackingView, type Tracking,
 } from "@/lib/tracking/view";
 import { TrackingChat } from "./tracking-chat";
 import { TrackingMap } from "./tracking-map";
@@ -44,14 +45,15 @@ function TrackingDetails({ token, tracking, offline }: { token: string; tracking
       <section className={`tracking-card tone-${view.tone}`} aria-live="polite">
         <span className="eyebrow tracking-store">Pedido de {tracking.restaurantName}</span>
         <h1>{view.title}</h1>
-        <p>{view.detail}</p>
-        {stops && <p className="tracking-chip">{stops}</p>}
+        {view.step !== null && <TrackingSteps tracking={tracking} current={view.step} />}
+        <TrackingTimeLine tracking={tracking} />
+        {/* The count says it shorter than the sentence: one or the other, not both. */}
+        {stops ? <p className="tracking-chip">{stops}</p> : <p>{view.detail}</p>}
       </section>
+      {view.showMap && <TrackingMap courier={tracking.courier} courierArea={tracking.courierArea}
+        destination={tracking.destination} store={tracking.store} distanceMeters={tracking.distanceMeters} />}
       {tracking.chat && <TrackingChat token={token} summary={tracking.chat} />}
       <TrackingMascot token={token} tracking={tracking} live={live} />
-      {view.showMap && <TrackingMap courier={tracking.courier} courierArea={tracking.courierArea}
-        destination={tracking.destination} distanceMeters={tracking.distanceMeters} />}
-      {view.step !== null && <TrackingSteps tracking={tracking} current={view.step} />}
       {offline && <p className="notice error tracking-offline" role="status">Sem conexão. Tentando atualizar…</p>}
       <footer className="tracking-footer">
         {live ? "Esta página se atualiza sozinha." : "Acompanhamento encerrado."}
@@ -60,20 +62,19 @@ function TrackingDetails({ token, tracking, offline }: { token: string; tracking
   );
 }
 
+/** The steps as pictures, the current one larger (the title above already says it in words). */
 function TrackingSteps({ tracking, current }: { tracking: Tracking; current: number }) {
   const delivered = tracking.status === "DELIVERED";
-  const times = [clockTime(tracking.startedAt), null, null, clockTime(tracking.deliveredAt)];
   return (
     <ol className="tracking-steps" aria-label="Etapas da entrega">
       {TRACKING_STEPS.map((label, index) => {
         const state = index < current || delivered ? "done" : index === current ? "current" : "pending";
         return (
           <li key={label} data-state={state} aria-current={state === "current" ? "step" : undefined}>
-            <span className="step-dot" aria-hidden="true">{state === "done" ? "✓" : ""}</span>
-            <span className="step-label">
-              {label}
-              {times[index] && <span className="step-time">às {times[index]}</span>}
-              <span className="tracking-sr-only">{state === "done" ? " (concluído)" : state === "current" ? " (agora)" : ""}</span>
+            {index > 0 && <span className="step-bar" aria-hidden="true" />}
+            <span className="step-icon" title={label} aria-hidden="true">{STEP_ICONS[index]}</span>
+            <span className="tracking-sr-only">
+              {label}{state === "done" ? " (concluído)" : state === "current" ? " (agora)" : ""}
             </span>
           </li>
         );
@@ -81,3 +82,40 @@ function TrackingSteps({ tracking, current }: { tracking: Tracking; current: num
     </ol>
   );
 }
+
+// The promise moves on its own (it becomes "passou da previsão"): the clock, read every 30 s.
+function subscribeClock(onChange: () => void) {
+  const timer = window.setInterval(onChange, 30_000);
+  return () => window.clearInterval(timer);
+}
+const readClock = () => Math.floor(Date.now() / 30_000) * 30_000;
+
+function TrackingTimeLine({ tracking }: { tracking: Tracking }) {
+  const now = useSyncExternalStore(subscribeClock, readClock, () => 0);
+  const time = now ? trackingTime(tracking, now) : null;
+  const left = tracking.status !== "PREPARING" && tracking.status !== "DELIVERED" ? clockTime(tracking.startedAt) : null;
+  if (!time && !left) return null;
+  return (
+    <div className="tracking-time">
+      {time && <p className={time.late ? "tracking-time-main is-late" : "tracking-time-main"}>
+        <span>{time.label}</span> <strong>{time.time}</strong>
+      </p>}
+      {left && <p className="tracking-time-left">Saiu da loja às {left}</p>}
+    </div>
+  );
+}
+
+const ICON = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.9,
+  strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+const STEP_ICONS = [
+  // A pot with steam: in the kitchen.
+  <svg key="preparo" {...ICON}><path d="M5 11h14v3.5a5.5 5.5 0 0 1-5.5 5.5h-3A5.5 5.5 0 0 1 5 14.5z" /><path d="M3 11h18" /><path d="M9.5 7.5c0-1.2 1-1.6 1-3M14 7.5c0-1.2 1-1.6 1-3" /></svg>,
+  // The same rider as on the map and in the speech bubble.
+  // eslint-disable-next-line @next/next/no-img-element -- a small static picture, no optimizer needed
+  <img key="caminho" className="step-rider" src="/courier/rider-96.webp" alt="" width={40} height={41} decoding="async" />,
+  // The customer's house.
+  <svg key="proximo" {...ICON}><path d="M4 11.5 12 4.5l8 7" /><path d="M6 10v9.5h12V10" /><path d="M10 19.5V15h4v4.5" /></svg>,
+  // The bag, checked.
+  <svg key="entregue" {...ICON}><path d="M5 8.5h14l-1.2 11H6.2z" /><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5" /><path d="m9.3 14 2 2 3.6-4" /></svg>,
+];

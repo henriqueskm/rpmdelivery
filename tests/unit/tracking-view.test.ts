@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  clockTime, distanceText, parseTracking, refreshSeconds, stopsBeforeText, trackingView,
+  clockTime, distanceText, parseTracking, refreshSeconds, stopsBeforeText, trackingTime, trackingView,
 } from "../../lib/tracking/view.ts";
 import {
   MAX_GLIDE_METERS, distanceMeters, glideMs, pointAlong, pointsBounds, publicMapToken,
@@ -26,7 +26,9 @@ test("área aproximada e distância só passam quando bem formadas", () => {
 });
 
 test("resposta do get_tracking é validada antes de virar tela", () => {
-  assert.deepEqual(parseTracking(base), { ...base, stopsBefore: 2, chat: null });
+  assert.deepEqual(parseTracking(base), { ...base, stopsBefore: 2, promisedAt: null, store: null, chat: null });
+  assert.deepEqual(parseTracking({ ...base, storeLocation: { latitude: -23.01, longitude: -46.83 } })?.store,
+    { latitude: -23.01, longitude: -46.83 });
   for (const bad of [null, [], "x", { ...base, status: "LOST" }, { ...base, restaurantName: "" }])
     assert.equal(parseTracking(bad), null);
   const odd = parseTracking({ ...base, stopsBefore: -1, courier: { latitude: 91, longitude: 0, recordedAt: "x" },
@@ -44,7 +46,7 @@ test("cada status tem título, etapa e mapa quando é o próximo ou já há áre
   const parsed = parseTracking(base)!;
   const view = (status: string, extra = {}) => trackingView({ ...parsed, ...extra, status } as typeof parsed);
   assert.deepEqual([view("PREPARING").step, view("ON_ROUTE").step, view("NEXT").step, view("DELIVERED").step],
-    [null, 1, 2, 3]);
+    [0, 1, 2, 3]);
   assert.equal(view("NEXT").title, "Você é o próximo!");
   assert.equal(view("NEXT", { distanceMeters: 650 }).title, "Você é o próximo!");
   assert.equal(view("NEXT", { distanceMeters: 500 }).title, "Seu pedido está chegando!");
@@ -53,6 +55,11 @@ test("cada status tem título, etapa e mapa quando é o próximo ou já há áre
   assert.deepEqual(["PREPARING", "ON_ROUTE", "ATTEMPT_FAILED", "RETURNING_TO_STORE", "DELIVERED", "CANCELLED"]
     .map(status => view(status).showMap), [false, false, false, false, false, false]);
   assert.equal(view("NEXT").showMap, true);
+  // From the kitchen on: the store and the customer's pin together; one alone says nothing.
+  const pins = { store: { latitude: -23.01, longitude: -46.83 }, destination: { latitude: -23.02, longitude: -46.84 } };
+  assert.deepEqual([view("PREPARING", pins).showMap, view("ON_ROUTE", pins).showMap, view("DELIVERED", pins).showMap],
+    [true, true, false]);
+  assert.equal(view("PREPARING", { store: pins.store }).showMap, false);
   assert.equal(view("ON_ROUTE", { courierArea: area }).showMap, true);
   assert.match(view("ON_ROUTE").detail, /outra entrega/);
   assert.match(view("ON_ROUTE", { stopsBefore: 0 }).detail, /já está na rua/);
@@ -69,6 +76,20 @@ test("contagem de entregas antes, atualização e horário", () => {
   assert.equal(clockTime("2026-11-13T22:40:00Z", "America/Sao_Paulo"), "19:40");
   assert.equal(clockTime("x"), null);
   assert.equal(clockTime(null), null);
+});
+
+test("horário grande: previsão da loja, previsão passada ou hora da entrega", () => {
+  const parsed = parseTracking({ ...base, promisedAt: "2026-11-13T22:51:00Z" })!;
+  const at = (status: string, now: string, extra = {}) =>
+    trackingTime({ ...parsed, ...extra, status } as typeof parsed, Date.parse(now), "America/Sao_Paulo");
+  assert.equal(parsed.promisedAt, "2026-11-13T22:51:00Z");
+  for (const status of ["PREPARING", "ON_ROUTE", "NEXT"])
+    assert.deepEqual(at(status, "2026-11-13T22:45:00Z"), { label: "Previsão de entrega até", time: "19:51", late: false });
+  assert.deepEqual(at("NEXT", "2026-11-13T22:52:00Z"), { label: "Passou da previsão de", time: "19:51", late: true });
+  assert.deepEqual(at("DELIVERED", "2026-11-13T23:30:00Z", { deliveredAt: "2026-11-13T22:58:00Z" }),
+    { label: "Entregue às", time: "19:58", late: false });
+  for (const status of ["ATTEMPT_FAILED", "RETURNING_TO_STORE", "CANCELLED"]) assert.equal(at(status, "2026-11-13T22:45:00Z"), null);
+  assert.equal(at("ON_ROUTE", "2026-11-13T22:45:00Z", { promisedAt: null }), null);
 });
 
 test("mapa usa só token público", () => {

@@ -39,6 +39,12 @@ end;$$;
 reset role;
 select core_test.check('assigned order is still preparing for the customer',
  core_test.public_view('t1')->>'status'='PREPARING' and core_test.public_view('t1')->>'startedAt' is null);
+select core_test.check('while preparing the map has the customer''s own pin and the store''s',
+ (core_test.public_view('t2')->'destination'->>'latitude')::numeric=-23.55
+ and core_test.public_view('t1')->'destination'='null'::jsonb
+ and core_test.public_view('t2')->'storeLocation'=(select case when r.latitude is null then 'null'::jsonb
+   else jsonb_build_object('latitude',r.latitude,'longitude',r.longitude) end
+   from public.restaurants r where r.id=core_test.id(101)));
 select core_test.act(1);
 set role authenticated;
 select public.release_route_pickup(core_test.id(101),core_test.s('route_w3'),1);
@@ -98,7 +104,8 @@ reset role;
 select core_test.check('failed attempt shows the reason, never the courier note',
  core_test.public_view('t2')->>'status'='ATTEMPT_FAILED' and core_test.public_view('t2')->>'issueReason'='OTHER'
  and position('interfone' in core_test.public_view('t2')::text)=0
- and core_test.public_view('t2')->'destination'='null'::jsonb);
+ and core_test.public_view('t2')->'destination'='null'::jsonb
+ and core_test.public_view('t2')->'storeLocation'='null'::jsonb);
 select core_test.act(2);
 set role authenticated;
 select public.decide_delivery_failure(core_test.id(101),core_test.s('t2'),'RETRY');
@@ -113,7 +120,11 @@ select core_test.check('retried stop goes after the remaining first attempts',
 -- ---------------------------------------------------------
 select core_test.check('answer carries only the public fields',
  (select array_agg(k order by k) from jsonb_object_keys(core_test.public_view('t3')) k)
-  =array['chat','courier','courierArea','deliveredAt','destination','distanceMeters','issueReason','restaurantName','startedAt','status','stopsBefore']);
+  =array['chat','courier','courierArea','deliveredAt','destination','distanceMeters','issueReason','promisedAt','restaurantName','startedAt','status','stopsBefore','storeLocation']);
+select core_test.check('the promise is the order time plus the promised minutes',
+ (select o.promised_minutes is not null
+   and (core_test.public_view('t3')->>'promisedAt')::timestamptz=o.ordered_at+make_interval(mins=>o.promised_minutes)
+  from public.orders o join public.deliveries d on d.order_id=o.id where d.id=core_test.s('t3')));
 select core_test.check('no customer data of any stop leaks',
  not exists (select 1 from (values ('t1'),('t2'),('t3'),('t4')) t(k)
   where position('Sigiloso' in core_test.public_view(t.k)::text)>0

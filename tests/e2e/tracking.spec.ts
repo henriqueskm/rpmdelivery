@@ -66,7 +66,7 @@ test("cliente acompanha a caminho → próximo com mapa → entregue, e a págin
   await expect(page.getByText("2 entregas antes da sua", { exact: true })).toBeVisible();
   const steps = page.getByRole("list", { name: "Etapas da entrega" });
   await expect(steps.getByRole("listitem")).toHaveCount(4);
-  await expect(steps.locator("[aria-current=step]")).toContainText("Em rota");
+  await expect(steps.locator("[aria-current=step]")).toContainText("A caminho");
   await expect(page.getByRole("img")).toHaveCount(0);
   expect(mock.calls).toEqual([{ p_token: token }]);
 
@@ -112,6 +112,62 @@ test("cliente acompanha a caminho → próximo com mapa → entregue, e a págin
   await page.clock.runFor(120_000);
   expect(mock.calls.length).toBe(finished);
   expect(errors).toEqual([]);
+});
+
+test.describe("etapas e previsão", () => {
+  test.use({ timezoneId: "America/Sao_Paulo" });
+
+  test("etapas em ícones desde o preparo e previsão da loja em destaque; passada, sem inventar outra", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-11-13T22:30:00Z") });
+    const mock = await mockTracking(page, { body: { ...states.onRoute, status: "PREPARING", stopsBefore: null,
+      startedAt: null, promisedAt: "2026-11-13T22:51:00Z",
+      storeLocation: { latitude: -23.549, longitude: -46.631 }, destination: { latitude: -23.556, longitude: -46.64 } } });
+    await page.goto(`/acompanhar/${token}`);
+    await expect(page.getByRole("heading", { name: "Pedido em preparo" })).toBeVisible();
+    // The map from the kitchen on: the store and the customer's own pin.
+    const map = page.getByRole("region", { name: "Mapa com a loja e o seu endereço" });
+    await expect(map).toBeVisible();
+    await expect(map.locator(".tracking-marker-store")).toBeVisible();
+    await expect(map.locator(".tracking-marker-destination")).toBeVisible();
+    await expect(page.getByText("A loja e o seu endereço. O entregador aparece aqui quando sair.")).toBeVisible();
+    const steps = page.getByRole("list", { name: "Etapas da entrega" });
+    await expect(steps.locator("[aria-current=step]")).toContainText("Em preparo (agora)");
+    await expect(page.locator(".tracking-time-main")).toHaveText("Previsão de entrega até 19:51");
+    await expect(page.getByText(/Saiu da loja às/)).toHaveCount(0);
+    // Icons are pictures for the eye only: the list says it in words.
+    await expect(page.getByRole("img")).toHaveCount(0);
+
+    mock.set({ body: { ...states.next, promisedAt: "2026-11-13T22:51:00Z", storeLocation: { latitude: -23.549, longitude: -46.631 } } });
+    await page.clock.runFor(30_000);
+    await expect(steps.locator("[aria-current=step]")).toContainText("Você é o próximo (agora)");
+    // Same map; on the street the rider takes the store's place.
+    await expect(page.getByRole("region", { name: "Mapa com o entregador e o seu endereço" })).toBeVisible();
+    await expect(page.locator(".tracking-marker-store")).toHaveCount(0);
+    expect(mock.styleLoads()).toBe(1);
+    await expect(steps.locator("[data-state=done]")).toHaveCount(2);
+    await expect(page.getByText("Saiu da loja às 19:40")).toBeVisible();
+    await page.clock.runFor(22 * 60_000);
+    await expect(page.locator(".tracking-time-main")).toHaveText("Passou da previsão de 19:51");
+
+    mock.set({ body: { ...states.delivered, promisedAt: "2026-11-13T22:51:00Z" } });
+    await page.clock.runFor(15_000);
+    await expect(page.locator(".tracking-time-main")).toHaveText("Entregue às 19:58");
+    await expect(steps.locator("[data-state=done]")).toHaveCount(4);
+  });
+
+  test("etapas e previsão cabem em 320/375/390 sem rolagem lateral", async ({ page }) => {
+    for (const body of [{ ...states.onRoute, promisedAt: "2026-11-13T22:51:00Z" }, { ...states.delivered }]) {
+      await mockTracking(page, { body });
+      for (const width of [320, 375, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(`/acompanhar/${token}`);
+        await expect(page.getByRole("list", { name: "Etapas da entrega" })).toBeVisible();
+        expect(await page.evaluate(() => [innerWidth, document.documentElement.scrollWidth])).toEqual([width, width]);
+        const box = await page.locator(".tracking-steps").boundingBox();
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width - 20);
+      }
+    }
+  });
 });
 
 test("antes da vez o mapa mostra só a região do entregador; na vez, o ponto exato", async ({ page }) => {
