@@ -6,7 +6,7 @@ import { REFRAME_AFTER_MS, glideMs, pointAlong, pointsBounds, publicMapToken } f
 import { clockTime, distanceText, refreshSeconds, type CourierArea, type Tracking, type TrackingPoint } from "@/lib/tracking/view";
 import { courierMarkerElement } from "@/lib/maps/courier-marker";
 
-type Points = Pick<Tracking, "courier" | "courierArea" | "destination">;
+type Points = Pick<Tracking, "courier" | "courierArea" | "destination" | "store">;
 
 type Live = {
   map: MapboxMap;
@@ -14,6 +14,7 @@ type Live = {
   /** Before the turn: the rider in the middle of the area, without the exact-position dot. */
   areaRider: Marker;
   destination: Marker;
+  store: Marker;
   /** Where the courier marker is drawn right now (mid-glide included). */
   shown: TrackingPoint | null;
   frame: number;
@@ -79,7 +80,16 @@ function drawArea({ map }: Live, area: CourierArea | null) {
     paint: { "line-color": "#234f8c", "line-width": 2, "line-dasharray": [2, 2] } });
 }
 
-function markerElement(kind: "courier" | "area" | "destination") {
+// The store: a little shop with an orange striped awning, on the brand's dark green.
+const STORE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path d="M5.5 11.5V19.5h13v-8" stroke="#fff" stroke-width="1.9"/>'
+  + '<path d="M10 19.5v-4.5h4v4.5" stroke="#fff" stroke-width="1.9"/>'
+  + '<path d="M4.6 4.5h14.8l1.6 5H3z" fill="#fb825e"/>'
+  + '<path d="M8.3 4.5 7.5 9.5M12 4.5v5M15.7 4.5l.8 5" stroke="#fff" stroke-width="1.3"/>'
+  + '<path d="M3 9.5a2.25 2.25 0 0 0 4.5 0a2.25 2.25 0 0 0 4.5 0a2.25 2.25 0 0 0 4.5 0a2.25 2.25 0 0 0 4.5 0" fill="#fb825e" stroke="#fb825e" stroke-width="1"/>'
+  + "</svg>";
+
+function markerElement(kind: "courier" | "area" | "destination" | "store") {
   if (kind === "courier") {
     // The rider standing on a dot at the exact position: the customer's turn.
     const rider = courierMarkerElement(undefined, { point: true });
@@ -94,6 +104,10 @@ function markerElement(kind: "courier" | "area" | "destination") {
   const element = document.createElement("div");
   element.className = `tracking-marker tracking-marker-${kind}`;
   element.setAttribute("aria-hidden", "true");
+  if (kind === "store") {
+    element.innerHTML = STORE_ICON;
+    return element;
+  }
   // House
   element.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4l8 7M6.5 9.5V20h11V9.5"/></svg>';
   return element;
@@ -104,10 +118,13 @@ function prefersReducedMotion() {
 }
 
 /** Moves the markers to the latest reading, gliding the courier, and keeps both in view. */
-function sync(live: Live, { courier, courierArea, destination }: Points) {
+function sync(live: Live, { courier, courierArea, destination, store }: Points) {
   const { map } = live;
   if (destination) live.destination.setLngLat(lngLat(destination)).addTo(map);
   else live.destination.remove();
+  // The store only until the courier shows: then it would sit under the rider at the start.
+  if (store && !courier && !courierArea) live.store.setLngLat(lngLat(store)).addTo(map);
+  else live.store.remove();
   drawArea(live, courierArea);
   if (courierArea) live.areaRider.setLngLat(lngLat(courierArea)).addTo(map);
   else live.areaRider.remove();
@@ -134,14 +151,16 @@ function sync(live: Live, { courier, courierArea, destination }: Points) {
     }
   }
 
-  if (!live.userMoved) reframe(live, { courier, courierArea, destination }, true);
+  if (!live.userMoved) reframe(live, { courier, courierArea, destination, store }, true);
 }
 
-function framedPoints({ courier, courierArea, destination }: Points): TrackingPoint[] {
-  return [courier, destination, ...areaCorners(courierArea)].filter((point): point is NonNullable<typeof point> => Boolean(point));
+/** On the street: the courier (or its area) and the customer. Before that: the store and the customer. */
+function framedPoints({ courier, courierArea, destination, store }: Points): TrackingPoint[] {
+  const ends = courier || courierArea ? [courier, ...areaCorners(courierArea)] : [store];
+  return [...ends, destination].filter((point): point is NonNullable<typeof point> => Boolean(point));
 }
 
-/** Fits the courier (or its area) and the customer's address; `onlyIfHidden` skips it while all are on screen. */
+/** Fits the courier (or its area, or the store) and the customer's address; `onlyIfHidden` skips it while all are on screen. */
 function reframe({ map }: Live, points: Points, onlyIfHidden: boolean) {
   const framed = framedPoints(points);
   const visible = map.getBounds();
@@ -150,15 +169,16 @@ function reframe({ map }: Live, points: Points, onlyIfHidden: boolean) {
   if (bounds) map.fitBounds(bounds, { ...FIT, duration: prefersReducedMotion() ? 0 : 800 });
 }
 
-export function TrackingMap({ courier, courierArea, destination, distanceMeters }: Points & { distanceMeters: number | null }) {
+export function TrackingMap({ courier, courierArea, destination, store, distanceMeters }: Points & { distanceMeters: number | null }) {
   const token = publicMapToken(process.env.NEXT_PUBLIC_MAPBOX_MAP_TOKEN);
   const container = useRef<HTMLDivElement>(null);
   const live = useRef<Live | null>(null);
-  const latest = useRef<Points>({ courier, courierArea, destination });
+  const latest = useRef<Points>({ courier, courierArea, destination, store });
   const [failed, setFailed] = useState(!token);
   const alt = courier && destination ? "Mapa com o entregador e o seu endereço"
     : courier ? "Mapa com a posição do entregador"
-    : courierArea ? "Mapa com a região aproximada do entregador" : "Mapa com o seu endereço";
+    : courierArea ? "Mapa com a região aproximada do entregador"
+    : store ? "Mapa com a loja e o seu endereço" : "Mapa com o seu endereço";
 
   // One map per page view: Mapbox bills each new map, not each marker move.
   useEffect(() => {
@@ -218,6 +238,7 @@ export function TrackingMap({ courier, courierArea, destination, distanceMeters 
         courier: new mapboxgl.Marker({ element: markerElement("courier"), anchor: "bottom", offset: [0, 7] }),
         areaRider: new mapboxgl.Marker({ element: markerElement("area") }),
         destination: new mapboxgl.Marker({ element: markerElement("destination") }),
+        store: new mapboxgl.Marker({ element: markerElement("store") }),
         shown: null,
         frame: 0,
         userMoved: false,
@@ -238,9 +259,9 @@ export function TrackingMap({ courier, courierArea, destination, distanceMeters 
   }, [token]);
 
   useEffect(() => {
-    latest.current = { courier, courierArea, destination };
+    latest.current = { courier, courierArea, destination, store };
     if (live.current) sync(live.current, latest.current);
-  }, [courier, courierArea, destination]);
+  }, [courier, courierArea, destination, store]);
 
   const time = clockTime(courier?.recordedAt ?? courierArea?.recordedAt ?? null);
   const distance = distanceText(distanceMeters, !courier);
@@ -255,7 +276,9 @@ export function TrackingMap({ courier, courierArea, destination, distanceMeters 
           : courierArea && time
             ? <><span className="tracking-area-key" aria-hidden="true" />
                 Região aproximada do entregador às {time}{distance && ` · ${distance}`}. A posição exata aparece quando for a sua vez.</>
-            : "Aguardando a posição do entregador."}
+            : store
+              ? <><span className="tracking-store-key" aria-hidden="true" />A loja e o seu endereço. O entregador aparece aqui quando sair.</>
+              : "Aguardando a posição do entregador."}
       </figcaption>
     </figure>
   );
