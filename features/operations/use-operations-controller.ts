@@ -74,7 +74,8 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     }
     if (busy.current) { if (!quiet) setNotice("Aguarde: a ação anterior ainda está sendo salva."); return false; }
     const key = command.type === "add" ? `add:${JSON.stringify(command.order)}`
-      : command.type === "assign" && !command.editingId ? `route:${command.courierId}:${command.ids.join(",")}` : "";
+      : command.type === "assign" && !command.editingId ? `route:${command.courierId}:${command.ids.join(",")}`
+      : command.type === "store-deliver" ? `deliver:${command.routeId}:${command.orderId}` : "";
     const requestId = (key && requestIds.current.get(key)) || crypto.randomUUID();
     if (key) requestIds.current.set(key, requestId);
     busy.current = true; setPending(true);
@@ -287,6 +288,20 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     if (!courier || !route || !(await run({ type: "mark-route-arrived", routeId: route.id }))) return;
     setNotice(`${courier.name} voltou para a fila.`);
   }
+  /** Real data: the courier's phone died and he left with the slips: the route goes on the street ("Saiu"). */
+  async function storeStartRoute(routeId: string) {
+    const route = state.routes.find(r => r.id === routeId && r.status === "PREPARING");
+    const courier = route && state.couriers.find(c => c.id === route.courierId);
+    if (!route || !(await run({ type: "store-start-route", routeId }))) return;
+    if (editingId === routeId) cancel();
+    setNotice(`${route.reference} na rua: saída marcada pela loja${courier ? ` para ${courier.name}` : ""}. Marque cada entrega em "Mais ações".`);
+  }
+  /** Real data: the courier, without the phone, told the store this stop was delivered. */
+  async function storeDeliver(routeId: string, orderId: string) {
+    const order = state.orders.find(o => o.id === orderId);
+    if (!order || !(await run({ type: "store-deliver", routeId, orderId }))) return;
+    setNotice(`Pedido #${order.reference} marcado como entregue pela loja.`);
+  }
   // Real data only: undo a route before pickup, drop a waiting order, send a returned one back to the queue.
   async function cancelRoute(routeId: string) {
     const route = state.routes.find(r => r.id === routeId && r.status === "PREPARING");
@@ -329,5 +344,6 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     notice, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending,
     assign, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
-    reviewShift, markArrived, markRouteArrived, cancelRoute, cancelOrder, editOrder, requeue, viewedAlerts, dismissAlerts, tabKey };
+    reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, cancelOrder, editOrder, requeue,
+    viewedAlerts, dismissAlerts, tabKey };
 }

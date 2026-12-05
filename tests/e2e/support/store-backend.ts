@@ -180,6 +180,34 @@ export function storeBackend() {
       shift.availableSince = new Date().toISOString();
       return ok({ routeId: route.id, changed: true });
     },
+    // The courier's phone died: the store says he left (releasing the pickup) and marks the stops.
+    store_start_route(body) {
+      const route = find(board.routes, "id", body.p_route_id);
+      if (!route || route.status !== "PREPARING") return { status: 400, json: { code: "55000", message: "RPM_ROUTE_STATE" } };
+      const now = new Date().toISOString();
+      Object.assign(route, { status: "ON_ROUTE", startedAt: now, pickupReleasedAt: route.pickupReleasedAt ?? now });
+      route.deliveryIds.forEach((id, index) => Object.assign(find(board.orders, "deliveryId", id)!,
+        { deliveryStatus: index === 0 ? "NEXT" : "ON_ROUTE", orderStatus: "DELIVERING" }));
+      find(board.couriers, "shiftId", route.shiftId)!.status = "ON_ROUTE";
+      return ok({ routeId: route.id, started: true });
+    },
+    store_complete_delivery(body) {
+      const route = find(board.routes, "id", body.p_route_id);
+      if (!route || route.status !== "ON_ROUTE") return { status: 400, json: { code: "55000", message: "RPM_ROUTE_STATE" } };
+      const target = find(board.orders, "deliveryId", body.p_delivery_id)!;
+      if (!["NEXT", "ON_ROUTE"].includes(target.deliveryStatus))
+        return { status: 400, json: { code: "55000", message: "RPM_DELIVERY_STATE" } };
+      const wasNext = target.deliveryStatus === "NEXT";
+      Object.assign(target, { deliveryStatus: "DELIVERED", orderStatus: "DELIVERED" });
+      const left = route.deliveryIds.map(id => find(board.orders, "deliveryId", id)!)
+        .filter(item => ["NEXT", "ON_ROUTE"].includes(item.deliveryStatus));
+      if (wasNext && left.length) left[0].deliveryStatus = "NEXT";
+      if (!left.length && !board.issues.some(issue => issue.routeId === route.id && issue.decision === null)) {
+        route.status = "RETURNING";
+        find(board.couriers, "shiftId", route.shiftId)!.status = "RETURNING";
+      }
+      return ok({ routeId: route.id, outcome: "DELIVERED", replayed: false });
+    },
     cancel_route(body) {
       const route = find(board.routes, "id", body.p_route_id);
       if (!route || route.status !== "PREPARING") return { status: 400, json: { code: "P0001", message: "RPM_ROUTE_STATE" } };

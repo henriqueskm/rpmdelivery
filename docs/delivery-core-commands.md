@@ -472,3 +472,26 @@ Antes, a loja aprovava o turno e o motoboy já entrava na fila, mesmo em casa. A
 **Quadro:** `get_operations_board` ganhou `shiftArrivals` (`shiftId`, `arrivedAt`). `get_courier_home().shift` ganhou `arrivedAt`; a posição na fila só existe depois da chegada.
 
 **Implantação:** aplicar a migration **junto** com a publicação do app novo. Com a migration e o app 1.0.0, o motoboy aprovado fica "a caminho" até a loja tocar em "Chegou".
+
+## Celular do motoboy sem bateria: a loja pula as etapas (migration 20261223120000)
+
+O celular do motoboy descarregou: ele deixa o celular carregando na loja e sai com as notinhas, como antes do app. O painel faz o que o app faria. Nada muda para quem está com o celular.
+
+**Em "Acompanhar rotas":**
+- **Rota em preparação → "Celular sem bateria? Marcar saída":** `store_start_route(restaurant, route)`. Mesmas regras do "Iniciar rota" (`start_route`): turno disponível, vínculo ativo e pedidos ainda atribuídos. Se a retirada não foi liberada, ela é liberada junto, em nome de quem tocou. Repetir depois do início não muda nada.
+- **Entrega na rua → "Mais ações" → "Marcar entregue #pedido":** `store_complete_delivery(restaurant, request_id, route, delivery)`. Vale para **qualquer** entrega ainda pela frente, em qualquer ordem, porque o motoboy conta para a loja quais deram certo. Não tem conferência de distância, porque não há celular. O `request_id` torna a repetição segura.
+- **Voltando → "Marcar chegada na loja":** o `mark_route_arrived` que já existia, agora também no cartão da rota.
+
+**O resto segue como pelo app:**
+- os clientes recebem os avisos;
+- o iFood recebe as etapas;
+- a taxa por entrega conta para o motoboy;
+- o fechamento do dia soma tudo.
+
+Quando o celular volta, o app mostra a rota como a loja deixou. Fica registrado quem fez: `routes.started_by_store` e `delivery_attempts.by_store`, e o `reported_by` é o membro da loja.
+
+**Pedido do iFood com código:** se o iFood pediu o código do cliente e ainda não aceitou nenhum, a loja não marca a entrega (`RPM_IFOOD_CODE_REQUIRED`). Marcar deixaria o pedido "entrega pendente" no iFood, e só o app envia o código. A parada fica na rota até o motoboy digitar o código no app.
+
+**Erros:** `RPM_MEMBER_REQUIRED`, `RPM_ROUTE_NOT_FOUND`, `RPM_ROUTE_STATE`, `RPM_DELIVERY_STATE`, `RPM_DELIVERY_NOT_FOUND`, `RPM_IFOOD_CODE_REQUIRED` e, no início, os mesmos do `start_route`.
+
+**Implantação:** a migration só acrescenta funções e duas colunas com valor padrão. O app do motoboy não muda.

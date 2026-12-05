@@ -127,11 +127,17 @@ test("cada comando do painel vira a RPC certa, com a versão e a idempotência",
   assert.deepEqual(rpcFor({ type: "default-promise", minutes: 30 }, restaurant, live, "x"),
     { fn: "set_default_promise", args: { p_restaurant_id: restaurant, p_minutes: 30 } });
   assert.equal(rpcFor({ type: "deadline", orderId: "d1", orderedAt: now, minutes: 30 }, restaurant, live, "x"), null);
+  // The courier's phone died: the store's own buttons for his steps.
+  assert.deepEqual(rpcFor({ type: "store-start-route", routeId: "r1" }, restaurant, live, "x"),
+    { fn: "store_start_route", args: { p_restaurant_id: restaurant, p_route_id: "r1" } });
+  assert.deepEqual(rpcFor({ type: "store-deliver", routeId: "r1", orderId: "d2" }, restaurant, live, "req-7"),
+    { fn: "store_complete_delivery", args: { p_restaurant_id: restaurant, p_request_id: "req-7", p_route_id: "r1", p_delivery_id: "d2" } });
 });
 
 test("erros do banco viram frases para o balcão", () => {
   assert.match(errorMessage({ message: "RPM_ROUTE_STALE" }), /mudou em outro aparelho/);
   assert.match(errorMessage({ message: "RPM_ISSUE_CLOSED" }), /já foi resolvida/);
+  assert.match(errorMessage({ message: "RPM_IFOOD_CODE_REQUIRED" }), /só o app do motoboy envia o código/);
   assert.match(errorMessage({ message: "something else" }), /Confira a conexão/);
   assert.match(errorMessage(null), /Confira a conexão/);
 });

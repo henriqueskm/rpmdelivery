@@ -1343,6 +1343,39 @@ test("motoboy voltando sem localização: a loja marca Chegou e ele volta para a
   expect(errors).toEqual([]);
 });
 
+test("celular do motoboy sem bateria: a loja marca a saída, a entrega e a chegada", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = storeBackend();
+  await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  await openPanel(page);
+  await showArea(page, /^Rotas/);
+  // R-6 (Dani, #1047) was never released: "Marcar saída" releases it and puts it on the street.
+  const route6 = page.locator("#ops-route-r-6");
+  await route6.getByRole("button", { name: "Marcar saída da rota R-6 pela loja (celular do motoboy sem bateria)" }).click();
+  const leave = page.getByRole("dialog", { name: "Marcar a saída de Dani Lima?" });
+  await expect(leave).toContainText("a retirada é liberada junto");
+  await leave.getByRole("button", { name: "Marcar saída" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "R-6 na rua: saída marcada pela loja para Dani Lima." })).toBeVisible();
+  expect(backend.commandCalls().filter(call => call.fn === "store_start_route").map(call => call.body))
+    .toEqual([{ p_restaurant_id: testRestaurant.id, p_route_id: "r-6" }]);
+
+  // The courier says #1047 went well: the store marks it, and the route heads back.
+  await route6.getByText("Mais ações · #1047").click();
+  await route6.getByRole("button", { name: "Marcar entregue #1047" }).click();
+  await page.getByRole("dialog", { name: "Marcar o pedido #1047 como entregue?" }).getByRole("button", { name: "Marcar entregue" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Pedido #1047 marcado como entregue pela loja." })).toBeVisible();
+  const [delivered] = backend.commandCalls().filter(call => call.fn === "store_complete_delivery");
+  expect(delivered.body).toMatchObject({ p_restaurant_id: testRestaurant.id, p_route_id: "r-6", p_delivery_id: "d-1047" });
+  expect(delivered.body.p_request_id).toMatch(/^[0-9a-f-]{36}$/);
+
+  // Back at the store with the phone charged: "Chegou" closes the route.
+  await route6.getByRole("button", { name: "Marcar chegada na loja" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Dani Lima voltou para a fila." })).toBeVisible();
+  expect(backend.commandCalls().filter(call => call.fn === "mark_route_arrived").map(call => call.body))
+    .toEqual([{ p_restaurant_id: testRestaurant.id, p_route_id: "r-6" }]);
+  expect(errors).toEqual([]);
+});
+
 test("iFood: loja sem vínculo não mostra nada do iFood e para de perguntar", async ({ page }) => {
   const errors = watchErrors(page);
   const backend = storeBackend();
