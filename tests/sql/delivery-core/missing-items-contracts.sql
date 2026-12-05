@@ -2,6 +2,14 @@
 -- Continues order-items-contracts.sql: store O (123), owner 93, courier 94 (couriers.id 494), route
 -- route_o with oi1 (printed, with items) then oi2. Owner B (4) is an outsider.
 
+-- psql runs each file in its own session: find the orders and the route again.
+select set_config('core.oi1',(select d.id::text from public.deliveries d join public.orders o on o.id=d.order_id
+ where o.restaurant_id=core_test.id(123) and o.external_id='0148'),false);
+select set_config('core.oi2',(select d.id::text from public.deliveries d join public.orders o on o.id=d.order_id
+ where o.restaurant_id=core_test.id(123) and o.external_id='0149'),false);
+select set_config('core.route_o',(select rd.route_id::text from public.route_deliveries rd
+ where rd.delivery_id=current_setting('core.oi1')::uuid),false);
+
 -- The store marks the start: oi1 is NEXT (the courier is at that door).
 select core_test.as_actor(93,format('select public.store_start_route(core_test.id(123),%L)',core_test.s('route_o')));
 
