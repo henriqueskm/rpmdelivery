@@ -209,7 +209,8 @@ function OperationsWorkspace({
     notice, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending: saving,
     assign, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
-    reviewShift, markArrived, markRouteArrived, cancelRoute, cancelOrder, editOrder, requeue, viewedAlerts, dismissAlerts, tabKey,
+    reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, cancelOrder, editOrder, requeue,
+    viewedAlerts, dismissAlerts, tabKey,
   } = useOperationsController(scenario, now, live);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   /** Real data: the waiting order being edited. */
@@ -227,6 +228,23 @@ function OperationsWorkspace({
     if (route) setConfirmation({ title: `Cancelar a rota ${route.reference}?`,
       body: "Os pedidos voltam a aguardar despacho e o motoboy volta para a fila. Uma retirada já liberada é desfeita.",
       action: "Cancelar rota", run: () => void cancelRoute(id) });
+  };
+  // The courier's phone died: the store does the app's steps (it stays charging at the store).
+  const askStoreStart = (id: string) => {
+    const route = state.routes.find(r => r.id === id);
+    const name = state.couriers.find(c => c.id === route?.courierId)?.name ?? "o motoboy";
+    if (route) setConfirmation({ title: `Marcar a saída de ${name}?`,
+      body: `Use quando o celular do motoboy está sem bateria. A rota ${route.reference} vai para a rua como se ele tivesse `
+        + `iniciado no app${route.pickupReleasedAt === null ? ", e a retirada é liberada junto" : ""}. `
+        + "Os clientes são avisados. Depois marque aqui cada entrega e a chegada na loja.",
+      action: "Marcar saída", run: () => void storeStartRoute(id) });
+  };
+  const askStoreDeliver = (routeId: string, orderId: string) => {
+    const order = state.orders.find(o => o.id === orderId);
+    if (order) setConfirmation({ title: `Marcar o pedido #${order.reference} como entregue?`,
+      body: `Use quando o motoboy está sem celular e confirmou com a loja que entregou para ${order.customer}. `
+        + "O cliente é avisado e a entrega conta para o motoboy no fechamento do dia.",
+      action: "Marcar entregue", run: () => void storeDeliver(routeId, orderId) });
   };
   const [suggesting, setSuggesting] = useState(false);
   const [automatic,setAutomatic]=useState(false);
@@ -583,6 +601,8 @@ function OperationsWorkspace({
         onClose={() => {setTrackerOpen(false);setHighlightedRoute(undefined);}} highlightedRoute={highlightedRoute} showMap={!!live}
         onIssues={openIssues} onCommand={issueCommand} onDeadline={live ? undefined : setDeadlineTarget}
         onRelease={release} onRevokeRelease={revokeRelease} onCancelRoute={live ? askCancelRoute : undefined} onEdit={edit}
+        onStoreStart={live ? askStoreStart : undefined} onStoreDeliver={live ? askStoreDeliver : undefined}
+        onMarkReturned={live ? markRouteArrived : undefined}
         onCourierView={live ? undefined : (id) => { setCourierRouteId(id); courierDialog.current?.showModal(); }}
         onChat={live ? chat.open : undefined} restaurantName={live ? restaurantName : undefined} />
       <IssueCenter dialogRef={issueDialog} state={state} now={now} onCommand={issueCommand} onFollow={followRoute} live={!!live}/>

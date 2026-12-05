@@ -13,6 +13,10 @@ export type StoreCommand =
   | { type: "mark-arrived"; shiftId: string }
   /** Back from the route at the counter, without the phone's location: closes the way back ("Chegou"). */
   | { type: "mark-route-arrived"; routeId: string }
+  /** The courier's phone died: the store says he left ("Saiu"), releasing the pickup if needed. */
+  | { type: "store-start-route"; routeId: string }
+  /** The courier's phone died: the store marks a stop delivered. [orderId]: the delivery id. */
+  | { type: "store-deliver"; routeId: string; orderId: string }
   | { type: "cancel-route"; routeId: string }
   | { type: "cancel-order"; orderId: string }
   /** [orderId]: the delivery id, as everywhere in the panel. [keepLocation]: same address, keep its pin. */
@@ -72,6 +76,11 @@ export function rpcFor(command: Command | StoreCommand, restaurantId: string, bo
       return { fn: "mark_shift_arrived", args: { ...restaurant, p_shift_id: command.shiftId } };
     case "mark-route-arrived":
       return { fn: "mark_route_arrived", args: { ...restaurant, p_route_id: command.routeId } };
+    case "store-start-route":
+      return { fn: "store_start_route", args: { ...restaurant, p_route_id: command.routeId } };
+    case "store-deliver":
+      return { fn: "store_complete_delivery", args: { ...restaurant, p_request_id: requestId,
+        p_route_id: command.routeId, p_delivery_id: command.orderId } };
     case "cancel-order": {
       // The panel knows deliveries; cancel_order takes the order behind it.
       const orderId = board.orderIds[command.orderId];
@@ -118,6 +127,7 @@ const MESSAGES: Record<string, string> = {
   RPM_DELIVERY_UNAVAILABLE: "Algum pedido já entrou em outra rota ou mudou. O painel foi atualizado.",
   RPM_DELIVERY_STATE: "A entrega já mudou de situação. O painel foi atualizado.",
   RPM_DELIVERY_NOT_FOUND: "Esse pedido não foi encontrado. O painel foi atualizado.",
+  RPM_IFOOD_CODE_REQUIRED: "Esse pedido do iFood pede o código do cliente, e só o app do motoboy envia o código. Quando o celular voltar, ele digita o código no app.",
   RPM_ISSUE_CLOSED: "Essa ocorrência já foi resolvida. O painel foi atualizado.",
   RPM_ISSUE_NOT_FOUND: "Essa ocorrência não foi encontrada. O painel foi atualizado.",
   RPM_SHIFT_NOT_AVAILABLE: "Esse motoboy não está mais disponível. O painel foi atualizado.",

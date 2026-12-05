@@ -22,6 +22,12 @@ export type RouteActions = {
   onEdit: (id: string) => void;
   /** Real data: undo a route still in preparation (asks first). */
   onCancelRoute?: (id: string) => void;
+  /** Real data, phone dead: the store marks that the courier left (asks first). */
+  onStoreStart?: (id: string) => void;
+  /** Real data, phone dead: the store marks a stop delivered (asks first). */
+  onStoreDeliver?: (routeId: string, orderId: string) => void;
+  /** Real data: the courier is back at the counter ("Chegou"), by the courier's shift id. */
+  onMarkReturned?: (courierId: string) => void;
   /** Demo only: real routes are driven from the courier's phone. */
   onCourierView?: (id: string) => void;
   /** Demo only: edit a promised time. */
@@ -122,14 +128,15 @@ function minutesAgo(since: number, now: number) {
 
 const hints = {
   WAITING: "Aguardando liberação · todos os pedidos juntos",
-  RELEASED: "Pronto para retirada · início exclusivo pelo motoboy",
+  RELEASED: "Pronto para retirada · o motoboy inicia no app",
   ON_ROUTE: "Composição e sequência bloqueadas",
   RETURNING: "Aguardando confirmação de retorno",
   COMPLETED: "Retorno confirmado · rota encerrada",
 };
 
-function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelease, onEdit, onCancelRoute, onCourierView,
-  onDeadline, onCommand, onIssues, onChat, restaurantName }: RouteActions & { route: DemoRoute; state: DemoState; now: number; highlighted: boolean }) {
+function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelease, onEdit, onCancelRoute, onStoreStart,
+  onStoreDeliver, onMarkReturned, onCourierView, onDeadline, onCommand, onIssues, onChat, restaurantName }: RouteActions & {
+  route: DemoRoute; state: DemoState; now: number; highlighted: boolean }) {
   const courier = state.couriers.find(c => c.id === r.courierId);
   const stops = r.orderIds.map(id => state.orders.find(o => o.id === id)!).filter(Boolean);
   const views = stops.map(o => ({ o, view: stopView(state, r.id, o) }));
@@ -171,11 +178,17 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
       <ol className="ops-tracker-stops">
         {views.map(({ o, view }) => <Stop key={o.id} route={r} order={o} view={view} now={now} onIssues={onIssues}
           onDeadline={onDeadline} onCommand={onCommand} live={!!onCancelRoute} restaurantName={restaurantName}
-          deliveredAt={state.deliveredAt?.[`${r.id}:${o.id}`]} />)}
+          onStoreDeliver={onStoreDeliver} deliveredAt={state.deliveredAt?.[`${r.id}:${o.id}`]} />)}
       </ol>
       <p className={`ops-route-hint ${preparing ? waitingRelease ? "ops-pickup-waiting" : "ops-pickup-ready" : ""}`}>{hint}</p>
+      {/* Back at the counter without the phone's location (or with no phone at all): "Chegou". */}
+      {r.status === "RETURNING" && onMarkReturned && <button type="button" className="ops-release-undo"
+        onClick={() => onMarkReturned(r.courierId)}>Marcar chegada na loja</button>}
       {(preparing || (onCourierView && r.status !== "COMPLETED")) && <div className="ops-route-buttons">
         {preparing && <button type="button" onClick={() => onEdit(r.id)}>Editar montagem</button>}
+        {/* The courier's phone died: he leaves with the slips and the store marks the steps. */}
+        {preparing && onStoreStart && <button type="button" className="ops-link-button" onClick={() => onStoreStart(r.id)}
+          aria-label={`Marcar saída da rota ${r.reference} pela loja (celular do motoboy sem bateria)`}>Celular sem bateria? Marcar saída</button>}
         {preparing && onCancelRoute && <button type="button" className="ops-link-button" onClick={() => onCancelRoute(r.id)}
           aria-label={`Cancelar rota ${r.reference}`}>Cancelar rota</button>}
         {onCourierView && r.status !== "COMPLETED" &&
@@ -185,9 +198,10 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
   );
 }
 
-function Stop({ route, order: o, view, now, onIssues, onDeadline, onCommand, live, deliveredAt, restaurantName }: {
+function Stop({ route, order: o, view, now, onIssues, onDeadline, onCommand, onStoreDeliver, live, deliveredAt, restaurantName }: {
   route: DemoRoute; order: DemoOrder; view: ReturnType<typeof stopView>; now: number; live: boolean; restaurantName?: string;
   onIssues: () => void; onDeadline?: (id: string) => void; onCommand: RouteActions["onCommand"];
+  onStoreDeliver?: RouteActions["onStoreDeliver"];
   /** Real data: when it was delivered on this route. */
   deliveredAt?: number;
 }) {
@@ -218,6 +232,8 @@ function Stop({ route, order: o, view, now, onIssues, onDeadline, onCommand, liv
           {!preparing && <CopyTrackingLink token={o.trackingToken} reference={o.reference} className="ops-link-button" />}</span>}
         {route.status === "ON_ROUTE" && !view?.settled && deliveryEligible(o.delivery) && <details className="ops-route-cancel">
           <summary>Mais ações · #{o.reference}</summary>
+          {onStoreDeliver && <button type="button" onClick={() => onStoreDeliver(route.id, o.id)}>
+            Marcar entregue #{o.reference}</button>}
           <button type="button" onClick={() => void onCommand({ type: "delivery-cancel", routeId: route.id, orderId: o.id,
             actorId: DEMO_STORE_ACTOR, now: Date.now(), commandId: `store:${o.id}:cancel` })}>
             Cancelar entrega #{o.reference}{live ? "" : " — simulação"}</button>
