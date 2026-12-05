@@ -29,11 +29,18 @@ export function readReceiptItems(text: string): OrderItem[] | null {
   const lines = text.split(/\r?\n/);
   const start = lines.findIndex(line => START.test(plain(line)));
   if (start < 0) return null;
-  const items: OrderItem[] = [];
+  const section: string[] = [];
   for (const raw of lines.slice(start + 1)) {
     if (!raw.trim() || SEPARATOR.test(raw)) continue;
     if (END.test(plain(raw))) break;
-    const indented = /^\s{2,}|^\s*[+*•>-]\s/.test(raw);
+    section.push(raw.replace(/\t/g, "    "));
+  }
+  // A print from Windows (Notepad, a PDF) adds the same left margin to every line: an item is
+  // "indented" only past the receipt's own margin.
+  const margin = Math.min(...section.map(line => line.length - line.trimStart().length));
+  const items: OrderItem[] = [];
+  for (const raw of section) {
+    const indented = raw.length - raw.trimStart().length >= margin + 2 || /^\s*[+*•>-]\s/.test(raw);
     const line = raw.trim().replace(PRICE, "").trim();
     const item = indented ? null : ITEM.exec(line);
     if (item) {

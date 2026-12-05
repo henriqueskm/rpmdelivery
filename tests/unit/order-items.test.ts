@@ -41,6 +41,33 @@ test("cupom do Anota AI: sabores e borda da pizza ficam embaixo dela", () => {
   ]);
 });
 
+// 99Food's receipt as Windows prints it: every line 7 spaces in (the page margin).
+const NOVENTA_E_NOVE = [
+  "========================================", "                99Food", "         COMPROVANTE DE PEDIDO",
+  "Pedido: #4829", "----------------------------------------", "QTD  ITEM                       VALOR",
+  "----------------------------------------", "2x   X-Bacon Artesanal          R$ 56,00", "     + Hambúrguer 160g",
+  "     - Sem tomate (no 2º lanche)", "1x   Porção Batata Frita P      R$ 16,00", "     + Cheddar e bacon",
+  "1x   Guaraná Antarctica 1,5L    R$ 11,00", "----------------------------------------", "Subtotal:                       R$ 83,00",
+  "TOTAL:                          R$ 79,00", "Forma de Pagamento:", "Pago Online via App (Pix)", "Dados do Cliente:",
+  "Nome: Lucas Oliveira", "Tel: (11) 99642-8190", "Endereço: Rua Francisco Glicério, 412", "Bairro: Centro - Itatiba/SP",
+  "----------------------------------------", "Obs. Cliente: Mandar bastante sachê de", "ketchup e maionese, por favor!",
+].map(line => `       ${line}`).join("\n");
+
+test("cupom da 99Food impresso com margem: os itens e a observação do cliente continuam saindo", () => {
+  const expected = [
+    { quantity: 2, name: "X-Bacon Artesanal", details: ["Hambúrguer 160g", "Sem tomate (no 2º lanche)"] },
+    { quantity: 1, name: "Porção Batata Frita P", details: ["Cheddar e bacon"] },
+    { quantity: 1, name: "Guaraná Antarctica 1,5L", details: [] },
+  ];
+  assert.deepEqual(readReceiptItems(NOVENTA_E_NOVE), expected);
+  const reading = readReceipt(new TextEncoder().encode(NOVENTA_E_NOVE));
+  assert.deepEqual(reading.items, expected);
+  assert.equal(reading.order.notes, "Mandar bastante sachê de ketchup e maionese, por favor!");
+  assert.equal(reading.order.customer, "Lucas Oliveira");
+  // The Cardápio Web receipt, with the same margin, reads the same as without it.
+  assert.deepEqual(readReceiptItems(CARDAPIO_WEB.split("\n").map(line => `       ${line}`).join("\n")), readReceiptItems(CARDAPIO_WEB));
+});
+
 test("cupom que termina na lista e item sem o x: \"2 X-Burguer\"", () => {
   assert.deepEqual(readReceiptItems("Nome: Mariana\n----------\nITENS DO PEDIDO\n1x Combo Burger Artesanal\n2 X-Burguer"), [
     { quantity: 1, name: "Combo Burger Artesanal", details: [] },
