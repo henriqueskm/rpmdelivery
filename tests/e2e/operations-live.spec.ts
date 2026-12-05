@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockSupabase, testRestaurant } from "./support/supabase";
-import { storeBackend } from "./support/store-backend";
+import { storeBackend, type MissingReport } from "./support/store-backend";
 import { mockGeocoding, resolvedAddress } from "./support/geocoding";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -1408,5 +1408,69 @@ test("painel real: o aviso ao vivo da loja relê o quadro na hora", async ({ pag
   const before = reads();
   calls.realtime.signal(`store:${testRestaurant.id}`);
   await expect.poll(reads, { timeout: 2_000 }).toBeGreaterThan(before);
+  expect(errors).toEqual([]);
+});
+
+const missingGuarana = (): MissingReport => ({
+  id: "m-1051", deliveryId: "d-1051", routeId: "r-7", reference: "1051", customer: "Kauã Melo", courierName: "Ana",
+  items: [{ quantity: 1, name: "Guaraná Antarctica 2L", details: [] }], reportedAt: new Date(Date.now() - 60_000).toISOString(),
+  paymentMethod: "CASH", amountDueCents: 4590, source: "PRINTER", resolution: null, refundCents: null, resolvedAt: null,
+  replacementDeliveryId: null, replacementReference: null,
+});
+
+test("faltou item: a ocorrência chega na loja, que registra o reembolso", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = storeBackend();
+  backend.board.missingItems.push(missingGuarana());
+  await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  await openPanel(page);
+  const banner = page.getByRole("complementary", { name: "Faltou item no pedido #1051" });
+  await expect(banner).toContainText("Ana: faltou 1x Guaraná Antarctica 2L. Ele entregou o resto e seguiu.");
+  await expect(page.getByRole("button", { name: "Ocorrências: 2 pendências" })).toBeVisible();
+  await banner.screenshot({ path: test.info().outputPath("missing-items-banner.png") });
+  await banner.getByRole("button", { name: "Resolver na Central" }).click();
+
+  const center = page.getByRole("dialog", { name: "Central de ocorrências" });
+  const card = center.getByRole("article", { name: "Faltou item no pedido #1051" });
+  await expect(card).toContainText("Faltou 1x Guaraná Antarctica 2L");
+  await expect(card).toContainText("Pagamento na entrega: R$ 45,90. Para acertar o valor, converse com o motoboy.");
+  await expect(center.getByRole("tab", { name: "Pendentes (2)" })).toBeVisible();
+  await center.screenshot({ path: test.info().outputPath("missing-items-center.png") });
+  await expect(banner).toHaveCount(0);
+
+  await card.getByRole("button", { name: "Reembolsar o cliente" }).click();
+  const value = card.getByRole("textbox", { name: /Valor do reembolso/ });
+  await value.fill("doze");
+  await card.getByRole("button", { name: "Registrar reembolso" }).click();
+  await expect(card.getByRole("alert")).toHaveText("Digite o valor, por exemplo 12,50.");
+  expect(backend.commandCalls().filter(call => call.fn === "resolve_missing_items")).toEqual([]);
+  await card.screenshot({ path: test.info().outputPath("missing-items-refund.png") });
+  await value.fill("12,50");
+  await card.getByRole("button", { name: "Registrar reembolso" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Reembolso de R$ 12,50 registrado no pedido #1051. Faça o reembolso ao cliente." })).toBeVisible();
+  expect(backend.commandCalls().filter(call => call.fn === "resolve_missing_items").map(call => call.body))
+    .toEqual([{ p_restaurant_id: testRestaurant.id, p_report_id: "m-1051", p_resolution: "REFUND", p_refund_cents: 1250 }]);
+  await expect(center.getByRole("tab", { name: "Pendentes (1)" })).toBeVisible();
+  await center.getByRole("tab", { name: "Histórico (1)" }).click();
+  await expect(center.getByRole("article", { name: "Faltou item no pedido #1051" })).toContainText("Reembolso de R$ 12,50 ao cliente");
+  expect(errors).toEqual([]);
+});
+
+test("faltou item: Enviar o que faltou cria um pedido sem cobrança em Aguardando despacho", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = storeBackend();
+  backend.board.missingItems.push(missingGuarana());
+  await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  await openPanel(page);
+  await page.getByRole("complementary", { name: "Faltou item no pedido #1051" }).getByRole("button", { name: "Resolver na Central" }).click();
+  const center = page.getByRole("dialog", { name: "Central de ocorrências" });
+  await center.getByRole("article", { name: "Faltou item no pedido #1051" }).getByRole("button", { name: "Enviar o que faltou" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Novo pedido para Kauã Melo com 1x Guaraná Antarctica 2L em Aguardando despacho. Não cobrar do cliente." })).toBeVisible();
+  expect(backend.commandCalls().filter(call => call.fn === "resolve_missing_items").map(call => call.body))
+    .toEqual([{ p_restaurant_id: testRestaurant.id, p_report_id: "m-1051", p_resolution: "SEND" }]);
+  await center.getByRole("tab", { name: "Histórico (1)" }).click();
+  await expect(center.getByRole("article", { name: "Faltou item no pedido #1051" })).toContainText("Enviado no pedido #1051 faltou");
+  await center.getByRole("button", { name: "Fechar Central de ocorrências" }).click();
+  await expect(page.getByText("#1051 faltou").first()).toBeAttached();
   expect(errors).toEqual([]);
 });

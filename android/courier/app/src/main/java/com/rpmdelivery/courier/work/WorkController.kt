@@ -245,17 +245,37 @@ class WorkController(
     /** "Conferi com o cliente" (or back): the swipe to deliver is next. */
     fun closeItems() = mutable.update { it.copy(itemsCheck = null) }
     /**
-     * "Faltou item": the store hears it in the conversation at once, with the order and what is missing.
-     * The delivery goes on as usual; the store decides what to do.
+     * "Faltou item": an occurrence for the store, which sends what was missing in another order or refunds
+     * the customer. The courier delivers the rest and goes on; he never waits for the decision. Without
+     * internet (or an older server) the store still hears it, in the conversation, which retries by itself.
      */
     fun reportMissing(missing: List<OrderItem>) {
         val check = mutable.value.itemsCheck ?: return
-        val shiftId = mutable.value.home?.shift?.shiftId ?: return
+        val routeId = mutable.value.home?.route?.routeId ?: return
         if (missing.isEmpty()) return
+        val list = missing.joinToString(", ") { m -> m.line }
+        mutable.update { it.copy(itemsCheck = null, message = null, notice = "Avisando a loja: faltou $list.") }
+        scope.launch {
+            try {
+                repository.reportMissingItems(UUID.randomUUID().toString(), routeId, check.deliveryId, missing)
+                mutable.update { it.copy(notice = "Loja avisada: faltou $list. Entregue o resto e siga a rota.") }
+            } catch (error: CancellationException) { throw error }
+            catch (error: WorkProblem) {
+                when {
+                    error.expired -> expire()
+                    error.code == "RPM_ISSUE_CLOSED" || error.code == "RPM_ROUTE_NOT_FOUND" || error.code == "RPM_DELIVERY_STATE" ->
+                        mutable.update { it.copy(notice = null, message = error.safeMessage) }
+                    else -> missingByChat(check, missing, list)
+                }
+            } catch (_: Exception) { missingByChat(check, missing, list) }
+        }
+    }
+    private suspend fun missingByChat(check: ItemsCheck, missing: List<OrderItem>, list: String) {
+        val shiftId = mutable.value.home?.shift?.shiftId
+        if (shiftId == null) { mutable.update { it.copy(notice = null, message = WorkCopy.GENERIC) }; return }
         val message = Outgoing(shiftId, UUID.randomUUID().toString(), missingMessage(check, missing), System.currentTimeMillis())
-        mutable.update { it.copy(itemsCheck = null, outbox = it.outbox + message,
-            notice = "Loja avisada na conversa: faltou ${missing.joinToString(", ") { m -> m.line }}.") }
-        scope.launch { deliver(message) }
+        mutable.update { it.copy(outbox = it.outbox + message, notice = "Loja avisada na conversa: faltou $list. Entregue o resto e siga a rota.") }
+        deliver(message)
     }
 
     /** Shows the message at once with the clock; it becomes ✓ when the server has it. */

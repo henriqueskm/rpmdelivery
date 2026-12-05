@@ -13,7 +13,7 @@ data class ReleaseNotes(val version: String, val items: List<Pair<String, String
 
 val RELEASE_NOTES = ReleaseNotes("1.0.13", listOf(
     "Confira os itens com o cliente" to "Ao chegar no cliente (deslizando ou pelo GPS), os itens do pedido aparecem grandes na tela. Confira com o cliente e toque em \"Conferi com o cliente\". A lista só aparece quando o pedido veio com os itens (iFood ou impressora).",
-    "Faltou item? A loja fica sabendo" to "Em \"Faltou item\", marque o que faltou e toque em \"Avisar a loja\": a loja recebe na conversa o pedido e o que faltou. Para ver a lista de novo, use \"Ver itens do pedido\".",
+    "Faltou item? A loja resolve" to "Em \"Faltou item\", marque o que faltou e toque em \"Avisar a loja\". Entregue o resto e siga a rota: a loja manda o que faltou com outro motoboy ou devolve o valor ao cliente. Para ver a lista de novo, use \"Ver itens do pedido\".",
 ))
 
 /**

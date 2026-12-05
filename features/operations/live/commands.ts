@@ -21,7 +21,9 @@ export type StoreCommand =
   | { type: "cancel-order"; orderId: string }
   /** [orderId]: the delivery id, as everywhere in the panel. [keepLocation]: same address, keep its pin. */
   | { type: "edit-order"; orderId: string; order: NewOrder; keepLocation: boolean }
-  | { type: "requeue"; orderId: string };
+  | { type: "requeue"; orderId: string }
+  /** "Faltou item": send what was missing, record a refund made outside the app, or close it. */
+  | { type: "missing-resolve"; reportId: string; resolution: "SEND" | "REFUND" | "DONE"; refundCents?: number };
 
 export type RpcCall = { fn: string; args: Record<string, unknown> };
 
@@ -100,6 +102,9 @@ export function rpcFor(command: Command | StoreCommand, restaurantId: string, bo
         ...(order.geocode ? { p_latitude: order.geocode.latitude, p_longitude: order.geocode.longitude,
           p_address_provider: "mapbox", p_address_provider_id: order.geocode.providerId } : {}) } } : null;
     }
+    case "missing-resolve":
+      return { fn: "resolve_missing_items", args: { ...restaurant, p_report_id: command.reportId,
+        p_resolution: command.resolution, ...(command.resolution === "REFUND" ? { p_refund_cents: command.refundCents } : {}) } };
     case "requeue":
       return { fn: "requeue_delivery", args: { ...restaurant, p_delivery_id: command.orderId } };
     case "default-promise":
@@ -130,6 +135,7 @@ const MESSAGES: Record<string, string> = {
   RPM_DELIVERY_STATE: "A entrega já mudou de situação. O painel foi atualizado.",
   RPM_DELIVERY_NOT_FOUND: "Esse pedido não foi encontrado. O painel foi atualizado.",
   RPM_IFOOD_CODE_REQUIRED: "Esse pedido do iFood pede o código do cliente, e só o app do motoboy envia o código. Quando o celular voltar, ele digita o código no app.",
+  RPM_MISSING_ITEMS_FIELDS: "Informe o valor do reembolso, de R$ 0,01 a R$ 100.000.",
   RPM_ISSUE_CLOSED: "Essa ocorrência já foi resolvida. O painel foi atualizado.",
   RPM_ISSUE_NOT_FOUND: "Essa ocorrência não foi encontrada. O painel foi atualizado.",
   RPM_SHIFT_NOT_AVAILABLE: "Esse motoboy não está mais disponível. O painel foi atualizado.",

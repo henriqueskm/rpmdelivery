@@ -7,6 +7,8 @@ import { optimizationScenarios, automaticScenarios, issueScenarios, type Scenari
 import { AlertsToolbar } from "./alerts-toolbar";
 import { NewIssueBanner } from "./new-issue-banner";
 import { IssueCenter } from "./issue-center";
+import { MissingItemsBanner, type MissingActions } from "./missing-items-card";
+import { openReports, type MissingItemsReport } from "./live/missing-items";
 import { IssueDemoControls } from "./issue-demo-controls";
 import { useIssueAlerts } from "./use-issue-alerts";
 import { pendingIssues } from "./issue-presentation";
@@ -210,7 +212,7 @@ function OperationsWorkspace({
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending: saving,
     assign, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
     reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, cancelOrder, editOrder, requeue,
-    viewedAlerts, dismissAlerts, tabKey,
+    resolveMissing, viewedAlerts, dismissAlerts, tabKey,
   } = useOperationsController(scenario, now, live);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   /** Real data: the waiting order being edited. */
@@ -267,6 +269,26 @@ function OperationsWorkspace({
     heardUnread.current = chatUnread;
   }, [chatUnread, ping]);
   const pending=pendingIssues(state);
+  /** Real data: "Faltou item" from the couriers, for the store to resolve in the Central. */
+  const missingReports = live?.board.missingItems;
+  const openMissing = useMemo(() => openReports(missingReports), [missingReports]);
+  const [dismissedMissing, setDismissedMissing] = useState<string[]>([]);
+  const missingBanner = openMissing.filter(report => !dismissedMissing.includes(report.id));
+  // A new one rings like a new issue (when the store turned the sound on).
+  const heardMissing = useRef(openMissing.length);
+  useEffect(() => {
+    if (openMissing.length > heardMissing.current) ping();
+    heardMissing.current = openMissing.length;
+  }, [openMissing.length, ping]);
+  const missingActions: MissingActions = {
+    resolve: resolveMissing,
+    chat: (report: MissingItemsReport) => {
+      const shiftId = state.routes.find(route => route.id === report.routeId)?.courierId;
+      if (!shiftId) return;
+      issueDialog.current?.close();
+      chat.open(shiftId);
+    },
+  };
   const pendingShifts=state.couriers.filter(c=>courierLabel(state,c)==="Turno pendente").length;
   /** "Acompanhar rotas": every route, and every action on one, lives on this screen. */
   const trackerDialog = useRef<HTMLDialogElement>(null);
@@ -347,7 +369,7 @@ function OperationsWorkspace({
           <button className="ops-primary ops-new-order" onClick={openNewOrder}>
             <Icon name="plus" /> Novo pedido
           </button></div>
-        <AlertsToolbar count={pending.length} onOpen={openIssues} onFollow={()=>followRoute()} toRelease={toRelease.length}
+        <AlertsToolbar count={pending.length + openMissing.length} onOpen={openIssues} onFollow={()=>followRoute()} toRelease={toRelease.length}
           enabled={alerts.enabled} activating={alerts.activating} onSound={alerts.toggleSound} message={alerts.message}
           chats={live ? { unread: chatUnread, onOpen: chat.openList } : undefined}/>
         <div className="ops-account">
@@ -462,6 +484,9 @@ function OperationsWorkspace({
         <NewIssueBanner issues={alerts.alerts} state={state} now={now} onDismiss={ids=>{
           dismissAlerts(ids);window.requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(".ops-alert-count")?.focus());
         }} onOpen={openIssues} onFollow={followRoute}/>
+        {alerts.alerts.length === 0 && <MissingItemsBanner reports={missingBanner}
+          onOpen={() => { setDismissedMissing(ids => [...ids, ...missingBanner.map(report => report.id)]); openIssues(); }}
+          onDismiss={ids => setDismissedMissing(current => [...current, ...ids])} />}
         <div
           className={`ops-notice ${notice ? "has-notice" : ""}`}
           role="status"
@@ -605,7 +630,8 @@ function OperationsWorkspace({
         onMarkReturned={live ? markRouteArrived : undefined}
         onCourierView={live ? undefined : (id) => { setCourierRouteId(id); courierDialog.current?.showModal(); }}
         onChat={live ? chat.open : undefined} restaurantName={live ? restaurantName : undefined} />
-      <IssueCenter dialogRef={issueDialog} state={state} now={now} onCommand={issueCommand} onFollow={followRoute} live={!!live}/>
+      <IssueCenter dialogRef={issueDialog} state={state} now={now} onCommand={issueCommand} onFollow={followRoute} live={!!live}
+        missing={live ? { reports: missingReports ?? [], actions: missingActions } : undefined}/>
     </main>
   );
 }

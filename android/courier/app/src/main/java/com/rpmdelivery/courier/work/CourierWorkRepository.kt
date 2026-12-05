@@ -49,6 +49,12 @@ interface CourierWorkRepository {
      * hears it and iFood gets the arrival. Repeating it is harmless. Not the next stop: RPM_DELIVERY_STATE.
      */
     suspend fun markArrived(routeId: String, deliveryId: String): Unit = throw WorkProblem(WorkCopy.GENERIC)
+    /**
+     * "Faltou item": an occurrence for the store, which sends what was missing or refunds the customer.
+     * The stop at the door or one already delivered on this route. Already resolved: RPM_ISSUE_CLOSED.
+     */
+    suspend fun reportMissingItems(requestId: String, routeId: String, deliveryId: String, items: List<OrderItem>): Unit =
+        throw WorkProblem(WorkCopy.GENERIC)
     /** More than 300 m from the store: refused with RPM_FAR_FROM_STORE. */
     suspend fun arriveAtStore(routeId: String, position: GpsPoint? = null)
     /**
@@ -179,6 +185,8 @@ object WorkCopy {
         IFOOD_CODE_FAILED -> "Não deu para conferir agora. Tente de novo ou fale com a loja."
         "RPM_IFOOD_CODE_LOCKED" -> "Muitas tentativas com código errado. Fale com a loja ou use \"Não consegui entregar\"."
         "RPM_IFOOD_CODE_NOT_REQUESTED" -> "O iFood não pediu código para esta entrega. Atualize a rota."
+        "RPM_ISSUE_CLOSED" -> "A loja já resolveu o que faltou neste pedido. Se precisar, fale com ela na conversa."
+        "RPM_MISSING_ITEMS_FIELDS" -> "Marque o que faltou e toque em \"Avisar a loja\" de novo."
         "RPM_CHAT_CLOSED" -> "O turno terminou. A mensagem não foi enviada."
         "RPM_CHAT_TOO_FAST" -> "Muitas mensagens seguidas. Espere um pouco e tente de novo."
         "RPM_CHAT_MESSAGE_INVALID" -> "Mensagem vazia ou longa demais."
@@ -236,6 +244,17 @@ class SupabaseCourierWork(
     }
     override suspend fun markArrived(routeId: String, deliveryId: String) {
         rpc("mark_arrived_at_customer", buildJsonObject { put("p_route_id", routeId); put("p_delivery_id", deliveryId) })
+    }
+    override suspend fun reportMissingItems(requestId: String, routeId: String, deliveryId: String, items: List<OrderItem>) {
+        rpc("report_missing_items", buildJsonObject {
+            put("p_request_id", requestId); put("p_route_id", routeId); put("p_delivery_id", deliveryId)
+            put("p_items", buildJsonArray {
+                items.forEach { item -> add(buildJsonObject {
+                    put("quantity", item.quantity); put("name", item.name)
+                    put("details", buildJsonArray { item.details.forEach { add(JsonPrimitive(it)) } })
+                }) }
+            })
+        })
     }
     override suspend fun reportFailure(requestId: String, routeId: String, deliveryId: String, reason: FailureReason, notes: String) {
         rpc("report_delivery_failure", buildJsonObject {

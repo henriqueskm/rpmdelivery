@@ -121,19 +121,47 @@ class OrderItemsAtDoorTest {
         assertNull(work.state.value.itemsCheck)
     }
 
-    @Test fun faltouItemTellsTheStoreInTheConversation() = runTest {
+    private suspend fun atTheDoor(fake: FakeWork, work: WorkController, scope: kotlinx.coroutines.test.TestScope) {
+        onTheStreet(fake, work); scope.advanceUntilIdle()
+        val route = work.state.value.home!!.route!!
+        work.markArrived(route, route.next!!); scope.advanceUntilIdle()
+    }
+
+    @Test fun faltouItemOpensAnOccurrenceForTheStoreAndHeGoesOn() = runTest {
         val fake = FakeWork()
         val work = WorkController(fake, this, onExpired = {})
-        onTheStreet(fake, work); advanceUntilIdle()
-        val route = work.state.value.home!!.route!!
-        work.markArrived(route, route.next!!); advanceUntilIdle()
+        atTheDoor(fake, work, this)
+
+        work.reportMissing(listOf(DOOR_ITEMS[2])); advanceUntilIdle()
+        assertTrue(fake.calls.contains("report_missing_items:d-1:1x Guaraná Antarctica 2L"))
+        assertEquals(listOf("d-1" to listOf(DOOR_ITEMS[2])), fake.missingReports)
+        assertNull("the list closes and the swipe to deliver is next", work.state.value.itemsCheck)
+        assertEquals("Loja avisada: faltou 1x Guaraná Antarctica 2L. Entregue o resto e siga a rota.", work.state.value.notice)
+        assertTrue("the delivery is not decided for him", fake.calls.none { it.startsWith("complete") })
+        assertTrue("the occurrence is enough: no chat message", fake.calls.none { it.startsWith("send_shift_message") })
+    }
+
+    @Test fun withoutInternetTheStoreStillHearsItInTheConversation() = runTest {
+        val fake = FakeWork()
+        val work = WorkController(fake, this, onExpired = {})
+        atTheDoor(fake, work, this)
+        fake.missingServerDown = true
 
         work.reportMissing(listOf(DOOR_ITEMS[2])); advanceUntilIdle()
         assertTrue(fake.calls.contains("send_shift_message:Faltou item no pedido #1048 (Helena Prado): 1x Guaraná Antarctica 2L."))
-        assertNull("the list closes and the swipe to deliver is next", work.state.value.itemsCheck)
-        assertEquals("Loja avisada na conversa: faltou 1x Guaraná Antarctica 2L.", work.state.value.notice)
-        assertTrue("the delivery is not decided for him", fake.calls.none { it.startsWith("complete") })
-        assertEquals(1, fake.messages.count { !it.theirs })
+        assertEquals("Loja avisada na conversa: faltou 1x Guaraná Antarctica 2L. Entregue o resto e siga a rota.", work.state.value.notice)
+    }
+
+    @Test fun aReportTheStoreAlreadyResolvedSaysSo() = runTest {
+        val fake = FakeWork()
+        val work = WorkController(fake, this, onExpired = {})
+        atTheDoor(fake, work, this)
+        fake.missingClosed = true
+
+        work.reportMissing(listOf(DOOR_ITEMS[2])); advanceUntilIdle()
+        assertEquals("A loja já resolveu o que faltou neste pedido. Se precisar, fale com ela na conversa.", work.state.value.message)
+        assertNull(work.state.value.notice)
+        assertTrue(fake.calls.none { it.startsWith("send_shift_message") })
     }
 
     @Test fun anOrderWithoutItemsOpensNothing() = runTest {
@@ -223,10 +251,12 @@ class OrderItemsAtDoorScreenTest {
         captureEvidence(compose, "work-19-items-missing-360x640")
         compose.onNodeWithText("Avisar a loja").performClick()
         compose.waitForIdle()
-        compose.waitUntil(5_000) { fake.calls.any { it.startsWith("send_shift_message:") } }
-        assertTrue(fake.calls.contains("send_shift_message:Faltou item no pedido #1048 (Helena Prado): 1x Guaraná Antarctica 2L."))
+        compose.waitUntil(5_000) { fake.missingReports.isNotEmpty() }
+        assertTrue(fake.calls.contains("report_missing_items:d-1:1x Guaraná Antarctica 2L"))
         assertTrue(!dialogOpen())
-        assertEquals(1, count("Loja avisada na conversa: faltou 1x Guaraná Antarctica 2L."))
+        compose.waitUntil(5_000) { count("Loja avisada: faltou 1x Guaraná Antarctica 2L. Entregue o resto e siga a rota.") == 1 }
+        compose.onNodeWithText("Deslize para confirmar a entrega").performScrollTo().assertIsDisplayed()
+        captureEvidence(compose, "work-22-items-store-told-360x640")
     }
 
     @Test fun withoutItemsThereIsNoButtonAndNothingOpens() {
