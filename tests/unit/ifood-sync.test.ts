@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   actionRequest, arrivedUrl, classifyActionResponse, classifyArrival, classifyVerification, contactFor, isDeliveryCode,
   verifyCodeRequest, verifyCodeUrl, orderToImport, parseEvents, parseToken, paymentFor, planEvents,
-  readIfoodConfig, tokenRequest, workerPhone,
+  itemsFor, readIfoodConfig, tokenRequest, workerPhone,
 } from "../../supabase/functions/_shared/ifood.ts";
 import { readSyncAnswer, syncAlerts } from "../../lib/ifood/sync.ts";
 
@@ -81,6 +81,24 @@ test("pedido: endereço formatado, sem ponto no mapa (0,0) e prazo fora de 1–2
   assert.equal(plan.import.p_promised_minutes, null);
   assert.equal(plan.import.p_notes, null);
   assert.equal(plan.import.p_reference, "1234");
+});
+
+test("itens: nome, quantidade, adicionais e observação, para o motoboy conferir na porta", () => {
+  const plan = orderToImport({ ...order, items: [
+    { name: "X-Bacon", quantity: 2, observations: "sem picles", options: [{ name: "Cheddar", quantity: 1 }, { name: "Bacon extra", quantity: 2 }] },
+    { name: "Pizza", quantity: 1, subItems: [{ name: "1/2 Calabresa" }] },
+    { quantity: 3 },
+  ] });
+  assert.ok("import" in plan);
+  assert.deepEqual(plan.import.p_items, [
+    { quantity: 2, name: "X-Bacon", details: ["Cheddar", "2x Bacon extra", "Obs.: sem picles"] },
+    { quantity: 1, name: "Pizza", details: ["1/2 Calabresa"] },
+  ]);
+  // Without items (or none readable) the order goes in without the field: the app shows no list.
+  assert.equal("p_items" in (orderToImport(order) as { import: object }).import, false);
+  assert.equal(itemsFor([{ quantity: 1 }]), null);
+  assert.equal(itemsFor("x"), null);
+  assert.equal(itemsFor([{ name: "Água", quantity: 500 }])![0].quantity, 1);
 });
 
 test("contato: sempre o do app, nunca como celular (não mandamos WhatsApp a cliente do iFood)", () => {

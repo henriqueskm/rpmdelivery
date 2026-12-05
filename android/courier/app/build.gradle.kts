@@ -29,8 +29,8 @@ android {
         applicationId = "com.rpmdelivery.courier"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.0.12"
+        versionCode = 17
+        versionName = "1.0.13"
         // Public client configuration only. Never read the web .env or privileged keys.
         val localAuth = Properties().apply {
             val file = rootProject.file("auth.local.properties")

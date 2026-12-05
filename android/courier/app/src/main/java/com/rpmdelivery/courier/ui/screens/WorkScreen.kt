@@ -145,6 +145,7 @@ import androidx.core.net.toUri
 import com.rpmdelivery.courier.R
 import com.rpmdelivery.courier.ui.components.StationaryNotice
 import com.rpmdelivery.courier.ui.components.SwipeToConfirm
+import com.rpmdelivery.courier.ui.components.OrderItemsDialog
 import com.rpmdelivery.courier.ui.components.DeliveryCodeDialog
 import com.rpmdelivery.courier.ui.theme.Amber
 import com.rpmdelivery.courier.ui.theme.Coral
@@ -250,6 +251,7 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
         complete = { route, stop -> work.completeDelivery(route, stop, CurrentPosition.read(context)) },
         openCode = work::openDeliveryCode,
         arrived = work::markArrived,
+        showItems = work::showItems,
         fail = work::reportFailure,
         // "Cheguei" asks the GPS now when there is no recent reading: without a position the server refuses it.
         arrive = { route -> work.arriveAtStore(route) { CurrentPosition.fresh(context) } },
@@ -288,6 +290,8 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
         DeliveryCodeDialog(prompt, onConfirm = { code -> work.submitDeliveryCode(code, CurrentPosition.read(context)) },
             onCancel = work::cancelDeliveryCode)
     }
+    // At the door: the order's items, to check with the customer before handing it over.
+    state.itemsCheck?.let { check -> OrderItemsDialog(check, onChecked = work::closeItems, onMissing = work::reportMissing) }
     // Right after an update: what is new in this version, once. A fresh install skips it.
     var notesDue by remember { mutableStateOf(NotesSeen.due(context, BuildConfig.VERSION_CODE)) }
     if (notesDue) NotesDialog(onClose = { NotesSeen.markSeen(context, BuildConfig.VERSION_CODE); notesDue = false })
@@ -563,6 +567,8 @@ class WorkActions(
     val openCode: (Stop) -> Unit = {},
     /** "Deslize ao chegar no cliente": the customer and iFood hear the courier is at the door. */
     val arrived: (CourierRoute, Stop) -> Unit = { _, _ -> },
+    /** "Ver itens do pedido": the order's items again (they open by themselves once at the door). */
+    val showItems: (Stop) -> Unit = {},
     val fail: (CourierRoute, Stop, FailureReason, String) -> Unit,
     val arrive: (CourierRoute) -> Unit,
     /** Approved shift, on the way: "Cheguei na loja" puts the courier in line. */
@@ -1124,6 +1130,14 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                             // without arrivals (arrivalKnown false) goes straight to "entregue".
                             val arrived = !next.arrivalKnown || next.arrivedAt != null
                             if (next.arrivalKnown) ArrivalNote(next.arrivedAt)
+                            // Orders from iFood or a printed receipt bring their items: they open alone at the door.
+                            if (next.items.isNotEmpty()) {
+                                val units = next.items.sumOf { it.quantity }
+                                OutlinedButton(onClick = { actions.showItems(next) }, shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                    Text(if (units == 1) "Ver itens do pedido · 1 item" else "Ver itens do pedido · $units itens")
+                                }
+                            }
                             // A fresh swipe for each step: the thumb starts over instead of staying at the end.
                             key(arrived) {
                                 when {

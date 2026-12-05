@@ -495,3 +495,26 @@ Quando o celular volta, o app mostra a rota como a loja deixou. Fica registrado 
 **Erros:** `RPM_MEMBER_REQUIRED`, `RPM_ROUTE_NOT_FOUND`, `RPM_ROUTE_STATE`, `RPM_DELIVERY_STATE`, `RPM_DELIVERY_NOT_FOUND`, `RPM_IFOOD_CODE_REQUIRED` e, no início, os mesmos do `start_route`.
 
 **Implantação:** a migration só acrescenta funções e duas colunas com valor padrão. O app do motoboy não muda.
+
+## Itens do pedido na porta do cliente (migration 20261224120000)
+
+O motoboy esquecia um item (o refrigerante, por exemplo) e só descobria depois de sair. Agora, ao chegar no cliente, os itens do pedido aparecem grandes na tela, para ele conferir com o cliente antes de entregar.
+
+**De onde vêm os itens (só quando o pedido já traz a lista):**
+- **iFood:** `orderToImport` (`supabase/functions/_shared/ifood.ts`, usado pelo `ifood-sync` e pelo `ifood-webhook`) lê `items[]` do pedido: nome, quantidade, `options[]`/`subItems[]` (viram "2x Bacon" quando a quantidade passa de 1) e `observations` ("Obs.: ..."). Os nomes dos campos da API de Logística não foram confirmados num pedido real, então a leitura é tolerante: o que não dá para ler fica de fora.
+- **Impressora:** o programa da impressora lê a seção de itens do cupom (`readReceiptItems`, em `features/operations/order-items.ts`): começa em "ITENS DO PEDIDO", "ITENS", "PRODUTOS" ou "QTD DESCRIÇÃO" e para em subtotal, total, resumo, pagamento, cliente ou endereço. Cada item é "2x Nome" ou "2 Nome", sem o preço. Linhas recuadas, ou com "+" e "-", viram detalhes do item de cima. Uma segunda via sem a lista mantém os itens da primeira.
+- **Pedido digitado no painel:** sem itens, e nada aparece para o motoboy.
+
+**Banco:**
+- `orders.items jsonb`: nulo, ou de 1 a 60 itens `{quantity, name, details[]}`.
+- `private.clean_order_items` limpa o que chega: nome até 120 caracteres, quantidade de 1 a 99, até 12 detalhes de até 160 caracteres, sem caracteres de controle.
+- `import_order(..., p_items jsonb default null)` grava os itens só ao criar o pedido; reimportar não muda a lista. `ifood_import_order` repassa `p_order->'p_items'`.
+- `get_courier_route()` devolve `items` em cada parada.
+
+**No app do motoboy (1.0.13):**
+- Ao chegar (deslizando "Deslize ao chegar no cliente" ou pelo GPS), a lista **abre uma vez**, com uma vibração: "Confira com o cliente", "#pedido · cliente · N itens".
+- **"Conferi com o cliente"** fecha a lista. O próximo passo é deslizar para confirmar a entrega.
+- **"Faltou item"** troca a lista por caixas de marcar. **"Avisar a loja"** manda na conversa com a loja: "Faltou item no pedido #1048 (Helena Prado): 1x Guaraná Antarctica 2L." A entrega segue normal, e a loja decide o que fazer.
+- **"Ver itens do pedido · N itens"**, na tela da entrega, abre a lista de novo a qualquer momento.
+
+**Implantação:** primeiro a migration (o painel e as Edge Functions antigas continuam funcionando, porque `p_items` tem valor padrão). Depois o painel, o deploy de `ifood-sync` e `ifood-webhook` e o app 1.0.13. Para os itens do cupom, a loja precisa da versão nova do programa da impressora.

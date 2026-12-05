@@ -7,6 +7,7 @@
 
 import { isPickup, parsePastedOrder, type PastedOrder } from "../../features/operations/paste-order.ts";
 import { readPayment, type PaymentDraft } from "../../features/operations/payment.ts";
+import { readReceiptItems, type OrderItem } from "../../features/operations/order-items.ts";
 
 export type ReceiptFormat = "escpos" | "text" | "pdf" | "postscript" | "pcl" | "empty";
 export type ReceiptEncoding = "utf-8" | "cp850" | "cp860" | "cp437" | "cp1252";
@@ -198,6 +199,8 @@ export type ReceiptReading = DecodedReceipt & {
   found: (keyof PastedOrder)[];
   /** What the receipt says about the payment, or null. */
   payment: PaymentDraft | null;
+  /** The items, for the courier to check at the door; null when the receipt has no list we can read. */
+  items: OrderItem[] | null;
   /** Picked up at the store ("RETIRADA NA LOJA"): no courier, so it never goes to the panel. */
   pickup: boolean;
   /**
@@ -235,5 +238,6 @@ export function readReceipt(bytes: Uint8Array): ReceiptReading {
   const { order, found } = verdict === "text" ? parsePastedOrder(decoded.text) : { order: {}, found: [] };
   const text = verdict === "text";
   return { ...decoded, verdict, order, found, payment: text ? readPayment(decoded.text) : null,
+    items: text ? readReceiptItems(decoded.text) : null,
     pickup: text && isPickup(decoded.text), kitchen: text && isKitchenCopy(decoded.text, order) };
 }

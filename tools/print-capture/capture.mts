@@ -100,7 +100,7 @@ function offerToPanel(reading: ReceiptReading, receivedAt: Date) {
   }
   const fingerprint = createHash("sha256").update(reading.text.replace(/\s+/g, " ").trim()).digest("hex");
   const placed = placeReceipt(queue, { id: randomUUID(), receivedAt, fingerprint, app: systemName,
-    order: reading.order, found: reading.found, payment: reading.payment });
+    order: reading.order, found: reading.found, payment: reading.payment, items: reading.items });
   saveQueue();
   console.log(placed.reprint
     ? `  → Segunda via do pedido ${placed.externalId}: no painel continua um só.`
