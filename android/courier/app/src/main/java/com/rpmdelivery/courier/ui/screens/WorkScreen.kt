@@ -291,7 +291,7 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
             onCancel = work::cancelDeliveryCode)
     }
     // At the door: the order's items, to check with the customer before handing it over.
-    state.itemsCheck?.let { check -> OrderItemsDialog(check, onChecked = work::closeItems, onMissing = work::reportMissing) }
+    state.itemsCheck?.let { check -> OrderItemsDialog(check, onChecked = work::closeItems, onMissing = work::reportMissing, onDismiss = work::hideItems) }
     // Right after an update: what is new in this version, once. A fresh install skips it.
     var notesDue by remember { mutableStateOf(NotesSeen.due(context, BuildConfig.VERSION_CODE)) }
     if (notesDue) NotesDialog(onClose = { NotesSeen.markSeen(context, BuildConfig.VERSION_CODE); notesDue = false })

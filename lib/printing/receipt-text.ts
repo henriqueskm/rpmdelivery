@@ -183,8 +183,11 @@ export function decodeReceipt(input: Uint8Array): DecodedReceipt {
 
   const raw = Uint8Array.from(printable);
   const encoding = selected ?? guessEncoding(raw);
-  const text = decodeWith(raw, encoding)
-    .split("\n").map(line => line.replace(/\s+$/, "")).join("\n")
+  const lines = decodeWith(raw, encoding).split("\n").map(line => line.replace(/\s+$/, ""));
+  // A print from Windows (Notepad, a PDF) adds the same left margin to every line: it goes, so an
+  // indented line (an item's add-on) is indented against the receipt itself.
+  const margin = Math.min(...lines.filter(Boolean).map(line => line.length - line.trimStart().length));
+  const text = lines.map(line => Number.isFinite(margin) ? line.slice(margin) : line).join("\n")
     .replace(/\n{3,}/g, "\n\n").trim();
   const letters = text.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
   const format: ReceiptFormat = !text && !images ? "empty" : commands ? "escpos" : "text";

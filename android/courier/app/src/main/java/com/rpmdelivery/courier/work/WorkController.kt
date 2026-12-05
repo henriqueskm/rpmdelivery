@@ -58,6 +58,8 @@ data class WorkState(
     val itemsCheck: ItemsCheck? = null,
     /** Stops whose items already opened once at the door (they open again only from "Ver itens"). */
     val itemsSeen: Set<String> = emptySet(),
+    /** Stops checked with the customer at the door ("Conferi" or "Faltou item"): only these can be delivered. */
+    val itemsChecked: Set<String> = emptySet(),
 ) {
     /** Store messages the courier has not seen: the badge on the "Loja" tab. */
     val storeUnread: Int get() = home?.chat?.unread ?: 0
@@ -236,14 +238,34 @@ class WorkController(
 
     // ------------------------------------------------------------ the order's items at the door
 
-    /** "Ver itens do pedido": the list again, any time on the street. */
+    /**
+     * "Ver itens do pedido": the list again, any time on the street. A look on the way does not count as
+     * the check at the door: the list still opens alone on arrival.
+     */
     fun showItems(stop: Stop) {
         if (stop.items.isEmpty()) return
-        mutable.update { it.copy(itemsCheck = ItemsCheck(stop.deliveryId, stop.customerName, stop.reference, stop.items),
-            itemsSeen = it.itemsSeen + stop.deliveryId) }
+        mutable.update { it.copy(itemsCheck = ItemsCheck(stop.deliveryId, stop.customerName, stop.reference, stop.items)) }
     }
-    /** "Conferi com o cliente" (or back): the swipe to deliver is next. */
-    fun closeItems() = mutable.update { it.copy(itemsCheck = null) }
+    /** "Conferi com o cliente": at the door it counts as checked and the swipe to deliver is next. */
+    fun closeItems() = mutable.update {
+        val id = it.itemsCheck?.deliveryId
+        it.copy(itemsCheck = null, itemsChecked = if (id != null && atTheDoor(it, id)) it.itemsChecked + id else it.itemsChecked)
+    }
+    /** Back: the list closes, nothing checked. */
+    fun hideItems() = mutable.update { it.copy(itemsCheck = null) }
+    /** The courier reached this stop's door (or the server does not track arrivals). */
+    private fun atTheDoor(state: WorkState, deliveryId: String): Boolean =
+        state.home?.route?.stops?.find { s -> s.deliveryId == deliveryId }?.let { s -> !s.arrivalKnown || s.arrivedAt != null } == true
+    /**
+     * An order with items is delivered only after it was checked with the customer: the swipe (or the
+     * iFood code) opens the list first. True when the list opened instead.
+     */
+    private fun needsCheck(stop: Stop): Boolean {
+        if (stop.items.isEmpty() || stop.deliveryId in mutable.value.itemsChecked) return false
+        mutable.update { it.copy(itemsCheck = ItemsCheck(stop.deliveryId, stop.customerName, stop.reference, stop.items),
+            itemsSeen = it.itemsSeen + stop.deliveryId, message = null, notice = null) }
+        return true
+    }
     /**
      * "Faltou item": an occurrence for the store, which sends what was missing in another order or refunds
      * the customer. The courier delivers the rest and goes on; he never waits for the decision. Without
@@ -254,7 +276,8 @@ class WorkController(
         val routeId = mutable.value.home?.route?.routeId ?: return
         if (missing.isEmpty()) return
         val list = missing.joinToString(", ") { m -> m.line }
-        mutable.update { it.copy(itemsCheck = null, message = null, notice = "Avisando a loja: faltou $list.") }
+        mutable.update { it.copy(itemsCheck = null, itemsChecked = it.itemsChecked + check.deliveryId,
+            message = null, notice = "Avisando a loja: faltou $list.") }
         scope.launch {
             try {
                 repository.reportMissingItems(UUID.randomUUID().toString(), routeId, check.deliveryId, missing)
@@ -526,7 +549,8 @@ class WorkController(
      * Far from the address the server holds the delivery and the courier is asked in [WorkState.farPrompt];
      * confirming sends the same request again with [confirmFar], and the store sees the distance.
      */
-    fun completeDelivery(route: CourierRoute, stop: Stop, position: GpsPoint? = null, confirmFar: Boolean = false) =
+    fun completeDelivery(route: CourierRoute, stop: Stop, position: GpsPoint? = null, confirmFar: Boolean = false) {
+        if (needsCheck(stop)) return
         act("Entrega concluída.", onRefused = { problem ->
             if (problem.code != WorkProblem.FAR_FROM_ADDRESS || confirmFar) false
             else {
@@ -539,6 +563,7 @@ class WorkController(
             // The next customer is now first in line: "você é o próximo".
             notifyCustomers(route.routeId)
         }
+    }
 
     /** "Cheguei" at the next customer's door, when the GPS did not see it (wrong pin, weak signal). */
     fun markArrived(route: CourierRoute, stop: Stop) {
@@ -562,7 +587,7 @@ class WorkController(
     fun cancelFarDelivery() { farContext = null; mutable.update { it.copy(farPrompt = null) } }
     /** "Digitar código de entrega": opens the card for the stop the courier is at. */
     fun openDeliveryCode(stop: Stop) {
-        if (mutable.value.busy || !stop.codeRequired) return
+        if (mutable.value.busy || !stop.codeRequired || needsCheck(stop)) return
         mutable.update { it.copy(codePrompt = CodePrompt(stop.deliveryId, stop.customerName), message = null, notice = null) }
     }
     /** "Cancelar": back to the route, nothing marked. Not while iFood is checking. */

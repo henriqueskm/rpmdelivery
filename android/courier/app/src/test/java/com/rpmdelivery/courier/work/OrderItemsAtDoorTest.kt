@@ -164,6 +164,63 @@ class OrderItemsAtDoorTest {
         assertTrue(fake.calls.none { it.startsWith("send_shift_message") })
     }
 
+    @Test fun aLookOnTheWayStillOpensTheListAtTheDoor() = runTest {
+        val fake = FakeWork()
+        val work = WorkController(fake, this, onExpired = {})
+        onTheStreet(fake, work); advanceUntilIdle()
+        // Phone test: "Ver itens do pedido" before arriving hid the list at the door.
+        work.showItems(work.state.value.home!!.route!!.next!!)
+        work.closeItems()
+        val route = work.state.value.home!!.route!!
+        work.markArrived(route, route.next!!); advanceUntilIdle()
+        assertEquals("at the door it opens anyway", "d-1", work.state.value.itemsCheck?.deliveryId)
+        assertTrue("\"Conferi\" on the way does not count", "d-1" !in work.state.value.itemsChecked)
+    }
+
+    @Test fun deliveringWithoutCheckingOpensTheListFirst() = runTest {
+        val fake = FakeWork()
+        val work = WorkController(fake, this, onExpired = {})
+        atTheDoor(fake, work, this)
+        work.hideItems()
+        val route = work.state.value.home!!.route!!
+        work.completeDelivery(route, route.next!!); advanceUntilIdle()
+        assertTrue("not delivered yet", fake.calls.none { it.startsWith("complete_delivery") })
+        assertEquals("the list again", "d-1", work.state.value.itemsCheck?.deliveryId)
+
+        work.closeItems()
+        work.completeDelivery(route, work.state.value.home!!.route!!.next!!); advanceUntilIdle()
+        assertTrue(fake.calls.contains("complete_delivery:d-1"))
+    }
+
+    @Test fun theIfoodCodeWaitsForTheCheckToo() = runTest {
+        val fake = FakeWork()
+        val work = WorkController(fake, this, onExpired = {})
+        onTheStreet(fake, work)
+        fake.home = fake.home.copy(route = fake.home.route!!.let { r -> r.copy(stops = r.stops.map { it.copy(codeRequired = true) }) })
+        work.refresh(); advanceUntilIdle()
+        val route = work.state.value.home!!.route!!
+        work.markArrived(route, route.next!!); advanceUntilIdle()
+        work.hideItems()
+
+        work.openDeliveryCode(work.state.value.home!!.route!!.next!!)
+        assertNull("no code card before the check", work.state.value.codePrompt)
+        assertEquals("d-1", work.state.value.itemsCheck?.deliveryId)
+
+        work.closeItems()
+        work.openDeliveryCode(work.state.value.home!!.route!!.next!!)
+        assertEquals("d-1", work.state.value.codePrompt?.deliveryId)
+    }
+
+    @Test fun faltouItemCountsAsChecked() = runTest {
+        val fake = FakeWork()
+        val work = WorkController(fake, this, onExpired = {})
+        atTheDoor(fake, work, this)
+        work.reportMissing(listOf(DOOR_ITEMS[2])); advanceUntilIdle()
+        val route = work.state.value.home!!.route!!
+        work.completeDelivery(route, route.next!!); advanceUntilIdle()
+        assertTrue(fake.calls.contains("complete_delivery:d-1"))
+    }
+
     @Test fun anOrderWithoutItemsOpensNothing() = runTest {
         val fake = FakeWork()
         val work = WorkController(fake, this, onExpired = {})

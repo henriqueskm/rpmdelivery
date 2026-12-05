@@ -30,7 +30,8 @@ const LABELS: { field: Field; pattern: RegExp }[] = [
   { field: "complement", pattern: /^(?:complemento|compl|apto|apartamento)\s*[.:\-–]+\s*(.*)$/i },
   { field: "landmark", pattern: /^(?:(?:ponto de )?refer[eê]ncia|ref)\s*[.:\-–]+\s*(.*)$/i },
   { field: "city", pattern: /^(?:cidade|munic[ií]pio)\s*[.:\-–]+\s*(.*)$/i },
-  { field: "notes", pattern: /^(?:observa[cç](?:[oõ]es|[aã]o)|obs)\s*[.:\-–]+\s*(.*)$/i },
+  // "Obs. Cliente: ..." (99Food), "Observações do cliente: ...": the label is not part of the note.
+  { field: "notes", pattern: /^(?:observa[cç](?:[oõ]es|[aã]o)|obs)(?:\s*\.?\s*(?:d[oa]\s+)?cliente)?\s*[.:\-–]+\s*(.*)$/i },
   { field: "reference", pattern: /^(?:pedido|n[ºo°]\.? do pedido|n[uú]mero do pedido|c[oó]digo(?!\s+de\b))\s*[:\-–#nº°]*\s*#?\s*([A-Za-z0-9-]{1,40})\b/i },
 ];
 
@@ -174,7 +175,10 @@ export function parsePastedOrder(text: string): { order: PastedOrder; found: (ke
   // "+ " and "* " always are; "- " and "Obs." only once the items began ("1x …", "#1  2x …"), as an
   // address may wrap into an indented "- Apto 32".
   let items = false;
-  const lines = text.split(/\r?\n/).filter(line => {
+  // A print from Windows (Notepad, a PDF) adds the same left margin to every line: indented means past it.
+  const raw = text.split(/\r?\n/).map(line => line.replace(/\t/g, "    "));
+  const margin = Math.min(...raw.filter(line => line.trim()).map(line => line.length - line.trimStart().length));
+  const lines = raw.map(line => Number.isFinite(margin) ? line.slice(margin) : line).filter(line => {
     items ||= ITEM_LINE.test(line);
     return !(items ? ITEM_DETAIL : ITEM_ADDON).test(line);
   }).map(clean).filter(Boolean);

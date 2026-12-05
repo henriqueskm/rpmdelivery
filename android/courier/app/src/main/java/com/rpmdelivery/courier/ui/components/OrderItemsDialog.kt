@@ -61,9 +61,11 @@ import com.rpmdelivery.courier.work.OrderItem
  * sends the store what is missing in the conversation; the delivery goes on as usual.
  */
 @Composable
-fun OrderItemsDialog(check: ItemsCheck, onChecked: () -> Unit, onMissing: (List<OrderItem>) -> Unit) {
-    // A tap outside never closes it by accident; back does (as "Conferi": the list opens again from "Ver itens").
-    Dialog(onDismissRequest = onChecked,
+fun OrderItemsDialog(check: ItemsCheck, onChecked: () -> Unit, onMissing: (List<OrderItem>) -> Unit,
+                     onDismiss: () -> Unit = onChecked) {
+    // A tap outside never closes it by accident; back does, without counting as checked: the swipe to
+    // deliver opens it again.
+    Dialog(onDismissRequest = onDismiss,
         properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         var choosing by rememberSaveable(check.deliveryId) { mutableStateOf(false) }
         var missing by rememberSaveable(check.deliveryId) { mutableStateOf(listOf<Int>()) }
