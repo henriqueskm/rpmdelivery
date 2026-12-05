@@ -78,7 +78,14 @@ data class Stop(
     val arrivedAt: String? = null,
     /** The server knows the arrival (it sends arrivedAt): only then is there a "Cheguei" to press. */
     val arrivalKnown: Boolean = false,
+    /** What the customer ordered (iFood or a printed receipt), to check at the door; empty when the order brought none. */
+    val items: List<OrderItem> = emptyList(),
 )
+
+/** One line of the order: "2x X-Bacon", with its options and the customer's note under it. */
+data class OrderItem(val quantity: Int, val name: String, val details: List<String> = emptyList()) {
+    val line: String get() = "${quantity}x $name"
+}
 
 /**
  * PAID: nothing to collect. CASH, CARD, PIX: collect [amountDueCents] at the door; cash may come
@@ -305,6 +312,15 @@ private fun JsonObject.required(key: String): String = text(key) ?: throw WorkPr
 private fun JsonObject.child(key: String): JsonObject? = this[key] as? JsonObject
 private fun JsonObject.list(key: String): List<JsonObject> = (this[key] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
 
+/** A stop's items: an unreadable one is left out rather than refusing the whole route. */
+fun parseItems(element: JsonElement?): List<OrderItem> = (element as? JsonArray).orEmpty().mapNotNull { raw ->
+    val item = raw as? JsonObject ?: return@mapNotNull null
+    val name = item.text("name")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+    val details = (item["details"] as? JsonArray).orEmpty()
+        .mapNotNull { (it as? JsonPrimitive)?.takeUnless { p -> p is JsonNull || !p.isString }?.content?.trim()?.takeIf(String::isNotEmpty) }
+    OrderItem(item.text("quantity")?.toIntOrNull()?.takeIf { it in 1..99 } ?: 1, name, details)
+}
+
 /** Reads get_courier_home(). Anything outside the contract is refused instead of guessed. */
 fun parseHome(element: JsonElement): CourierHome {
     val root = element as? JsonObject ?: throw WorkProblem(WorkCopy.UNEXPECTED)
@@ -379,6 +395,8 @@ fun parseRoute(route: JsonObject): CourierRoute {
                 // Older servers do not send it: no "Cheguei", as before.
                 arrivedAt = stop.text("arrivedAt"),
                 arrivalKnown = stop.containsKey("arrivedAt"),
+                // Older servers and orders typed in the panel: none, and the app shows no list.
+                items = parseItems(stop["items"]),
             )
         },
     )

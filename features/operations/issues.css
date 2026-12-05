@@ -59,3 +59,12 @@
 .ops-ifood-progress{display:inline-block;font-size:12px;font-weight:650;color:#58645c}
 .ops-ifood-progress.is-ok{color:#1d6640}
 .ops-ifood-progress.is-refused{color:#a3381e}
+/* "Faltou item": what was missing, and the refund value when the customer did not want to wait. */
+.ops-missing-items{margin:4px 0 8px;padding-left:20px;font-size:15px;font-weight:600}
+.ops-missing-items li{margin:2px 0}
+.ops-missing-refund{display:grid;gap:8px;margin:14px 0 8px}
+.ops-missing-refund label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.ops-missing-refund input{width:min(200px,100%);min-height:44px;padding:8px 10px;border:1px solid #c5d0c8;border-radius:6px;font-size:16px;background:#fff;color:#20312c}
+.ops-missing-refund p{margin:0;font-size:13px;color:#56645e}
+.ops-missing-refund .ops-missing-error{color:#a63625;font-weight:600}
+.ops-missing-refund .ops-issue-decisions{margin:4px 0 0}

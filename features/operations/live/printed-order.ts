@@ -30,7 +30,7 @@ export function printedToIncoming(item: PrintedOrder, review?: string): Incoming
   ];
   const why = review ? `Não cadastrei sozinho: ${review}. ` : "";
   return { id: item.id, values, filled: `${why}Lido do cupom: ${foundText(item.found)}. ${hints.join(" ")}`,
-    origin: { source: "PRINTER", app: item.app, externalId: item.externalId } };
+    origin: { source: "PRINTER", app: item.app, externalId: item.externalId, ...(item.items ? { items: item.items } : {}) } };
 }
 
 /** "Maria Souza · #5127", for the banner. */

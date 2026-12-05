@@ -134,6 +134,35 @@ export function paymentFor(payments: unknown): Payment {
   return null;
 }
 
+export type OrderItem = { quantity: number; name: string; details: string[] };
+
+/**
+ * What the courier checks at the door: each item with its options and the customer's note. iFood's
+ * order details: items[] { name, quantity, observations, options[] { name, quantity } } (older
+ * payloads: subItems[]). Anything unreadable is left out; no item at all → null (the app shows none).
+ */
+export function itemsFor(items: unknown): OrderItem[] | null {
+  if (!Array.isArray(items)) return null;
+  const count = (value: unknown) => typeof value === "number" && value >= 1 && value <= 99 ? Math.floor(value) : 1;
+  const list = items.slice(0, 60).flatMap(raw => {
+    const item = obj(raw);
+    const name = clip(item.name, 120);
+    if (!name) return [];
+    const extras = [...(Array.isArray(item.options) ? item.options : []), ...(Array.isArray(item.subItems) ? item.subItems : [])];
+    const details = extras.flatMap(raw => {
+      const option = obj(raw);
+      const label = clip(option.name, 150);
+      if (!label) return [];
+      const quantity = count(option.quantity);
+      return [quantity > 1 ? `${quantity}x ${label}` : label];
+    });
+    const note = clip(item.observations, 150);
+    if (note) details.push(`Obs.: ${note}`);
+    return [{ quantity: count(item.quantity), name, details: details.slice(0, 12) }];
+  });
+  return list.length ? list : null;
+}
+
 export type ImportArgs = {
   p_source: "IFOOD";
   p_source_app: "iFood";
@@ -153,6 +182,8 @@ export type ImportArgs = {
   p_payment_method: string | null;
   p_amount_due_cents: number | null;
   p_change_for_cents: number | null;
+  /** Only when the order lists its items (import_order before 20261224120000 does not take it). */
+  p_items?: OrderItem[];
 };
 
 export type OrderPlan = { import: ImportArgs } | { skip: "TAKEOUT" | "IFOOD_DELIVERY" | "INVALID" };
@@ -191,8 +222,10 @@ export function orderToImport(payload: unknown): OrderPlan {
   const landmark = clip(address.reference, 200);
   const notes = clip([landmark ? `Ref.: ${landmark}` : null, clip(delivery.observations, 400)].filter(Boolean).join(" · "), 500);
   const payment = paymentFor(o.payments);
+  const items = itemsFor(o.items);
 
   return { import: {
+    ...(items ? { p_items: items } : {}),
     p_source: "IFOOD",
     p_source_app: "iFood",
     p_external_id: id,

@@ -94,6 +94,8 @@ No cupom do iFood, o celular do cliente vem escondido ("0800 718 2283 ID: 123456
 
 Faltando qualquer um, o pedido fica no aviso **"Pedido da impressora para conferir"**, com o motivo ("não achei esse endereço no mapa com certeza", por exemplo), e você confere no formulário como antes.
 
+**Itens do pedido:** quando o cupom tem a seção de itens ("ITENS DO PEDIDO", "ITENS", "PRODUTOS" ou "QTD DESCRIÇÃO"), o programa lê cada item com a quantidade e o que vem embaixo dele (adicionais, sabores, observação), sem os preços. Os itens vão junto com o pedido, e o motoboy confere com o cliente ao chegar. Cupom sem essa seção funciona como antes, só sem a lista.
+
 **Cupom impresso de novo:** o mesmo número no mesmo dia é o mesmo pedido. Cadastrar de novo não cria outro; o painel avisa que ele já estava lá. Sem número no cupom, vale o texto inteiro: um cupom idêntico é o mesmo pedido.
 
 **A fila de pedidos fica gravada** no arquivo `fila.json` da pasta das impressões. Fechar o programa ou reiniciar o computador não perde os pedidos que o painel ainda não pegou: ao abrir de novo, os das últimas 24 horas voltam. Cabem 500 pedidos esperando, e a janela avisa a partir de 400. O mesmo número de pedido no mesmo dia só é tratado como segunda via quando o cliente também é o mesmo. O painel só consegue ler esses pedidos se a opção estiver ligada e o programa responde apenas ao painel do RpmDelivery (`localhost:3000` ou o endereço oficial). Outros sites são recusados. Para o painel em outro endereço, use `--origem https://endereco-do-painel`.

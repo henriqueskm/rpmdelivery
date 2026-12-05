@@ -10,6 +10,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { boardToState, type Board } from "./live/board";
 import { errorMessage, rpcFor, type StoreCommand } from "./live/commands";
 import { autoGrowNotice, autoRouteNotice } from "./live/auto-dispatch";
+import { itemsLine, refundMoney, type MissingItemsReport, type MissingResolution } from "./live/missing-items";
 
 // Routes have no column: they live in "Acompanhar rotas", and a banner calls the store to release them.
 export const tabs = [
@@ -302,6 +303,16 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     if (!order || !(await run({ type: "store-deliver", routeId, orderId }))) return;
     setNotice(`Pedido #${order.reference} marcado como entregue pela loja.`);
   }
+  /** Real data: "Faltou item" resolved by the store. True when it was saved. */
+  async function resolveMissing(report: MissingItemsReport, resolution: MissingResolution, refundCents?: number) {
+    if (!(await run({ type: "missing-resolve", reportId: report.id, resolution, refundCents }))) return false;
+    const order = report.reference ? `#${report.reference}` : report.customer;
+    setNotice(resolution === "SEND"
+      ? `Novo pedido para ${report.customer} com ${itemsLine(report.items)} em Aguardando despacho. Não cobrar do cliente.`
+      : resolution === "REFUND" ? `Reembolso de ${refundMoney(refundCents ?? 0)} registrado no pedido ${order}. Faça o reembolso ao cliente.`
+      : `Ocorrência do pedido ${order} encerrada.`);
+    return true;
+  }
   // Real data only: undo a route before pickup, drop a waiting order, send a returned one back to the queue.
   async function cancelRoute(routeId: string) {
     const route = state.routes.find(r => r.id === routeId && r.status === "PREPARING");
@@ -345,5 +356,5 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending,
     assign, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
     reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, cancelOrder, editOrder, requeue,
-    viewedAlerts, dismissAlerts, tabKey };
+    resolveMissing, viewedAlerts, dismissAlerts, tabKey };
 }

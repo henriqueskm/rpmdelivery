@@ -54,6 +54,10 @@ data class WorkState(
     val customerList: Boolean = false,
     /** Counts the times "Rota pronta para retirada" opened the app: the screen closes what was over the route. */
     val routeCalls: Int = 0,
+    /** The order's items, open over the stop: at the door, to check with the customer. */
+    val itemsCheck: ItemsCheck? = null,
+    /** Stops whose items already opened once at the door (they open again only from "Ver itens"). */
+    val itemsSeen: Set<String> = emptySet(),
 ) {
     /** Store messages the courier has not seen: the badge on the "Loja" tab. */
     val storeUnread: Int get() = home?.chat?.unread ?: 0
@@ -64,6 +68,15 @@ data class WorkState(
     /** The badge on the conversations button: the store's and the customers' unseen messages. */
     val chatUnread: Int get() = if (chatOpen) 0 else storeUnread + customerUnread
     val historyOpen: Boolean get() = section == Section.Earnings
+}
+
+/** "Confira com o cliente": the stop's items, opened once at the door (swipe or GPS) or from "Ver itens". */
+data class ItemsCheck(val deliveryId: String, val customerName: String, val reference: String?, val items: List<OrderItem>)
+
+/** What the store reads when the courier taps "Faltou item": the order, the customer and what is missing. */
+fun missingMessage(check: ItemsCheck, missing: List<OrderItem>): String {
+    val order = check.reference?.trim()?.takeIf { it.isNotEmpty() }?.let { "pedido #$it" } ?: "pedido"
+    return "Faltou item no $order (${check.customerName}): ${missing.joinToString(", ") { it.line }}.".take(MAX_CHAT_LENGTH)
 }
 
 /** The question shown when "entregue" comes from too far: who the delivery is for and how far the phone was. */
@@ -96,6 +109,9 @@ enum class Section(val label: String) {
 
 /** A customer conversation whose delivery ended (delivered, cancelled or back to the store). */
 const val CUSTOMER_CHAT_CLOSED = "A entrega terminou. A mensagem não foi enviada."
+
+/** Stops still to deliver: the items list stays open only for one of them. */
+private val OPEN_STOPS = setOf("NEXT", "ON_ROUTE")
 
 /** The route closed on the way back without a swipe: the server saw the courier at the store by GPS. */
 const val ARRIVED_BY_GPS = "Chegada na loja registrada pela localização. Você voltou para a fila."
@@ -216,6 +232,50 @@ class WorkController(
             if (error.expired) { expire(); return }
             mutable.update { it.copy(chatFailed = true) }
         } catch (_: Exception) { mutable.update { it.copy(chatFailed = true) } }
+    }
+
+    // ------------------------------------------------------------ the order's items at the door
+
+    /** "Ver itens do pedido": the list again, any time on the street. */
+    fun showItems(stop: Stop) {
+        if (stop.items.isEmpty()) return
+        mutable.update { it.copy(itemsCheck = ItemsCheck(stop.deliveryId, stop.customerName, stop.reference, stop.items),
+            itemsSeen = it.itemsSeen + stop.deliveryId) }
+    }
+    /** "Conferi com o cliente" (or back): the swipe to deliver is next. */
+    fun closeItems() = mutable.update { it.copy(itemsCheck = null) }
+    /**
+     * "Faltou item": an occurrence for the store, which sends what was missing in another order or refunds
+     * the customer. The courier delivers the rest and goes on; he never waits for the decision. Without
+     * internet (or an older server) the store still hears it, in the conversation, which retries by itself.
+     */
+    fun reportMissing(missing: List<OrderItem>) {
+        val check = mutable.value.itemsCheck ?: return
+        val routeId = mutable.value.home?.route?.routeId ?: return
+        if (missing.isEmpty()) return
+        val list = missing.joinToString(", ") { m -> m.line }
+        mutable.update { it.copy(itemsCheck = null, message = null, notice = "Avisando a loja: faltou $list.") }
+        scope.launch {
+            try {
+                repository.reportMissingItems(UUID.randomUUID().toString(), routeId, check.deliveryId, missing)
+                mutable.update { it.copy(notice = "Loja avisada: faltou $list. Entregue o resto e siga a rota.") }
+            } catch (error: CancellationException) { throw error }
+            catch (error: WorkProblem) {
+                when {
+                    error.expired -> expire()
+                    error.code == "RPM_ISSUE_CLOSED" || error.code == "RPM_ROUTE_NOT_FOUND" || error.code == "RPM_DELIVERY_STATE" ->
+                        mutable.update { it.copy(notice = null, message = error.safeMessage) }
+                    else -> missingByChat(check, missing, list)
+                }
+            } catch (_: Exception) { missingByChat(check, missing, list) }
+        }
+    }
+    private suspend fun missingByChat(check: ItemsCheck, missing: List<OrderItem>, list: String) {
+        val shiftId = mutable.value.home?.shift?.shiftId
+        if (shiftId == null) { mutable.update { it.copy(notice = null, message = WorkCopy.GENERIC) }; return }
+        val message = Outgoing(shiftId, UUID.randomUUID().toString(), missingMessage(check, missing), System.currentTimeMillis())
+        mutable.update { it.copy(outbox = it.outbox + message, notice = "Loja avisada na conversa: faltou $list. Entregue o resto e siga a rota.") }
+        deliver(message)
     }
 
     /** Shows the message at once with the clock; it becomes ✓ when the server has it. */
@@ -649,7 +709,13 @@ class WorkController(
                     shown.route?.routeId != it.home?.route?.routeId
                 // The card belongs to the stop the courier is at; once it is not the next one, it closes.
                 val prompt = it.codePrompt?.takeIf { p -> p.sending || shown.route?.nextDeliveryId == p.deliveryId }
+                // At the door (swipe or GPS), the order's items open once, to check with the customer.
+                val next = shown.route?.next
+                val due = next?.takeIf { s -> s.arrivedAt != null && s.items.isNotEmpty() && s.deliveryId !in it.itemsSeen }
+                val check = due?.let { s -> ItemsCheck(s.deliveryId, s.customerName, s.reference, s.items) }
+                    ?: it.itemsCheck?.takeIf { c -> shown.route?.stops?.any { s -> s.deliveryId == c.deliveryId && s.status in OPEN_STOPS } == true }
                 it.copy(home = shown, loading = false, offline = false, codePrompt = prompt,
+                    itemsCheck = check, itemsSeen = if (due != null) it.itemsSeen + due.deliveryId else it.itemsSeen,
                     chatOpen = it.chatOpen && !chatGoes, chat = if (chatGoes || customerGoes) null else it.chat,
                     customerChatId = if (chatGoes || customerGoes) null else it.customerChatId,
                     customerList = !chatGoes && !listGoes && (it.customerList || (customerGoes && it.chatOpen)),

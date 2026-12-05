@@ -1,12 +1,16 @@
 // Where an order came from, as the panel shows it next to the order number.
 // Orders typed in the panel show nothing; imported ones show the app (or the way they came).
 
+import type { OrderItem } from "./order-items.ts";
+
 export type OrderOrigin = {
   source: "PRINTER" | "OPEN_DELIVERY" | "IFOOD";
   /** The app or system as the store knows it ("99Food", "Balcão"). */
   app: string | null;
   /** The order's code in that system. */
   externalId: string;
+  /** The items it brought (a printed receipt's list), saved with the order for the courier to check. */
+  items?: OrderItem[];
 };
 
 export const ORDER_SOURCES: OrderOrigin["source"][] = ["PRINTER", "OPEN_DELIVERY", "IFOOD"];

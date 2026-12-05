@@ -3,18 +3,24 @@ import type { Command, DemoState } from "./model";
 import { DEMO_STORE_ACTOR } from "./issue-types";
 import { pendingIssues } from "./issue-presentation";
 import { IssueCard } from "./issue-card";
+import { MissingItemsCard, type MissingActions } from "./missing-items-card";
+import { closedReports, openReports, type MissingItemsReport } from "./live/missing-items";
 
-export function IssueCenter({dialogRef,state,now,onCommand,onFollow,live=false}:{
+export function IssueCenter({dialogRef,state,now,onCommand,onFollow,live=false,missing}:{
   dialogRef: RefObject<HTMLDialogElement | null>; state: DemoState; now: number;
   onCommand: (command: Command) => boolean | Promise<boolean>; onFollow: (id: string) => void;
   /** Real data: decisions are saved; the response time is the store setting. */
   live?: boolean;
+  /** Real data: "Faltou item" reports, before the delivery failures. */
+  missing?: { reports: MissingItemsReport[]; actions: MissingActions };
 }) {
   const [view,setView] = useState<"pending"|"history">("pending"), [page,setPage] = useState(0);
   const [error,setError] = useState("");
   const pendingRef = useRef<HTMLButtonElement>(null),historyRef = useRef<HTMLButtonElement>(null);
   const pending = pendingIssues(state),closed = state.issues.filter(i => i.status === "CLOSED").sort((a,b) => b.closedAt!-a.closedAt!);
   const issues = view === "pending" ? pending : closed;
+  const openMissing = openReports(missing?.reports), closedMissing = closedReports(missing?.reports);
+  const reports = view === "pending" ? openMissing : closedMissing;
   const last = Math.max(0,Math.ceil(issues.length/20)-1), current = Math.min(page,last);
   function switchView(next: "pending"|"history") {setView(next);setPage(0);}
   return <dialog ref={dialogRef} className="ops-dialog ops-issue-center" aria-labelledby="ops-issue-center-title" onClose={()=>{switchView("pending");setError("");}}>
@@ -22,12 +28,13 @@ export function IssueCenter({dialogRef,state,now,onCommand,onFollow,live=false}:
     {!live && <p className="ops-dialog-notice">Demonstração em memória. Decisões atualizam apenas os dados fictícios desta página.</p>}
     <div role="tablist" aria-label="Ocorrências">
       <button ref={pendingRef} role="tab" aria-selected={view==="pending"} tabIndex={view==="pending"?0:-1} aria-controls="ops-issues-list"
-        onClick={() => switchView("pending")} onKeyDown={e => {if(["ArrowLeft","ArrowRight","End"].includes(e.key)){e.preventDefault();switchView("history");historyRef.current?.focus();}}}>Pendentes ({pending.length})</button>
+        onClick={() => switchView("pending")} onKeyDown={e => {if(["ArrowLeft","ArrowRight","End"].includes(e.key)){e.preventDefault();switchView("history");historyRef.current?.focus();}}}>Pendentes ({pending.length + openMissing.length})</button>
       <button ref={historyRef} role="tab" aria-selected={view==="history"} tabIndex={view==="history"?0:-1} aria-controls="ops-issues-list"
-        onClick={() => switchView("history")} onKeyDown={e => {if(["ArrowLeft","ArrowRight","Home"].includes(e.key)){e.preventDefault();switchView("pending");pendingRef.current?.focus();}}}>Histórico ({closed.length})</button>
+        onClick={() => switchView("history")} onKeyDown={e => {if(["ArrowLeft","ArrowRight","Home"].includes(e.key)){e.preventDefault();switchView("pending");pendingRef.current?.focus();}}}>Histórico ({closed.length + closedMissing.length})</button>
     </div>
     <div className="ops-issue-center-body" id="ops-issues-list" role="tabpanel" aria-label={view==="pending"?"Ocorrências pendentes":"Histórico de ocorrências"} tabIndex={0}>
-      {!issues.length&&<p className="ops-issue-empty" role="status">{view==="pending"?"Nenhuma ocorrência pendente. A operação pode seguir.":live?"Nenhuma ocorrência encerrada hoje.":"Nenhuma ocorrência encerrada nesta demonstração."}</p>}
+      {missing && current===0 && reports.map(report => <MissingItemsCard key={report.id} report={report} actions={missing.actions}/>)}
+      {!issues.length&&!reports.length&&<p className="ops-issue-empty" role="status">{view==="pending"?"Nenhuma ocorrência pendente. A operação pode seguir.":live?"Nenhuma ocorrência encerrada hoje.":"Nenhuma ocorrência encerrada nesta demonstração."}</p>}
       {issues.slice(current*20,(current+1)*20).map(issue => <IssueCard key={issue.id} issue={issue} state={state} now={now} onCommand={command=>{
         const result=onCommand(command);window.requestAnimationFrame(()=>{
           if(dialogRef.current?.open&&!dialogRef.current.contains(document.activeElement))pendingRef.current?.focus();

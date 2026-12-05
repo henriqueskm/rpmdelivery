@@ -120,6 +120,6 @@ export function autoOrder(item: PrintedOrder, found: ResolvedAddress, defaultPro
     promisedMinutes: defaultPromiseMinutes,
     payment: item.payment,
     geocode: { latitude: found.latitude, longitude: found.longitude, providerId: found.providerId },
-    origin: { source: "PRINTER", app: item.app, externalId: item.externalId },
+    origin: { source: "PRINTER", app: item.app, externalId: item.externalId, ...(item.items ? { items: item.items } : {}) },
   } };
 }

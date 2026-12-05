@@ -17,6 +17,13 @@ const order = (reference: string, customer: string, neighborhood: string, delive
   orderedAt: minutesAgo(20), createdAt: minutesAgo(19), promisedMinutes: 60, orderStatus, deliveryStatus, failedAttempts: 0,
 });
 
+export type MissingReport = {
+  id: string; deliveryId: string; routeId: string; reference: string | null; customer: string; courierName: string;
+  items: { quantity: number; name: string; details: string[] }[]; reportedAt: string; paymentMethod: string | null;
+  amountDueCents: number | null; source: string; resolution: string | null; refundCents: number | null;
+  resolvedAt: string | null; replacementDeliveryId: string | null; replacementReference: string | null;
+};
+
 export function storeBackend() {
   // Courier pay of the day: R$ 30 encosta, R$ 7 per delivery.
   const pay = {
@@ -57,6 +64,8 @@ export function storeBackend() {
     // The delivery app's contact of orders without a mobile (iFood's 0800).
     customerContacts: [] as { deliveryId: string; contact: string }[],
     orderPayments: [{ deliveryId: "d-1049", method: "CARD", amountDueCents: 3990 as number | null, changeForCents: null as number | null }],
+    // "Faltou item" from the couriers (resolve_missing_items).
+    missingItems: [] as MissingReport[],
   };
   /** Keeps the payment a command sent, as the database does. */
   const keepPayment = (deliveryId: string, body: Record<string, unknown>) => {
@@ -190,6 +199,24 @@ export function storeBackend() {
         { deliveryStatus: index === 0 ? "NEXT" : "ON_ROUTE", orderStatus: "DELIVERING" }));
       find(board.couriers, "shiftId", route.shiftId)!.status = "ON_ROUTE";
       return ok({ routeId: route.id, started: true });
+    },
+    resolve_missing_items(body) {
+      const report = find(board.missingItems, "id", body.p_report_id);
+      if (!report) return { status: 404, json: { code: "P0002", message: "RPM_ISSUE_NOT_FOUND" } };
+      if (report.resolution) return { status: 400, json: { code: "55000", message: "RPM_ISSUE_CLOSED" } };
+      const resolution = String(body.p_resolution);
+      let replacement: string | null = null;
+      if (resolution === "SEND") {
+        const original = find(board.orders, "deliveryId", report.deliveryId)!;
+        const created = order(`${original.reference} faltou`, original.customer, original.neighborhood ?? "");
+        board.orders.push(created);
+        board.orderPayments.push({ deliveryId: created.deliveryId, method: "PAID", amountDueCents: null, changeForCents: null });
+        replacement = created.deliveryId;
+      }
+      Object.assign(report, { resolution, refundCents: resolution === "REFUND" ? Number(body.p_refund_cents) : null,
+        resolvedAt: new Date().toISOString(), replacementDeliveryId: replacement,
+        replacementReference: replacement ? find(board.orders, "deliveryId", replacement)!.reference : null });
+      return ok({ reportId: report.id, resolution, replacementDeliveryId: replacement });
     },
     store_complete_delivery(body) {
       const route = find(board.routes, "id", body.p_route_id);

@@ -107,6 +107,17 @@ internal class FakeWork : CourierWorkRepository {
             if (it.deliveryId == deliveryId) it.copy(arrivedAt = it.arrivedAt ?: "2026-11-14T15:20:00Z") else it
         }))
     }
+    /** "Faltou item" reports the store received; [missingServerDown]: the call does not get through. */
+    val missingReports = mutableListOf<Pair<String, List<OrderItem>>>()
+    var missingServerDown = false
+    var missingClosed = false
+    override suspend fun reportMissingItems(requestId: String, routeId: String, deliveryId: String, items: List<OrderItem>) {
+        requestIds += requestId
+        record("report_missing_items:$deliveryId:${items.joinToString(", ") { it.line }}")
+        if (missingServerDown) throw WorkProblem.network()
+        if (missingClosed) throw WorkProblem.fromServer("RPM_ISSUE_CLOSED")
+        missingReports += deliveryId to items
+    }
     override suspend fun arriveAtStore(routeId: String, position: GpsPoint?) {
         record("arrive_at_store")
         farFromStore?.let { if (position != null) throw WorkProblem.fromServer("RPM_FAR_FROM_STORE $it") }
