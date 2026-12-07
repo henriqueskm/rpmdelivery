@@ -250,6 +250,22 @@ export function orderToImport(payload: unknown): OrderPlan {
 /** iFood answers worth trying again on the next read (the events are not acknowledged). */
 export const isTransient = (status: number) => status === 401 || status === 408 || status === 429 || status >= 500;
 
+const BACKOFF_FIRST = 30_000;
+const BACKOFF_MAX = 300_000;
+
+/**
+ * How long to leave iFood alone after a 429 ("too many requests"): its Retry-After header (seconds or an
+ * HTTP date), else 30 s doubling with each 429 in a row ([streak] counts this one), never above 5 min.
+ */
+export function backoffMs(retryAfter: string | null, streak: number, now: number): number {
+  const said = retryAfter?.trim();
+  if (said) {
+    const ms = /^\d+$/.test(said) ? Number(said) * 1000 : Date.parse(said) - now;
+    if (Number.isFinite(ms)) return Math.min(Math.max(ms, 1000), BACKOFF_MAX);
+  }
+  return Math.min(BACKOFF_FIRST * 2 ** Math.max(streak - 1, 0), BACKOFF_MAX);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Phase 2: the order's progress, told to iFood (claim_ifood_actions / complete_ifood_action).
 // ---------------------------------------------------------------------------------------------

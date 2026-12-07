@@ -3,7 +3,7 @@
 // dispatch-notifications (the courier's app, the orders of its route) and ifood-delivery-code (before
 // it tells iFood the courier is at the door). The database hands out each step once, in order.
 import { actionRequest, classifyActionResponse, type ActionOutcome, type ClaimedAction, type IfoodConfig } from "./ifood.ts";
-import { ifood } from "./ifood-client.ts";
+import { ifood, ifoodPausedFor } from "./ifood-client.ts";
 
 export type ServiceCall = (name: string, args: Record<string, unknown>) => Promise<{ ok: boolean; payload: unknown }>;
 export type StepCounts = { sent: number; retry: number; failed: number };
@@ -17,12 +17,14 @@ export async function refusal(response: Response, hide?: string): Promise<string
 /**
  * Claims with [claim] (claim_ifood_actions or claim_ifood_route_actions) and sends, in rounds: each
  * round sends the next step of every order. Stops when nothing is due, or after a step iFood asked
- * to try again (it is having trouble).
+ * to try again (it is having trouble). Claims nothing while paused after a 429, so a step's tries are
+ * not spent while iFood asked us to wait.
  */
 export async function sendIfoodSteps(config: IfoodConfig, service: ServiceCall,
   claim: { name: string; args: Record<string, unknown> }, label: string): Promise<StepCounts> {
   const counts: StepCounts = { sent: 0, retry: 0, failed: 0 };
   for (let round = 0; round < 6; round += 1) {
+    if (ifoodPausedFor()) return counts;
     const claimed = await service(claim.name, claim.args);
     const items = claimed.ok && Array.isArray(claimed.payload) ? claimed.payload as ClaimedAction[] : [];
     if (!items.length) return counts;
