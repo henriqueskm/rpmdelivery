@@ -46,17 +46,21 @@ Para cada nova versão, aumente `versionCode` e `versionName` em `android/courie
 
 ## 3. Distribuir
 
-Desde 30/09/2026, no Brasil, o Android em celulares certificados exige que os apps sejam de desenvolvedores verificados. Ver a [verificação de desenvolvedores do Android](https://developer.android.com/developer-verification/guides).
+Desde 30/09/2026, no Brasil, o Android em celulares certificados exige desenvolvedor verificado, mas **por enquanto só para apps instalados por lojas participantes**: Google Play, Galaxy Store (Samsung), GetApps (Xiaomi), OPPO, vivo, HONOR e Palm Store. O APK baixado pelo navegador ainda fica fora da regra; o Google prevê levar a verificação a todos os caminhos de instalação em 2027. Ver a [verificação de desenvolvedores do Android](https://developer.android.com/developer-verification/guides) e o [anúncio de junho de 2026](https://android-developers.googleblog.com/2026/06/android-developer-verification.html).
+
+**Hoje, na prática:** o link do APK instala em qualquer celular, mesmo fora da lista de aparelhos autorizados (testado em 06/12/2026 num celular não cadastrado). O Android só mostra o aviso do Play Protect para app de fora da loja, e o motoboy toca em "Instalar mesmo assim". Quem decide quem trabalha é o convite da loja, não a instalação: sem convite, o app não mostra rota, pedido nem dado de cliente.
+
+Quando a regra valer também para o APK por link:
 
 | Caminho | Custo | Para o motoboy |
 |---|---|---|
 | **Teste interno da Google Play** | US$ 25, uma vez (conta da Play Console, com documento) | Instala e atualiza pela Play Store, por convite (até 100 pessoas) |
-| **Distribuição limitada** (Android Developer Console) | Grátis, sem documento | APK por link, em até 50 aparelhos autorizados |
+| **Distribuição limitada** (Android Developer Console) | Grátis, sem documento | APK por link, em até 50 aparelhos autorizados (o console mostra 50; a documentação do Google fala em 20) |
 | **Conta completa** (Android Developer Console) | US$ 25, uma vez, com documento | APK por link em qualquer aparelho |
-| **Sem registro** | Grátis | APK por link com o "fluxo avançado": modo desenvolvedor e espera de 24 h, ou instalação por cabo (ADB) |
+| **Sem registro** | Grátis | APK por link com o "fluxo avançado" no celular, ou instalação por cabo (ADB) |
 
-**Escolha do piloto: distribuição limitada.**
-- **Cadastro dos celulares:** cada celular de motoboy entra na lista uma vez, por convite (QR Code ou link), com o aceite no próprio celular. Depois disso, o APK baixado pelo link instala normalmente.
+**Escolha do piloto: distribuição limitada.** O pacote já está registrado, então a mudança de 2027 não pega o app de surpresa.
+- **Cadastro dos celulares:** cada celular de motoboy entra na lista uma vez, por convite (QR Code ou link), com o aceite no próprio celular. Hoje isso não é obrigatório para instalar; passa a ser quando a regra valer para o APK por link.
 - **Atualizações:** fora da Play Store, o app não se atualiza sozinho. Cada versão nova precisa de:
   - mais um no `versionCode`;
   - a assinatura com a mesma chave;
