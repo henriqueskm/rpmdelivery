@@ -29,6 +29,7 @@ painel (a cada 30 s, com o JWT do usuário) ──▶ Edge Function ifood-sync
   - "o iFood cancelou um pedido que já está em rota". A loja avisa o motoboy.
   - No menu da loja, "Pedidos do iFood" mostra a última leitura.
 - **Falhas do iFood:** 401, 429, 5xx ou rede fora do ar não confirmam os eventos do pedido. Ele volta na próxima leitura.
+- **429 (chamadas demais):** a função para de chamar o iFood pelo tempo do cabeçalho `Retry-After` (segundos ou data). Sem ele, espera 30 s, e a espera dobra a cada 429 seguido, até 5 min (`backoffMs` em `_shared/ifood.ts`). Durante a espera, as chamadas respondem 429 sem sair para o iFood, e os passos de andamento não são retirados da fila, então nenhuma das tentativas deles é gasta. A espera vale para cada instância da função; outra instância descobre o 429 na primeira chamada dela.
 - **Sem dados pessoais nos registros:** a função devolve só contagens.
 
 ## Impressora ligada ao mesmo tempo

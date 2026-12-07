@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionRequest, arrivedUrl, classifyActionResponse, classifyArrival, classifyVerification, contactFor, isDeliveryCode,
+  actionRequest, arrivedUrl, backoffMs, classifyActionResponse, classifyArrival, classifyVerification, contactFor, isDeliveryCode,
   verifyCodeRequest, verifyCodeUrl, orderToImport, parseEvents, parseToken, paymentFor, planEvents,
   itemsFor, readIfoodConfig, tokenRequest, workerPhone,
 } from "../../supabase/functions/_shared/ifood.ts";
@@ -214,6 +214,53 @@ test("código de entrega: 4 dígitos, chegada antes e a resposta do iFood", () =
   assert.equal(classifyVerification(429, null), "RETRY");
   assert.equal(classifyVerification(500, null), "RETRY");
   assert.equal(classifyVerification(404, null), "REFUSED");
+});
+
+test("429: espera o Retry-After do iFood, senão 30 s dobrando, nunca mais de 5 min", () => {
+  const now = Date.parse("2026-12-06T15:00:00Z");
+  assert.equal(backoffMs("45", 1, now), 45_000, "Retry-After em segundos");
+  assert.equal(backoffMs(" 2 ", 3, now), 2_000, "o iFood manda: vale o dele, não o dobro");
+  assert.equal(backoffMs("Sun, 06 Dec 2026 15:01:30 GMT", 1, now), 90_000, "Retry-After como data");
+  assert.equal(backoffMs("0", 1, now), 1_000, "nunca chama de novo no mesmo instante");
+  assert.equal(backoffMs("Sun, 06 Dec 2026 14:59:00 GMT", 1, now), 1_000, "data no passado");
+  assert.equal(backoffMs("3600", 1, now), 300_000, "teto de 5 min");
+  assert.equal(backoffMs(null, 1, now), 30_000);
+  assert.equal(backoffMs("", 2, now), 60_000);
+  assert.equal(backoffMs("logo", 3, now), 120_000, "cabeçalho ilegível: o tempo crescente");
+  assert.equal(backoffMs(null, 10, now), 300_000);
+});
+
+test("429: o cliente para de chamar o iFood até o fim da espera e não gasta tentativas dos passos", async (t) => {
+  const { ifood, ifoodPausedFor } = await import("../../supabase/functions/_shared/ifood-client.ts");
+  const { sendIfoodSteps } = await import("../../supabase/functions/_shared/ifood-steps.ts");
+  const config = readIfoodConfig(env({ IFOOD_CLIENT_ID: "id", IFOOD_CLIENT_SECRET: "s", IFOOD_MERCHANTS: `${STORE}:${MERCHANT}` }))!;
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    calls.push(String(url));
+    if (String(url).includes("/oauth/")) return new Response(JSON.stringify({ accessToken: "t", expiresIn: 21600 }), { status: 200 });
+    return new Response("{}", { status: 429, headers: { "retry-after": "40" } });
+  });
+  const started = Date.now();
+  t.mock.timers.enable({ apis: ["Date"], now: started });
+
+  assert.equal((await ifood(config, "https://merchant-api.ifood.com.br/order/1")).status, 429);
+  const apiCalls = () => calls.filter(url => !url.includes("/oauth/")).length;
+  assert.equal(apiCalls(), 1);
+  assert.equal(ifoodPausedFor(), 40_000);
+
+  assert.equal((await ifood(config, "https://merchant-api.ifood.com.br/order/2")).status, 429, "pausado: responde 429 sem chamar");
+  assert.equal(apiCalls(), 1);
+  const claims: string[] = [];
+  const counts = await sendIfoodSteps(config, async (name) => { claims.push(name); return { ok: true, payload: [] }; },
+    { name: "claim_ifood_actions", args: {} }, "teste");
+  assert.deepEqual(counts, { sent: 0, retry: 0, failed: 0 });
+  assert.deepEqual(claims, [], "nada é reservado na fila enquanto o iFood pede para esperar");
+
+  t.mock.timers.setTime(started + 40_001);
+  assert.equal(ifoodPausedFor(), 0);
+  await ifood(config, "https://merchant-api.ifood.com.br/order/3");
+  assert.equal(apiCalls(), 2, "depois da espera volta a chamar");
+  assert.equal(ifoodPausedFor(), 40_000);
 });
 
 test("log da recusa: status e mensagem do iFood, nunca o código digitado", async () => {
