@@ -11,10 +11,10 @@ import type { IfoodStatus } from "@/lib/ifood/sync";
  * A native modal dialog: focus stays inside, Escape and a tap outside close it.
  */
 const PRINTER_STATUS: Record<PrinterStatus, string> = {
-  off: "Desligado. Ligue no computador onde a impressora de teste (RPM Teste) está instalada.",
-  waiting: "Procurando o programa da impressora neste computador…",
+  off: "Desligado. Ligue no computador onde o programa RPM Impressora está instalado.",
+  waiting: "Procurando o programa RPM Impressora neste computador…",
   connected: "Ligado. Os pedidos impressos aparecem em Pedidos para conferir.",
-  unreachable: "O programa da impressora não está aberto neste computador. Abra com npm run print:capture.",
+  unreachable: "O programa RPM Impressora não está aberto neste computador. Abra o RPM Impressora; ele pode ficar minimizado.",
 };
 
 /** "Recebendo pedidos do iFood · última leitura às 14:32". Shown only for a store linked to iFood. */
