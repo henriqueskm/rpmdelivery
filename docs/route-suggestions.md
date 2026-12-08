@@ -50,7 +50,8 @@ Valores padrão, decididos pelo dono em 2026-11-22 e apertados em 2026-11-23 (mi
 
 **Quando um pedido não entra:**
 - quando o desvio passa do limite. O mesmo endereço sempre entra;
-- quando faz outro pedido atrasar em relação ao horário prometido.
+- quando faz outro pedido atrasar em relação ao horário prometido;
+- quando entraria só "no caminho" (sem mesma rua, bairro ou bairro vizinho) e chegaria mais de **15 min** depois do que chegaria sozinho. Decisão do dono em 2026-12-08, depois do teste de pico: um pedido a 300 m da loja ia no fim de uma rota de 5 km, quase 50 min depois, porque entregá-lo primeiro atrasaria um pedido longe. Agora ele vira uma rota curta própria. O limite fica em `onTheWayWaitSeconds` (padrão 900) e vale também para o despacho automático que completa uma rota já montada.
 
 **A ordem final** testa todas as sequências possíveis (até 8! = 40.320) e escolhe pela ordem:
 1. menos atrasos;

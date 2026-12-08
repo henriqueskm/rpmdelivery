@@ -15,11 +15,19 @@ export type SuggestionParameters = {
   neighborMeters: number;
   /** Minutes at each door. */
   serviceSeconds: number;
+  /**
+   * Most a delivery that only rides along ("no caminho") may arrive later than it would alone: an order
+   * next to the store is not on the way of a route that goes 5 km out and back (decision of 2026-12-08).
+   */
+  onTheWayWaitSeconds: number;
 };
 
-/** The store's decision: up to 8 per route (2026-11-22); 7 min of detour and 1.5 km between neighbor bairros (2026-11-23). */
+/**
+ * The store's decision: up to 8 per route (2026-11-22); 7 min of detour and 1.5 km between neighbor bairros
+ * (2026-11-23); on the way only when it arrives at most 15 min later than alone (2026-12-08).
+ */
 export const DEFAULT_SUGGESTION_PARAMETERS: SuggestionParameters = {
-  maxStops: 8, maxDetourSeconds: 420, neighborMeters: 1500, serviceSeconds: 180,
+  maxStops: 8, maxDetourSeconds: 420, neighborMeters: 1500, serviceSeconds: 180, onTheWayWaitSeconds: 900,
 };
 
 /** Streets are longer than the straight line; 1.35 is a common urban detour index. */
@@ -28,6 +36,7 @@ export const ROAD_FACTOR = 1.35;
 export const SPEED_METERS_PER_SECOND = 25_000 / 3600;
 /** Two pins this close are the same building. */
 const SAME_PLACE_METERS = 40;
+
 
 export type SuggestionOrder = {
   id: string; reference: string; address: string; neighborhood: string;
@@ -241,7 +250,9 @@ function bestSequence(store: Coordinate, group: Located[], departureAt: number, 
  * Groups the waiting orders into suggested routes, most urgent first. Each route starts from the most
  * urgent order left and takes, one at a time, the best candidate: the strongest written relation
  * (same address, street, bairro, neighbor bairro), then the smallest detour. A candidate only rides
- * along when its detour fits (the same address always does) and it makes no other stop late.
+ * along when its detour fits (the same address always does) and it makes no other stop late; with no
+ * written relation, also only when it arrives at most [SuggestionParameters.onTheWayWaitSeconds] later
+ * than alone.
  * Orders without a pin are never guessed: they come back in [SuggestionResult.withoutLocation].
  *
  * [freeCouriers]: couriers waiting in line now. While there are more of them than routes, the longest
@@ -336,6 +347,9 @@ function grow(store: Coordinate, start: Located[], why: Map<string, Why>, locate
       const alone = walk(store, [candidate], departureAt, service);
       const after = walk(store, inserted.route, departureAt, service);
       if (lateCount(after.done) > lateCount(current.done) + lateCount(alone.done)) continue;
+      // On the way only when it does not wait much longer than alone: not the last stop on the way back.
+      if (!link && after.done.find(stop => stop.id === candidate.id)!.completedAt - alone.done[0].completedAt
+        > params.onTheWayWaitSeconds * 1000) continue;
       const info = whyText(candidate, route, link, inserted.extraSeconds);
       const rank = RANK[info.reason!];
       if (!best || rank < best.rank || (rank === best.rank && inserted.extraSeconds < best.extra))

@@ -84,12 +84,34 @@ test("desvio acima de 7 minutos não entra, a não ser no mesmo endereço", () =
   const north = order("N", "Rua Norte, 1", "Norte", -22.98, -46.8);
   const south = order("S", "Rua Sul, 1", "Sul", -23.03, -46.8);
   assert.deepEqual(suggestRoutes(store, [north, south], NOW).suggestions.map(r => r.stops.length), [1, 1]);
-  const wide = { ...DEFAULT_SUGGESTION_PARAMETERS, maxDetourSeconds: 60 * 60 };
+  const wide = { ...DEFAULT_SUGGESTION_PARAMETERS, maxDetourSeconds: 60 * 60, onTheWayWaitSeconds: 60 * 60 };
   assert.deepEqual(suggestRoutes(store, [north, south], NOW, wide).suggestions.map(r => r.stops.length), [2]);
   // The same building always rides along, whatever the detour limit.
   const strict = { ...DEFAULT_SUGGESTION_PARAMETERS, maxDetourSeconds: 0 };
   const twin = order("T", "R. Norte, 1", "Norte", -22.98, -46.8);
   assert.deepEqual(suggestRoutes(store, [north, twin, south], NOW, strict).suggestions.map(r => r.stops.length), [2, 1]);
+});
+
+test("pedido perto da loja não vai no fim de uma rota longe: vira rota curta própria", () => {
+  // Three orders 4.5 km north, due soon; P 300 m from the store, due later. Delivering P first makes
+  // the last one late, so on that route P would only go on the way back, ~40 min after it would alone.
+  const far = [
+    order("A", "Rua Norte, 10", "Norte", -22.96, -46.8, 21),
+    order("B", "Rua Norte, 200", "Norte", -22.9595, -46.8005, 24),
+    order("C", "Rua Norte, 400", "Norte", -22.959, -46.801, 26),
+  ];
+  const near = order("P", "Rua da Loja, 5", "Perto", -23.0027, -46.8, 58);
+  const result = suggestRoutes(store, [...far, near], NOW);
+  assert.deepEqual(result.suggestions.map(r => r.stops.map(s => s.id).sort()), [["A", "B", "C"], ["P"]]);
+  assert.equal(result.suggestions[1].lateCount, 0);
+  // Allowed to wait that long (the old rule), it rides along as the last stop.
+  const patient = { ...DEFAULT_SUGGESTION_PARAMETERS, onTheWayWaitSeconds: 60 * 60 };
+  const old = suggestRoutes(store, [...far, near], NOW, patient).suggestions;
+  assert.equal(old.length, 1);
+  assert.equal(old[0].stops.at(-1)!.id, "P");
+  assert.equal(old[0].stops.at(-1)!.reason, "on-the-way");
+  // The same rule when the despacho automático extends a route already built.
+  assert.equal(extendRoute(store, far, [near], NOW), null);
 });
 
 test("com tempos das ruas: um rio entre dois bairros vizinhos separa as rotas; sem o tempo, vale a estimativa", async () => {
@@ -122,8 +144,8 @@ test("com tempos das ruas: um rio entre dois bairros vizinhos separa as rotas; s
 });
 
 test("motoboy livre sobrando: a rota mais longa é dividida em duas, sem separar o mesmo endereço", () => {
-  // Two orders south and two east, together in one route when the detour is wide.
-  const wide = { ...DEFAULT_SUGGESTION_PARAMETERS, maxDetourSeconds: 60 * 60 };
+  // Two orders south and two east, together in one route when the detour and the wait are wide.
+  const wide = { ...DEFAULT_SUGGESTION_PARAMETERS, maxDetourSeconds: 60 * 60, onTheWayWaitSeconds: 60 * 60 };
   const orders = [
     order("A", "Rua Sul, 10", "Sul", -23.02, -46.8, 30),
     order("B", "Rua Baixa, 20", "Sul", -23.025, -46.8, 40),
@@ -173,7 +195,7 @@ test("rota já montada: pedido novo da mesma rua entra; o do outro lado não ent
 test("rota já montada: nada entra se fizer outro pedido atrasar, passar do limite ou faltar pino", () => {
   // A: 2.5 km south, due in 12 min (on time alone). N: 2.5 km north, due in 20 min (on time alone).
   // Together one of them is late whatever the order: N stays out, even with any detour allowed.
-  const anyDetour = { ...DEFAULT_SUGGESTION_PARAMETERS, maxDetourSeconds: 3600 };
+  const anyDetour = { ...DEFAULT_SUGGESTION_PARAMETERS, maxDetourSeconds: 3600, onTheWayWaitSeconds: 3600 };
   const tight = [order("A", "Rua Sul, 1", "Sul", -23.0225, -46.8, 12)];
   const north = order("N", "Rua Norte, 1", "Norte", -22.9775, -46.8, 20);
   assert.equal(extendRoute(store, tight, [north], NOW, anyDetour), null);
