@@ -66,7 +66,10 @@ Valores padrão, decididos pelo dono em 2026-11-22 e apertados em 2026-11-23 (mi
 **De onde vêm os tempos:**
 - Ao abrir **Sugerir rotas**, o painel manda para `POST /api/routing/legs` (`lib/routing/legs-handler.ts`) a loja e os pedidos com pino, em até 60 pontos, primeiro os mais urgentes.
 - O servidor confere o login com o token do usuário.
-- Ele lê os trechos que a loja já tem (`read_route_legs`) e pede ao Mapbox Matrix só os que faltam. São blocos de até 24 pontos, origens × destinos (`lib/routing/leg-blocks.ts`), no máximo 25 pedidos por vez.
+- Ele lê os trechos que a loja já tem (`read_route_legs`) e pede ao Mapbox Matrix só os que faltam (`lib/routing/leg-blocks.ts`).
+  - O Mapbox cobra por elemento (origens × destinos), não por pedido. Por isso o servidor pede os trechos que faltam, e não um bloco inteiro em volta deles: um pedido novo entre 40 conhecidos custa a linha e a coluna dele (80 elementos), e não os blocos de 12 × 12 que ele toca (816).
+  - Pontos que precisam dos mesmos destinos vão no mesmo pedido: os pedidos antigos pedem só os novos, e os novos pedem todos. Dois grupos se juntam quando isso desperdiça até 24 elementos, para não multiplicar pedidos.
+  - Cada pedido leva até 25 pontos, no máximo 25 pedidos por vez, 3 ao mesmo tempo (o token aceita 60 por minuto).
 - Depois guarda os trechos novos (`save_route_legs`).
 
 **O cache:**
@@ -114,7 +117,7 @@ Valores padrão, decididos pelo dono em 2026-11-22 e apertados em 2026-11-23 (mi
   - desvio (incluindo o mesmo endereço sem limite);
   - resultado sempre igual.
 - `tests/unit/route-legs.test.ts` cobre:
-  - os blocos do Mapbox;
+  - os pedidos ao Mapbox: cada trecho que falta é pedido, até 25 pontos, e um pico de 40 pedidos chegando um a um paga cada trecho uma vez só;
   - a rota do servidor: cache, pedir só o que falta, salvar, falha do Mapbox, login inválido e outra loja.
 - `tests/sql/delivery-core/route-legs-contracts.sql` cobre:
   - cache por loja, arredondamento, 90 dias e valores inválidos;
