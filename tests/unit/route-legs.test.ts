@@ -4,17 +4,51 @@ import { blockRequest, missingBlocks, MAX_BLOCKS } from "../../lib/routing/leg-b
 import { handleRouteLegs } from "../../lib/routing/legs-handler.ts";
 import { MatrixError } from "../../services/routing/mapbox-matrix.ts";
 
-test("pede ao Mapbox só os trechos que faltam, em blocos de até 24 pontos", () => {
+const elements = (blocks: { sources: number[]; destinations: number[] }[]) =>
+  blocks.reduce((total, block) => total + block.sources.length * block.destinations.length, 0);
+/** Every missing leg is in some block, and every block fits one request. */
+function assertCovers(count: number, known: (i: number, j: number) => boolean) {
+  const blocks = missingBlocks(count, known);
+  assert.ok(blocks.length <= MAX_BLOCKS);
+  for (const block of blocks) assert.ok(blockRequest(block).points.length <= 25);
+  const asked = new Set(blocks.flatMap(b => b.sources.flatMap(i => b.destinations.map(j => `${i}>${j}`))));
+  for (let i = 0; i < count; i++) for (let j = 0; j < count; j++)
+    if (i !== j && !known(i, j)) assert.ok(asked.has(`${i}>${j}`), `leg ${i}>${j} is asked`);
+  return blocks;
+}
+
+test("pede ao Mapbox só os trechos que faltam, em pedidos de até 25 pontos", () => {
   // 3 points, nothing known: one block with everyone.
   assert.deepEqual(missingBlocks(3, () => false), [{ sources: [0, 1, 2], destinations: [0, 1, 2] }]);
   // Everything known: no request at all.
   assert.deepEqual(missingBlocks(3, () => true), []);
-  // 30 points: chunks of 12, 12 and 6; only blocks with something missing are asked.
-  const known = (i: number, j: number) => !(i === 29 || j === 29);
-  const blocks = missingBlocks(30, known);
-  assert.deepEqual(blocks.map(b => [b.sources[0], b.destinations[0]]), [[0, 24], [12, 24], [24, 0], [24, 12], [24, 24]]);
-  for (const block of missingBlocks(60, () => false)) assert.ok(blockRequest(block).points.length <= 24);
-  assert.equal(missingBlocks(60, () => false).length, MAX_BLOCKS);
+  // Nothing known: every leg once (n², the diagonal comes along), never past the request cap.
+  assert.equal(elements(assertCovers(41, () => false)), 41 * 41);
+  assert.equal(elements(assertCovers(60, () => false)), 60 * 60);
+  // A new order among 40 known points: its row and its column, not whole blocks (was 816 elements).
+  const isNew = (i: number) => i === 5;
+  assert.equal(elements(assertCovers(41, (i, j) => !(isNew(i) || isNew(j)))), 2 * 40);
+  // Three new among 30: their rows and columns, with only their diagonal extra.
+  const three = new Set([0, 12, 29]);
+  assert.equal(elements(assertCovers(30, (i, j) => !(three.has(i) || three.has(j)))), 3 * 30 + 27 * 3);
+  // One leg Mapbox had no route for: only that leg is asked again.
+  assert.deepEqual(assertCovers(20, (i, j) => !(i === 3 && j === 7)), [{ sources: [3], destinations: [7] }]);
+});
+
+test("pico de 40 pedidos chegando um a um: paga cada trecho uma vez só", () => {
+  // The panel asks after every new order; the cache keeps what was asked. Mapbox has a route for every leg.
+  const cached = new Set<string>();
+  let total = 0, requests = 0;
+  for (let waiting = 1; waiting <= 40; waiting++) {
+    // The newest order goes to the front (the most urgent first), so the indexes move every time.
+    const ids = [0, ...Array.from({ length: waiting }, (_, k) => waiting - k)];
+    const blocks = assertCovers(ids.length, (i, j) => cached.has(`${ids[i]}>${ids[j]}`));
+    total += elements(blocks); requests += blocks.length;
+    for (const b of blocks) for (const i of b.sources) for (const j of b.destinations) cached.add(`${ids[i]}>${ids[j]}`);
+  }
+  // 41 × 40 legs are needed; asking whole 12×12 blocks spent 15,265 here.
+  assert.ok(total <= 41 * 40 + 41, `${total} elements`);
+  assert.ok(requests <= 4 * 40, `${requests} requests`);
 });
 
 test("cada bloco manda as coordenadas uma vez e aponta origens e destinos entre elas", () => {
