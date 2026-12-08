@@ -38,7 +38,7 @@ test("Saipos: o dono cola o Merchant ID, gera as credenciais, vê uma vez e liga
 
   const card = page.getByRole("region", { name: "Saipos" });
   await expect(card.getByText("Desligado", { exact: true })).toBeVisible();
-  await expect(card.getByText("Marque “Usar serviço de entrega” e escolha “RpmDelivery”.")).toBeVisible();
+  await expect(card.getByText(/Deixe esse cadastro aberto até salvar/)).toBeVisible();
   const field = card.getByLabel("Merchant ID");
   const generate = card.getByRole("button", { name: "Gerar credenciais" });
   await expect(generate).toBeDisabled();
@@ -56,6 +56,14 @@ test("Saipos: o dono cola o Merchant ID, gera as credenciais, vê uma vez e liga
   await expect(shown.getByText(credentials(2).clientSecret)).toBeVisible();
   await expect(shown.getByText(/o Client Secret não aparece de novo/)).toBeVisible();
   expect(asked[1]).toEqual({ restaurantId: testRestaurant.id, provider: "SAIPOS", merchantId: MERCHANT });
+
+  // Leaving and coming back (the page reloads its data and remounts the card): still shown until confirmed.
+  await page.getByRole("link", { name: "Voltar à operação" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/integracoes$/);
+  await expect(card.getByText("Ligado", { exact: true })).toBeVisible();
+  await expect(shown.getByText(credentials(2).clientSecret)).toBeVisible();
 
   // Phone width: the long secret wraps, nothing scrolls sideways.
   await page.setViewportSize({ width: 360, height: 760 });

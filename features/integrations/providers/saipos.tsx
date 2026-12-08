@@ -5,8 +5,8 @@ const system: OpenDeliverySystem = {
   provider: "SAIPOS",
   name: "Saipos",
   steps: [
-    "Na Saipos, abra Menu → Entregadores → + (Incluir).",
-    "Marque “Usar serviço de entrega” e escolha “RpmDelivery”.",
+    "Na Saipos, abra Menu → Entregadores → + (Incluir) e dê um nome, como “RpmDelivery”.",
+    "Marque “Usar serviço de entrega” e escolha “RpmDelivery”. Deixe esse cadastro aberto até salvar: se fechar, a Saipos mostra outro Merchant ID.",
   ],
   save: "Salvar",
 };
