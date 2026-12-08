@@ -26,6 +26,21 @@ function CopyRow({ label, value, id }: { label: string; value: string; id: strin
   </div>;
 }
 
+/**
+ * Credentials waiting for "Pronto, já colei", kept in memory outside the card. Going to the other
+ * system's tab and back can sign the session in again, which reloads the page's data and remounts
+ * the card; this keeps them on screen until the store confirms. Never stored: a real reload clears it.
+ */
+const unconfirmed = new Map<string, OpenDeliveryCredentials>();
+
+function useCredentials(restaurantId: string, provider: OpenDeliverySystem["provider"]) {
+  const key = `${restaurantId}:${provider}`;
+  const [credentials, set] = useState<OpenDeliveryCredentials | null>(() => unconfirmed.get(key) ?? null);
+  const keep = (next: OpenDeliveryCredentials) => { unconfirmed.set(key, next); set(next); };
+  const forget = () => { unconfirmed.delete(key); set(null); };
+  return { credentials, keep, forget };
+}
+
 /** The credentials, shown once, until the store says it pasted them. */
 function Credentials({ system, credentials, done }: { system: OpenDeliverySystem; credentials: OpenDeliveryCredentials; done: () => void }) {
   return <div className="od-credentials" role="group" aria-label={`Credenciais para a ${system.name}`}>
@@ -48,19 +63,19 @@ export function OpenDeliveryConnect({ system, restaurantId, reload }: ProviderCa
   const [merchantId, setMerchantId] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [credentials, setCredentials] = useState<OpenDeliveryCredentials | null>(null);
+  const { credentials, keep, forget } = useCredentials(restaurantId, system.provider);
   const valid = /^[A-Za-z0-9._:-]{1,120}$/.test(merchantId.trim());
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!valid || pending) return;
     setPending(true); setError(null);
-    try { setCredentials(await generateOpenDeliveryCredentials(restaurantId, system.provider, merchantId)); }
+    try { keep(await generateOpenDeliveryCredentials(restaurantId, system.provider, merchantId)); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível gerar as credenciais."); }
     finally { setPending(false); }
   }
 
-  if (credentials) return <Credentials system={system} credentials={credentials} done={reload} />;
+  if (credentials) return <Credentials system={system} credentials={credentials} done={() => { forget(); reload(); }} />;
   return <form className="od-connect" onSubmit={submit} aria-busy={pending} aria-label={`Ligar a ${system.name}`}>
     <ol className="od-steps">
       {system.steps.map(step => <li key={step}>{step}</li>)}
@@ -82,17 +97,17 @@ export function OpenDeliveryDetails({ system, restaurantId, link, canManage, rel
   const [asking, setAsking] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [credentials, setCredentials] = useState<OpenDeliveryCredentials | null>(null);
+  const { credentials, keep, forget } = useCredentials(restaurantId, system.provider);
   const merchantId = link?.externalAccountId ?? "";
 
   async function regenerate() {
     setPending(true); setError(null);
-    try { setCredentials(await generateOpenDeliveryCredentials(restaurantId, system.provider, merchantId)); setAsking(false); }
+    try { keep(await generateOpenDeliveryCredentials(restaurantId, system.provider, merchantId)); setAsking(false); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível gerar as credenciais."); }
     finally { setPending(false); }
   }
 
-  if (credentials) return <Credentials system={system} credentials={credentials} done={() => { setCredentials(null); reload(); }} />;
+  if (credentials) return <Credentials system={system} credentials={credentials} done={() => { forget(); reload(); }} />;
   return <div className="od-details">
     <p className="integration-detail">Merchant ID: <code>{merchantId}</code></p>
     {canManage && !asking && <button type="button" className="text-button" onClick={() => setAsking(true)}>Gerar novas credenciais</button>}
