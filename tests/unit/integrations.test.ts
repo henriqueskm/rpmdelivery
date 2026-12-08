@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  attentionText, cardState, linkOf, outboxesToPing, parseStoreIntegrations, shortTime,
+  attentionText, cardState, integrationOrdersKey, linkOf, outboxesToPing, parseStoreIntegrations, shortTime,
 } from "../../lib/integrations/store-integrations.ts";
 import {
   OUTBOX_FUNCTIONS, drainOutbox, outboxFunctionsFor, pingOutboxes, readOutboxBody,
@@ -58,6 +58,23 @@ test("integrações: o que pede atenção e quais funções o painel chama", () 
   // Paused (Saipos) and without progress back (Suitable): nothing to send.
   assert.deepEqual(outboxesToPing(data), ["cardapio-web-outbox"]);
   assert.deepEqual(outboxesToPing(null), []);
+});
+
+test("integrações: o painel chama o envio na hora quando um pedido de integração muda", () => {
+  const saipos = { id: "a", delivery: "ON_ROUTE", origin: { source: "OPEN_DELIVERY" } };
+  const cw = { id: "b", delivery: "WAITING", origin: { source: "CARDAPIO_WEB" } };
+  const typed = { id: "c", delivery: "WAITING" };
+  const printed = { id: "d", delivery: "WAITING", origin: { source: "PRINTER" } };
+  const ifood = { id: "e", delivery: "WAITING", origin: { source: "IFOOD" } };
+  const before = integrationOrdersKey([cw, saipos, typed, printed, ifood]);
+  assert.equal(before, "a:ON_ROUTE|b:WAITING");
+  // A mesma situação em outra ordem não conta como mudança.
+  assert.equal(integrationOrdersKey([saipos, cw]), before);
+  // Cancelado (ou some do quadro): muda. Pedido digitado, da impressora ou do iFood: não.
+  assert.notEqual(integrationOrdersKey([{ ...saipos, delivery: "CANCELLED" }, cw]), before);
+  assert.notEqual(integrationOrdersKey([cw]), before);
+  assert.equal(integrationOrdersKey([saipos, cw, { ...typed, delivery: "CANCELLED" }, { ...ifood, delivery: "CANCELLED" }]), before);
+  assert.equal(integrationOrdersKey([typed, printed]), "");
 });
 
 const UUID = "11111111-1111-4111-8111-111111111111";

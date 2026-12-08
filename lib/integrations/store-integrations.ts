@@ -138,3 +138,17 @@ export function outboxesToPing(data: StoreIntegrations | null): string[] {
     .map(link => OUTBOX_FUNCTIONS[link.provider]);
   return [...new Set(names)];
 }
+
+/** Where an order came from, as far as the sync below needs it. */
+type SyncedOrder = { id: string; delivery: string; origin?: { source: string } | null };
+const SENDS_PROGRESS = new Set(["OPEN_DELIVERY", "CARDAPIO_WEB", "ANOTA_AI"]);
+
+/**
+ * A fingerprint of the orders that came through an integration and where their delivery stands.
+ * When it changes (an order cancelled, handed over at the counter, put on a route) the panel asks the
+ * outboxes at once instead of at the next minute. Empty when the board has no such order.
+ */
+export function integrationOrdersKey(orders: readonly SyncedOrder[]): string {
+  return orders.filter(order => order.origin && SENDS_PROGRESS.has(order.origin.source))
+    .map(order => `${order.id}:${order.delivery}`).sort().join("|");
+}

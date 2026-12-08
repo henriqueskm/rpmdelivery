@@ -55,7 +55,7 @@ Cada sistema tem **uma** função de saída, com nome fixo (`_shared/integration
 Ela recebe `POST {routeId}` ou `POST {restaurantId}` com o JWT do usuário (deploy **com** verificação de JWT), lê o usuário em `/auth/v1/user` e chama `drainOutbox(provider, {userId, routeId, restaurantId}, service, send)`, onde `send` traduz cada ação para a API do sistema e responde `SENT`, `SKIPPED` (nada a dizer), `RETRY` ou `FAILED`. Quem chama:
 
 - **`dispatch-notifications`** (o app do motoboy: ao iniciar a rota, depois de cada parada e a cada 30 s na rua), com `{routeId}`, só para os sistemas com passo esperando naquela rota. Uma função ainda não publicada (404) é ignorada.
-- **O painel da loja**, a cada minuto enquanto visível, com `{restaurantId}`, para cada vínculo ativo (`features/operations/live/use-integrations-sync.ts`). Cobre o que a loja faz pelo painel, como cancelar.
+- **O painel da loja**, a cada minuto enquanto visível, com `{restaurantId}`, para cada vínculo ativo (`features/operations/live/use-integrations-sync.ts`), e também 1,5 s depois de um pedido de integração mudar no quadro (`integrationOrdersKey`). Cobre o que a loja faz pelo painel, como cancelar: o aviso sai na hora, sem esperar o minuto.
 
 ## Webhook de entrada (modelo)
 

@@ -31,6 +31,7 @@ import { clockTime } from "./deadlines";
 import { usePrinterInbox } from "./live/use-printer-inbox";
 import { useIfoodSync } from "./live/use-ifood-sync";
 import { useIntegrationsSync } from "./live/use-integrations-sync";
+import { integrationOrdersKey } from "@/lib/integrations/store-integrations";
 import { sortPrinted } from "./live/printed-ifood";
 import { useAutoPrinted } from "./live/use-auto-printed";
 import { printedSummary, printedToIncoming, type IncomingOrder } from "./live/printed-order";
@@ -323,7 +324,8 @@ function OperationsWorkspace({
   /** Real data: new iFood orders come in on their own (stores the platform linked to iFood). */
   const ifood = useIfoodSync(live?.restaurantId ?? null, live?.refresh ?? noRefresh);
   /** Real data: Cardápio Web, Saipos/Suitable and Anota AI send the progress back; what needs the store. */
-  const integrations = useIntegrationsSync(live?.restaurantId ?? null);
+  const integrationsKey = integrationOrdersKey(live ? state.orders : []);
+  const integrations = useIntegrationsSync(live?.restaurantId ?? null, integrationsKey);
   // An iFood order the panel already gets from iFood is not saved again from its printed receipt.
   const ifoodNumbers = state.orders.filter(order => order.origin?.source === "IFOOD").map(order => order.reference).join("\n");
   const ifoodActive = ifood.status === "connected" || ifood.status === "waiting";
