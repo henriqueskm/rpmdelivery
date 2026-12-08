@@ -30,6 +30,7 @@ import { useAutoDispatch } from "./live/use-auto-dispatch";
 import { clockTime } from "./deadlines";
 import { usePrinterInbox } from "./live/use-printer-inbox";
 import { useIfoodSync } from "./live/use-ifood-sync";
+import { useIntegrationsSync } from "./live/use-integrations-sync";
 import { sortPrinted } from "./live/printed-ifood";
 import { useAutoPrinted } from "./live/use-auto-printed";
 import { printedSummary, printedToIncoming, type IncomingOrder } from "./live/printed-order";
@@ -64,6 +65,7 @@ export function Operations({
   courierManagementHref,
   storeHref,
   reportsHref,
+  integrationsHref,
   preview = false,
   initialScenario = "demo",
   restaurantId,
@@ -78,6 +80,8 @@ export function Operations({
   storeHref?: string;
   /** Real data: the "Relatórios" page. */
   reportsHref?: string;
+  /** Real data: the "Integrações" page. */
+  integrationsHref?: string;
   preview?: boolean;
   initialScenario?: Scenario;
 }) {
@@ -104,6 +108,7 @@ export function Operations({
       courierManagementHref={courierManagementHref}
       storeHref={storeHref}
       reportsHref={reportsHref}
+      integrationsHref={integrationsHref}
       scenarioRef={scenarioRef}
     />
   );
@@ -117,6 +122,7 @@ export function Operations({
       courierManagementHref={courierManagementHref}
       storeHref={storeHref}
       reportsHref={reportsHref}
+      integrationsHref={integrationsHref}
       preview={preview}
       scenario={scenario}
       onScenario={changeScenario}
@@ -136,6 +142,8 @@ function LiveOperations({ restaurantId, ...props }: {
   storeHref?: string;
   /** Real data: the "Relatórios" page. */
   reportsHref?: string;
+  /** Real data: the "Integrações" page. */
+  integrationsHref?: string;
   scenarioRef: RefObject<HTMLSelectElement | null>;
 }) {
   const { state, refresh, retry } = useOperationsBoard(restaurantId);
@@ -150,6 +158,7 @@ function LiveOperations({ restaurantId, ...props }: {
         <div className="ops-account">
           {props.storeHref
             ? <StoreMenu restaurantName={props.restaurantName} email={props.email} storeHref={props.storeHref} reportsHref={props.reportsHref}
+                integrationsHref={props.integrationsHref}
                 courierManagementHref={props.courierManagementHref} signOut={props.accountAction} />
             : <><div>
                 <strong>{props.restaurantName}</strong>
@@ -183,6 +192,7 @@ function OperationsWorkspace({
   courierManagementHref,
   storeHref,
   reportsHref,
+  integrationsHref,
   preview,
   scenario,
   onScenario,
@@ -201,6 +211,8 @@ function OperationsWorkspace({
   storeHref?: string;
   /** Real data: the "Relatórios" page. */
   reportsHref?: string;
+  /** Real data: the "Integrações" page. */
+  integrationsHref?: string;
   preview: boolean;
   scenario: Scenario;
   onScenario: (scenario: Scenario) => void;
@@ -310,6 +322,8 @@ function OperationsWorkspace({
   const printer = usePrinterInbox(!!live);
   /** Real data: new iFood orders come in on their own (stores the platform linked to iFood). */
   const ifood = useIfoodSync(live?.restaurantId ?? null, live?.refresh ?? noRefresh);
+  /** Real data: Cardápio Web, Saipos/Suitable and Anota AI send the progress back; what needs the store. */
+  const integrations = useIntegrationsSync(live?.restaurantId ?? null);
   // An iFood order the panel already gets from iFood is not saved again from its printed receipt.
   const ifoodNumbers = state.orders.filter(order => order.origin?.source === "IFOOD").map(order => order.reference).join("\n");
   const ifoodActive = ifood.status === "connected" || ifood.status === "waiting";
@@ -375,7 +389,7 @@ function OperationsWorkspace({
         <div className="ops-account">
           {/* Real store: everything about the account lives in the side menu, "Sair" included. */}
           {storeHref ? <>
-            <StoreMenu restaurantName={restaurantName} email={email} storeHref={storeHref} reportsHref={reportsHref}
+            <StoreMenu restaurantName={restaurantName} email={email} storeHref={storeHref} reportsHref={reportsHref} integrationsHref={integrationsHref}
               courierManagementHref={courierManagementHref} signOut={accountAction}
               onPay={live ? () => payMenu.current?.open() : undefined}
               onDayClose={live ? () => dayCloseMenu.current?.open() : undefined}
@@ -438,6 +452,13 @@ function OperationsWorkspace({
           <div className="ops-demo-banner ops-offline-banner ops-ifood-banner" role="alert">
             <span>{ifood.alerts.map((text, index) => <span key={index} className="ops-ifood-alert">{text}</span>)}</span>
             <button type="button" onClick={ifood.dismiss}>Entendi</button>
+          </div>
+        )}
+        {/* The other integrations: an order cancelled in its system with the courier already out. */}
+        {live && integrations.alerts.length > 0 && (
+          <div className="ops-demo-banner ops-offline-banner ops-ifood-banner" role="alert">
+            <span>{integrations.alerts.map((text, index) => <span key={index} className="ops-ifood-alert">{text}</span>)}</span>
+            <button type="button" onClick={integrations.dismiss}>Entendi</button>
           </div>
         )}
         {/* A route waiting for its release holds a courier at the counter: impossible to miss, one click away. */}

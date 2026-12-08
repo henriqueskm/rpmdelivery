@@ -25,12 +25,14 @@ function ifoodText(status: Exclude<IfoodStatus, "off">, lastAt: number | null) {
   return `Recebendo os pedidos de entrega própria do iFood${time ? ` · última leitura às ${time}` : ""}.`;
 }
 
-export function StoreMenu({ restaurantName, email, storeHref, reportsHref, courierManagementHref, onPay, onDayClose, signOut, printer, ifood }: {
+export function StoreMenu({ restaurantName, email, storeHref, reportsHref, integrationsHref, courierManagementHref, onPay, onDayClose, signOut, printer, ifood }: {
   restaurantName: string;
   email?: string;
   storeHref?: string;
   /** The "Relatórios" page. */
   reportsHref?: string;
+  /** The "Integrações" page (iFood, Cardápio Web, Saipos, Suitable, Anota AI). */
+  integrationsHref?: string;
   courierManagementHref?: string;
   /** Opens "Pagamentos dos motoboys" (only once the board is loaded). */
   onPay?: () => void;
@@ -74,6 +76,7 @@ export function StoreMenu({ restaurantName, email, storeHref, reportsHref, couri
             {onPay && <li><button type="button" onClick={() => { close(); onPay(); }}>Pagamentos dos motoboys</button></li>}
             {onDayClose && <li><button type="button" onClick={() => { close(); onDayClose(); }}>Fechar o dia</button></li>}
             {reportsHref && <li><Link href={reportsHref}>Relatórios</Link></li>}
+            {integrationsHref && <li><Link href={integrationsHref}>Integrações</Link></li>}
             {storeHref && <li><Link href={storeHref}>Dados da loja</Link></li>}
           </ul>
         </nav>
