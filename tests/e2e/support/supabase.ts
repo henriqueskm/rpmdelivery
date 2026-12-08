@@ -44,6 +44,8 @@ type Options = {
   ifood?: RpcHandler;
   /** The integrations' outbox functions (cardapio-web-outbox, ...): 404 by default (not deployed). */
   outbox?: RpcHandler;
+  /** Other Edge Functions by name (cardapio-web-oauth, cardapio-web-drivers, ...). */
+  functions?: Record<string, RpcHandler>;
 };
 
 export async function mockSupabase(page: Page, options: Options = {}) {
@@ -150,6 +152,10 @@ export async function mockSupabase(page: Page, options: Options = {}) {
     } else if (path === "/functions/v1/ifood-sync") {
       const handler = options.ifood ?? ((): RpcReply => ({ json: { linked: false } }));
       const answer = await handler(route.request().postDataJSON() ?? {});
+      if (answer === "abort") await route.abort("internetdisconnected");
+      else await reply(answer.json, answer.status ?? 200);
+    } else if (path.startsWith("/functions/v1/") && options.functions?.[path.slice("/functions/v1/".length)]) {
+      const answer = await options.functions[path.slice("/functions/v1/".length)](route.request().postDataJSON() ?? {});
       if (answer === "abort") await route.abort("internetdisconnected");
       else await reply(answer.json, answer.status ?? 200);
     } else if (/^\/functions\/v1\/[a-z-]+-outbox$/.test(path)) {

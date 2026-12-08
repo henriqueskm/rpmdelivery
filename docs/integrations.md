@@ -1,6 +1,6 @@
 # Integrações: a base comum
 
-Cardápio Web, Saipos e Suitable (Open Delivery Logístico) e Anota AI chegam ao RpmDelivery pela mesma base. Cada integração fica na **própria pasta** e nas **próprias Edge Functions**; nenhuma mexe no código de pedidos, rotas ou iFood. O iFood continua como está ([ifood-integration.md](ifood-integration.md)) e só aparece na tela Integrações.
+Cardápio Web, Saipos e Suitable (Open Delivery Logístico) e Anota AI chegam ao RpmDelivery pela mesma base. Cada integração fica na **própria pasta** e nas **próprias Edge Functions**; nenhuma mexe no código de pedidos, rotas ou iFood. O iFood continua como está ([ifood-integration.md](ifood-integration.md)) e só aparece na tela Integrações. Cardápio Web: [cardapio-web.md](cardapio-web.md).
 
 Migration: `20261225120000_store_integrations.sql` (aditiva). Testes: `tests/sql/delivery-core/integrations-contracts.sql`, `tests/unit/integrations.test.ts`, `tests/e2e/integrations.spec.ts`.
 

@@ -124,6 +124,10 @@ export function attentionText(item: AttentionItem): string {
   const order = item.externalOrderId ? ` (pedido ${item.externalOrderId})` : "";
   if (item.eventType === "ORDER_CANCELLED_ON_ROUTE")
     return `O ${name} cancelou um pedido${order} que já está em rota. Avise o motoboy.`;
+  if (item.eventType === "ORDER_NOT_IMPORTED")
+    return `Um pedido do ${name}${order} não entrou no painel. Confira no ${name} e cadastre à mão.`;
+  if (item.eventType === "AUTH_LOST")
+    return `O ${name} não aceitou mais o acesso do RpmDelivery. Desligue e conecte de novo em Integrações.`;
   return `O ${name} pediu atenção a um pedido${order}. Confira no ${name}.`;
 }
 
