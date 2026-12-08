@@ -70,6 +70,8 @@ type Database = {
       get_store_integrations: { Args: { p_restaurant_id: string }; Returns: unknown };
       set_store_integration_paused: { Args: { p_restaurant_id: string; p_provider: string; p_paused: boolean }; Returns: unknown };
       disconnect_store_integration: { Args: { p_restaurant_id: string; p_provider: string }; Returns: unknown };
+      get_cardapio_web_couriers: { Args: { p_restaurant_id: string }; Returns: unknown };
+      set_cardapio_web_driver: { Args: { p_restaurant_id: string; p_courier_id: string; p_driver_id: number | null; p_driver_name: string | null }; Returns: unknown };
       find_customer: { Args: { p_restaurant_id: string; p_phone: string }; Returns: unknown };
       get_neighborhood_centers: { Args: { p_restaurant_id: string }; Returns: unknown };
       set_route_settings: { Args: { p_restaurant_id: string; p_max_stops: number; p_max_detour_minutes: number; p_neighbor_meters: number }; Returns: unknown };

@@ -16,3 +16,12 @@
 .integration-confirm { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
 .integration-danger { background: #8e331c; color: white; }
 .integration-attention ul { margin: 0; padding-left: 18px; }
+.integration-connect, .integration-details { display: grid; gap: 8px; }
+.integration-drivers { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.integration-drivers h3 { margin: 0; font-size: 15px; }
+.integration-driver-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.integration-driver-list li { display: grid; gap: 2px; }
+.integration-driver-list label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
+.integration-driver-list label span { min-width: 0; overflow-wrap: anywhere; }
+.integration-driver-list select { flex: 1 1 200px; max-width: 320px; min-height: 44px; padding: 0 10px; border: 1px solid #cbd2c8; border-radius: 8px; background: white; color: var(--foreground); font-size: 14px; }
+.integration-driver-list small { color: #45524a; font-size: 12px; }

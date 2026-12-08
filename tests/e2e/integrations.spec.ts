@@ -26,7 +26,10 @@ test("integrações: pelo menu da loja, iFood e os sistemas que vêm aí", async
   const ifood = page.getByRole("region", { name: "iFood" });
   await expect(ifood.getByText("Desligado", { exact: true })).toBeVisible();
   await expect(ifood.getByText(/Quem liga o iFood é a equipe do RpmDelivery/)).toBeVisible();
-  for (const name of ["Cardápio Web", "Suitable", "Anota AI"]) {
+  const cardapioWeb = page.getByRole("region", { name: "Cardápio Web" });
+  await expect(cardapioWeb.getByText("Desligado", { exact: true })).toBeVisible();
+  await expect(cardapioWeb.getByRole("button", { name: "Conectar ao Cardápio Web" })).toBeVisible();
+  for (const name of ["Suitable", "Anota AI"]) {
     const card = page.getByRole("region", { name });
     await expect(card.getByText("Em breve", { exact: true })).toBeVisible();
     await expect(card.getByRole("button")).toHaveCount(0);
@@ -76,7 +79,7 @@ test("integrações: o dono pausa, liga de novo e desliga (perguntando antes)", 
   expect(calls).toHaveLength(2);
   await card.getByRole("button", { name: "Desligar" }).click();
   await card.getByRole("button", { name: "Sim, desligar" }).click();
-  await expect(card.getByText("Em breve", { exact: true })).toBeVisible();
+  await expect(card.getByText("Desligado", { exact: true })).toBeVisible();
   expect(calls[2]).toEqual({ name: "disconnect", p_restaurant_id: testRestaurant.id, p_provider: "CARDAPIO_WEB" });
 });
 
