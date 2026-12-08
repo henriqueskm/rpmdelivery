@@ -4,16 +4,24 @@
 // progress still waiting (the courier's app sends most of it; this covers what the store does from
 // the panel, such as cancelling an order) and reads what needs the store's attention. A store with
 // no integration (or a database without them yet) is asked once and then left alone.
+// Also right away (1.5 s later) whenever an order brought by an integration changes on the board
+// (`changeKey`, integrationOrdersKey): a cancellation reaches the other system without waiting for
+// the next minute, or for the panel to be on screen when the minute comes.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase/client";
 import { attentionText, outboxesToPing, parseStoreIntegrations, type AttentionItem } from "@/lib/integrations/store-integrations";
 
 export const INTEGRATIONS_SYNC_MS = 60_000;
+/** Wait after a change on the board, so a burst of changes makes one call. */
+export const INTEGRATIONS_CHANGE_MS = 1_500;
 
-export function useIntegrationsSync(restaurantId: string | null) {
+export function useIntegrationsSync(restaurantId: string | null, changeKey = "") {
   const [attention, setAttention] = useState<AttentionItem[]>([]);
   const [dismissed, setDismissed] = useState<number[]>([]);
+  /** The current store's sync, for the change effect below; null while there is none. */
+  const syncNow = useRef<(() => Promise<boolean>) | null>(null);
+  const lastKey = useRef<string | null>(null);
 
   useEffect(() => {
     if (!restaurantId) return;
@@ -38,6 +46,8 @@ export function useIntegrationsSync(restaurantId: string | null) {
       return parsed.integrations.some(link => link.status !== "DISCONNECTED");
     }
 
+    syncNow.current = sync;
+
     const schedule = () => {
       window.clearTimeout(timer);
       if (stopped || document.visibilityState === "hidden") return;
@@ -54,10 +64,21 @@ export function useIntegrationsSync(restaurantId: string | null) {
     }, () => undefined);
     return () => {
       stopped = true;
+      syncNow.current = null;
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [restaurantId]);
+
+  // An integration's order changed on the board: send what it queued now. Not while the board goes
+  // from nothing to its first such orders (loading, or a new order: nothing is queued for it yet).
+  useEffect(() => {
+    const previous = lastKey.current;
+    lastKey.current = changeKey;
+    if (!previous || previous === changeKey) return;
+    const timer = window.setTimeout(() => { void syncNow.current?.().catch(() => undefined); }, INTEGRATIONS_CHANGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [changeKey]);
 
   const shown = attention.filter(item => !dismissed.includes(item.id));
   const dismiss = useCallback(() => setDismissed(current => [...current, ...attention.map(item => item.id)]), [attention]);
