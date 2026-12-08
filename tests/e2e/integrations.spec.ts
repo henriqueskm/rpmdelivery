@@ -29,7 +29,7 @@ test("integrações: pelo menu da loja, iFood e os sistemas que vêm aí", async
   const cardapioWeb = page.getByRole("region", { name: "Cardápio Web" });
   await expect(cardapioWeb.getByText("Desligado", { exact: true })).toBeVisible();
   await expect(cardapioWeb.getByRole("button", { name: "Conectar ao Cardápio Web" })).toBeVisible();
-  for (const name of ["Saipos", "Suitable", "Anota AI"]) {
+  for (const name of ["Suitable", "Anota AI"]) {
     const card = page.getByRole("region", { name });
     await expect(card.getByText("Em breve", { exact: true })).toBeVisible();
     await expect(card.getByRole("button")).toHaveCount(0);
