@@ -16,6 +16,8 @@ import androidx.core.app.NotificationManagerCompat
 import com.rpmdelivery.courier.MainActivity
 import com.rpmdelivery.courier.R
 import com.rpmdelivery.courier.work.CourierHome
+import com.rpmdelivery.courier.work.LocationCopy
+import com.rpmdelivery.courier.work.LocationProblem
 import com.rpmdelivery.courier.work.ShiftAlert
 import com.rpmdelivery.courier.work.alertText
 
@@ -55,10 +57,11 @@ object ShiftNotifications {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     /** The persistent line of the foreground service. It never carries a customer's data. */
-    fun ongoing(context: Context, home: CourierHome?, tracking: Boolean) = NotificationCompat.Builder(context, ONGOING_CHANNEL)
+    fun ongoing(context: Context, home: CourierHome?, tracking: Boolean, problem: LocationProblem? = null) =
+        NotificationCompat.Builder(context, ONGOING_CHANNEL)
         .setSmallIcon(R.drawable.navigation_arrow)
         .setContentTitle(home?.shift?.restaurantName?.let { "Em turno · $it" } ?: "Em turno")
-        .setContentText(ongoingText(home, tracking))
+        .setContentText(ongoingText(home, tracking, problem))
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setSilent(true)
@@ -66,12 +69,12 @@ object ShiftNotifications {
         .setContentIntent(openApp(context))
         .build()
 
-    fun ongoingText(home: CourierHome?, tracking: Boolean): String {
+    fun ongoingText(home: CourierHome?, tracking: Boolean, problem: LocationProblem? = null): String {
         val shift = home?.shift
         val route = home?.route
         return when {
-            route != null && route.status == "RETURNING" -> "Voltando para a loja" + street(tracking)
-            route != null && route.status == "ON_ROUTE" -> "Rota em andamento" + street(tracking)
+            route != null && route.status == "RETURNING" -> "Voltando para a loja" + street(tracking, problem)
+            route != null && route.status == "ON_ROUTE" -> "Rota em andamento" + street(tracking, problem)
             route != null && route.pickupReleased -> "Rota pronta para retirada"
             route != null -> "A loja está montando sua rota"
             shift?.status == "PENDING" -> "Aguardando a loja aprovar seu turno"
@@ -82,7 +85,11 @@ object ShiftNotifications {
     }
 
     /** On the street without the GPS on, the line itself says what brings it back. */
-    private fun street(tracking: Boolean) = if (tracking) " · localização ativa" else " · abra o app para ligar a localização"
+    private fun street(tracking: Boolean, problem: LocationProblem?) = when {
+        problem != null -> LocationCopy.ongoing(problem)
+        tracking -> " · localização ativa"
+        else -> " · abra o app para ligar a localização"
+    }
 
     /**
      * Android refused the GPS with the app in the background (a weak connection at the route start, for
@@ -105,6 +112,32 @@ object ShiftNotifications {
             .build())
     }
     fun cancelLocationOff(context: Context) = NotificationManagerCompat.from(context).cancel(LOCATION_OFF_ID)
+
+    /**
+     * On the street with the phone's location switch off, or without the app's permission (phone test
+     * 2026-12-08: nothing said it). Rings with the store's sound and stays until the location is back; the
+     * service rings it again every two minutes while it stays off. Same place as "não ligou": one location line.
+     * Its button goes straight to the phone's location switch; a tap on the line opens the app, which explains.
+     */
+    fun locationProblem(context: Context, problem: LocationProblem) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val text = LocationCopy.text(problem)
+        val builder = NotificationCompat.Builder(context, ALERT_CHANNEL)
+            .setSmallIcon(R.drawable.navigation_arrow)
+            .setContentTitle(LocationCopy.title(problem))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setOngoing(true)
+            .setContentIntent(openApp(context))
+        // Without the permission only the app can ask for it (Android's own dialog), so the line opens the app.
+        if (problem == LocationProblem.SWITCHED_OFF) builder.addAction(0, LocationCopy.action(problem),
+            PendingIntent.getActivity(context, 4, LocationCheck.switchIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        NotificationManagerCompat.from(context).notify(LOCATION_OFF_ID, builder.build())
+    }
 
     /** Rings once per moment. Without the notification permission (Android 13+) it stays silent. */
     fun alert(context: Context, alert: ShiftAlert, home: CourierHome) {

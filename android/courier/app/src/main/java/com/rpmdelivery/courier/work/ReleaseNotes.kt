@@ -11,9 +11,8 @@ import androidx.core.content.edit
  */
 data class ReleaseNotes(val version: String, val items: List<Pair<String, String>>)
 
-val RELEASE_NOTES = ReleaseNotes("1.0.14", listOf(
-    "Confira os itens com o cliente" to "Ao chegar no cliente (deslizando ou pelo GPS), os itens do pedido aparecem grandes na tela, mesmo se você já olhou a lista no caminho. Confira com o cliente e toque em \"Conferi com o cliente\": só depois disso dá para confirmar a entrega ou digitar o código do iFood. A lista só aparece quando o pedido veio com os itens (iFood ou impressora).",
-    "Faltou item? A loja resolve" to "Em \"Faltou item\", marque o que faltou e toque em \"Avisar a loja\". Entregue o resto e siga a rota: a loja manda o que faltou com outro motoboy ou devolve o valor ao cliente. Para ver a lista de novo, use \"Ver itens do pedido\".",
+val RELEASE_NOTES = ReleaseNotes("1.0.15", listOf(
+    "Localização desligada na rota" to "Se a localização do celular desligar durante a rota, o app avisa na hora: um aviso na tela com o botão \"Ligar localização\" e uma notificação que toca de novo a cada 2 minutos enquanto ela estiver desligada. Ao ligar, o aviso some sozinho e a loja e o cliente voltam a ver você no mapa.",
 ))
 
 /**

@@ -13,6 +13,8 @@ import android.os.Build
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
+import androidx.annotation.RequiresPermission
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -21,6 +23,8 @@ import com.rpmdelivery.courier.work.CourierHome
 import com.rpmdelivery.courier.work.CourierWorkRepository
 import com.rpmdelivery.courier.work.LiveNudges
 import com.rpmdelivery.courier.work.LiveSignals
+import com.rpmdelivery.courier.work.LocationProblem
+import com.rpmdelivery.courier.work.locationReminderDue
 import com.rpmdelivery.courier.work.LocationBuffer
 import com.rpmdelivery.courier.work.ShiftAlert
 import com.rpmdelivery.courier.work.WorkProblem
@@ -64,6 +68,14 @@ class ShiftService : Service() {
     private var trackingRoute: String? = null
     /** The route whose GPS Android refused (app in the background): the courier was told once to open the app. */
     private var locationOff: String? = null
+    /** On the street (ON_ROUTE or RETURNING): the only time the phone's location switch matters. */
+    private var onStreet = false
+    /** What is wrong with the location right now, on the street; null when it works or off the street. */
+    private var problem: LocationProblem? = null
+    /** The problem the phone last rang about, and when: it rings again every two minutes while it lasts. */
+    private var problemRung: LocationProblem? = null
+    private var problemRungAt = 0L
+    private var stopWatching: (() -> Unit)? = null
     /** On the way to the store of an approved shift: where to arrive. */
     private var approaching: ArrivalTarget? = null
     private var arrival: Job? = null
@@ -137,6 +149,9 @@ class ShiftService : Service() {
         super.onCreate()
         repository = CourierGraph.get(this).work
         ShiftNotifications.createChannels(this)
+        // The courier turns the location switch off (or on) with the app in the pocket: react at once,
+        // not at the next read.
+        stopWatching = LocationCheck.watch(this) { checkLocation(); last?.let(::refreshOngoing) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -213,6 +228,8 @@ class ShiftService : Service() {
         if (route != null && trackingRoute != route.routeId) startTracking(route.routeId)
         if (route == null && trackingRoute != null) { send(); stopTracking() }
         if (route == null && locationOff != null) { locationOff = null; ShiftNotifications.cancelLocationOff(this) }
+        onStreet = route != null
+        checkLocation()
         send()
         if (route?.status == "ON_ROUTE") notifyCustomers(route.routeId)
         refreshOngoing(home)
@@ -268,14 +285,50 @@ class ShiftService : Service() {
         if (!promote(tracking = true)) { locationRefused(routeId); return }
         val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         try {
-            for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
-                if (manager.isProviderEnabled(provider))
-                    manager.requestLocationUpdates(provider, POINT_MS, POINT_METERS, listener, Looper.getMainLooper())
-            }
+            listen(manager, listener)
             trackingRoute = routeId
             if (locationOff != null) { locationOff = null; ShiftNotifications.cancelLocationOff(this) }
             last?.let(::refreshOngoing)
         } catch (_: SecurityException) { promote(tracking = false); locationRefused(routeId) }
+    }
+
+    /**
+     * On the street, the phone's location switch off or the permission gone: the store and the customer stop
+     * seeing the courier. Rings at once and every two minutes while it lasts (the app on screen shows a card
+     * that insists too); the line goes away by itself when the location is back.
+     */
+    private fun checkLocation() {
+        problem = if (onStreet) LocationCheck.problem(this) else null
+        val now = problem
+        if (now == null) {
+            if (problemRung != null) {
+                problemRung = null
+                // Also lets "não ligou" ring again if Android still refuses the GPS afterwards.
+                locationOff = null
+                ShiftNotifications.cancelLocationOff(this)
+            }
+            return
+        }
+        val at = SystemClock.elapsedRealtime()
+        if (locationReminderDue(now, problemRung, problemRungAt, at)) {
+            ShiftNotifications.locationProblem(this, now)
+            problemRung = now
+            problemRungAt = at
+        }
+    }
+
+    /**
+     * Asks every provider the phone has, on or off: a provider turned off later (or already off) resumes by
+     * itself when the courier turns the location back on. Before 1.0.15 only the providers on at that moment
+     * were asked, so a route started with the location off sent no point until the next route.
+     */
+    @RequiresPermission(anyOf = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION])
+    private fun listen(manager: LocationManager, listener: LocationListener) {
+        for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+            if (provider !in manager.allProviders) continue
+            try { manager.requestLocationUpdates(provider, POINT_MS, POINT_METERS, listener, Looper.getMainLooper()) }
+            catch (_: IllegalArgumentException) { /* Not on this phone. */ }
+        }
     }
 
     private fun locationRefused(routeId: String) {
@@ -301,10 +354,7 @@ class ShiftService : Service() {
         if (!promote(tracking = true)) { approaching = null; return }
         val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         try {
-            for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
-                if (manager.isProviderEnabled(provider))
-                    manager.requestLocationUpdates(provider, POINT_MS, POINT_METERS, approachListener, Looper.getMainLooper())
-            }
+            listen(manager, approachListener)
         } catch (_: SecurityException) { approaching = null; promote(tracking = locating); return }
         // Already at the store when the shift is approved (the courier asked for it from the counter): the
         // updates above only come when the phone moves, so ask for a reading now and then again, standing still.
@@ -357,7 +407,7 @@ class ShiftService : Service() {
         }
         return try {
             ServiceCompat.startForeground(this, ShiftNotifications.ONGOING_ID,
-                ShiftNotifications.ongoing(this, last, tracking), type)
+                ShiftNotifications.ongoing(this, last, tracking, problem), type)
             true
         } catch (_: RuntimeException) {
             // Android refused the location type (permission revoked, app in the background): keep the alerts.
@@ -370,7 +420,7 @@ class ShiftService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         NotificationManagerCompat.from(this).notify(ShiftNotifications.ONGOING_ID,
-            ShiftNotifications.ongoing(this, home, trackingRoute != null))
+            ShiftNotifications.ongoing(this, home, trackingRoute != null, problem))
     }
 
     private fun finish() {
@@ -383,12 +433,18 @@ class ShiftService : Service() {
             trackingRoute = null
         }
         buffer.clear()
-        if (locationOff != null) { locationOff = null; ShiftNotifications.cancelLocationOff(this) }
+        if (locationOff != null || problemRung != null) {
+            locationOff = null; problemRung = null; ShiftNotifications.cancelLocationOff(this)
+        }
+        onStreet = false; problem = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        stopWatching?.invoke(); stopWatching = null
+        // The ongoing "localização desligada" line never outlives the service.
+        if (problemRung != null) ShiftNotifications.cancelLocationOff(this)
         live?.stop(); live = null
         stayAwake(false)
         RouteBubble.setRoute(this, false)

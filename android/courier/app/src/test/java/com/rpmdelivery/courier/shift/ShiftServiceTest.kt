@@ -6,6 +6,7 @@ import androidx.core.app.NotificationCompat
 import com.rpmdelivery.courier.BuildConfig
 import com.rpmdelivery.courier.work.CourierHome
 import com.rpmdelivery.courier.work.CourierRoute
+import com.rpmdelivery.courier.work.LocationProblem
 import com.rpmdelivery.courier.work.Shift
 import com.rpmdelivery.courier.work.Store
 import com.rpmdelivery.courier.work.StoreContact
@@ -77,6 +78,11 @@ class ShiftServiceTest {
             ShiftNotifications.ongoingText(home("RETURNING", route = route("RETURNING")), false))
         assertEquals("Rota em andamento · abra o app para ligar a localização",
             ShiftNotifications.ongoingText(home("ON_ROUTE", route = route("ON_ROUTE")), false))
+        // The phone's location switch off (phone test 2026-12-08): the line says exactly that.
+        assertEquals("Rota em andamento · localização desligada",
+            ShiftNotifications.ongoingText(home("ON_ROUTE", route = route("ON_ROUTE")), true, LocationProblem.SWITCHED_OFF))
+        assertEquals("Voltando para a loja · sem acesso à localização",
+            ShiftNotifications.ongoingText(home("RETURNING", route = route("RETURNING")), false, LocationProblem.NO_PERMISSION))
     }
 
     /**
@@ -97,6 +103,26 @@ class ShiftServiceTest {
         val service = controller.get()
         assertEquals(android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION, service.foregroundServiceType)
         assertTrue("the GPS listens for the route",
+            shadowOf(locations).getLocationRequests(android.location.LocationManager.GPS_PROVIDER).isNotEmpty())
+        controller.destroy()
+    }
+
+    /**
+     * Phone test 2026-12-08: the route ran with the phone's location off. Before 1.0.15 only the providers on at
+     * that moment were asked, so turning it on afterwards brought nothing until the next route. Now the GPS is
+     * asked even while off, and Android resumes it by itself when the courier turns the location on.
+     */
+    @Test fun theRouteGpsIsAskedEvenWithTheLocationOffSoItResumesWhenTurnedOn() {
+        assumeTrue("needs an APK without a project (auth.local.properties empty)",
+            BuildConfig.SUPABASE_URL.isBlank() || BuildConfig.SUPABASE_PUBLISHABLE_KEY.isBlank())
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        val locations = app.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+        shadowOf(locations).setLocationEnabled(false)
+        assertFalse(locations.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER))
+        val intent = android.content.Intent(app, ShiftService::class.java).putExtra(ShiftService.EXTRA_ROUTE, "route-1")
+        val controller = Robolectric.buildService(ShiftService::class.java, intent).create().startCommand(0, 1)
+        assertTrue("the GPS is asked although it is off",
             shadowOf(locations).getLocationRequests(android.location.LocationManager.GPS_PROVIDER).isNotEmpty())
         controller.destroy()
     }
