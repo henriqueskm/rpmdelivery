@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
 import { findRestaurant, type Restaurant } from "@/services/restaurant";
@@ -16,6 +16,9 @@ export function useWorkspace(destination: "onboarding" | "dashboard") {
   const router = useRouter();
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  // Conta já carregada nesta tela. Ao voltar à aba o Supabase renova a sessão e avisa SIGNED_IN
+  // de novo, para a mesma conta: isso não é login novo e não pode remontar a tela.
+  const loadedUserId = useRef<string | null>(null);
   const retry = useCallback(() => {
     setState({ status: "loading" });
     setAttempt((value) => value + 1);
@@ -56,6 +59,7 @@ export function useWorkspace(destination: "onboarding" | "dashboard") {
           router.replace("/onboarding");
           return;
         }
+        loadedUserId.current = data.user.id;
         setState({ status: "ready", user: data.user, restaurant });
       } catch (cause) {
         if (active)
@@ -76,9 +80,13 @@ export function useWorkspace(destination: "onboarding" | "dashboard") {
 
   useEffect(() => {
     try {
-      const { data } = getSupabase().auth.onAuthStateChange((event) => {
-        if (event === "SIGNED_OUT") router.replace("/login");
-        if (event === "SIGNED_IN") retry();
+      const { data } = getSupabase().auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_OUT") {
+          loadedUserId.current = null;
+          router.replace("/login");
+        }
+        // Só recarrega se entrou outra conta (ou se nada carregou ainda).
+        if (event === "SIGNED_IN" && session?.user.id !== loadedUserId.current) retry();
       });
       return () => data.subscription.unsubscribe();
     } catch {
