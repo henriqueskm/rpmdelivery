@@ -59,7 +59,8 @@ Um evento por mudança, assinado: `X-App-Id` (nome da empresa), `X-App-MerchantI
 Cancelamento pedido pela própria Saipos não volta para ela. Se o pedido já saiu, a resposta é **422** e a loja é avisada no painel.
 
 - A fila é a da base comum (`private.integration_order_actions`, veja [integrations.md](integrations.md)). Quem envia é a Edge Function `open-delivery-outbox` (com JWT), chamada pelo app do motoboy (via `dispatch-notifications`) e pelo painel aberto a cada minuto. O motoboy só é contado ao iniciar a rota, por isso `ACCEPTED` e `DELIVERY_ONGOING` saem juntos.
-- Resposta 2xx: enviado. 400/404 (a Saipos não conhece o pedido, por exemplo depois de um timeout dela): desiste. 408, 429 e 5xx: tenta de novo com espera crescente (15 s até 10 min), porque a Saipos avisa de 504 nos picos de almoço e jantar.
+- De `ACCEPTED` em diante, todo evento leva o que o padrão exige: `vehicle` (moto com bag), `deliveryPrice` (R$ 0: o RpmDelivery não cobra por entrega), `eta` (`ONLINE`: retirada na hora do evento; chegada na promessa da loja enquanto ela estiver à frente, senão 20 min; na porta ou depois, a hora do evento) e `deliveryPerson` (o motoboy da rota). `PENDING`, `REJECTED` e `CANCELLED` vão sem eles. No primeiro teste com a Saipos (08/12/2026) os eventos sem esses campos voltaram 400.
+- Resposta 2xx: enviado. 400/404 (a Saipos não conhece o pedido, por exemplo depois de um timeout dela, ou recusou o corpo): desiste, e o motivo que ela deu fica no erro do evento (até 200 caracteres). 408, 429 e 5xx: tenta de novo com espera crescente (15 s até 10 min), porque a Saipos avisa de 504 nos picos de almoço e jantar.
 - Quem envia: a mesma função, a cada pedido recebido, e o painel aberto, como o iFood.
 
 ## O que usa da base comum

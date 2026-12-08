@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import {
   classifyEventResponse,
+  refusalReason,
   currentEvent,
   detailsAnswer,
   eventFor,
@@ -10,6 +11,7 @@ import {
   partnerBaseUrl,
   readConnectBody,
   eventBody,
+  etaFor,
   eventRequest,
   eventUrlFor,
   issueToken,
@@ -233,7 +235,11 @@ test("evento: corpo do padrão, sem null; motoboy com veículo; recusa com motiv
   assert.deepEqual(JSON.parse(eventBody({ ...base, type: "ACCEPTED", courier: { id: "c1", name: "João", phone: "+5511999990000" } })), {
     deliveryId: "d1", orderId: ORDER, orderDisplayId: "4321", merchant: { id: MERCHANT, name: "Pizzaria" },
     event: { type: "ACCEPTED", datetime: "2026-12-08T23:10:00.000Z" }, customerName: "Maria",
-    deliveryPerson: { id: "c1", name: "João", phone: "+5511999990000" }, vehicle: { type: "MOTORBIKE_BAG", container: "NORMAL" },
+    vehicle: { type: "MOTORBIKE_BAG", container: "NORMAL" },
+    deliveryPrice: { price: { value: 0, currency: "BRL" }, pricingList: "NORMAL", additionalPricePercentual: 0 },
+    eta: { updateMethod: "ONLINE", pickupEtaInMinutes: 0, pickupEtaDatetime: "2026-12-08T23:10:00.000Z",
+      deliveryEtaInMinutes: 20, deliveryEtaDatetime: "2026-12-08T23:30:00.000Z", maxDeliveryTime: "2026-12-08T23:30:00.000Z" },
+    deliveryPerson: { id: "c1", name: "João", phone: "+5511999990000" },
   });
   const rejected = JSON.parse(eventBody({ ...base, type: "REJECTED", message: "Fora da área", rejection: "REGION_NOT_SERVED", courier: null, position: null }));
   assert.deepEqual(rejected.event, { type: "REJECTED", datetime: "2026-12-08T23:10:00.000Z", message: "Fora da área", rejectionInfo: { reason: "REGION_NOT_SERVED" } });
@@ -243,6 +249,44 @@ test("evento: corpo do padrão, sem null; motoboy com veículo; recusa com motiv
   assert.deepEqual(moving.geoLocalization, { latitude: -23, longitude: -46.8 });
   assert.equal(moving.externalTrackingURL, "https://rpm.example/acompanhar/x");
   assert.deepEqual(JSON.parse(eventBody({ ...base, type: "REJECTED" })).event.rejectionInfo, { reason: "OTHER" });
+  for (const type of ["PENDING", "REJECTED", "CANCELLED"] as const) {
+    const quiet = JSON.parse(eventBody({ ...base, type, courier: { id: "c1", name: "João" } }));
+    for (const key of ["vehicle", "deliveryPrice", "eta", "deliveryPerson"]) assert.equal(key in quiet, false, `${type} ${key}`);
+  }
+});
+
+test("evento: de ACCEPTED em diante vai sempre com veículo, preço, previsão e entregador (a Saipos recusa sem)", () => {
+  const base = { at: "2026-12-08T20:10:00-03:00", deliveryId: "d1", orderId: ORDER, displayId: "4321",
+    merchant: { id: MERCHANT, name: "Pizzaria" }, customerName: "Maria" };
+  for (const type of ["ACCEPTED", "DELIVERY_ONGOING", "ARRIVED_AT_CUSTOMER", "RETURNING_TO_MERCHANT", "DELIVERY_FINISHED"] as const) {
+    const body = JSON.parse(eventBody({ ...base, type }));
+    for (const key of ["vehicle", "deliveryPrice", "eta", "deliveryPerson"]) assert.ok(key in body, `${type} ${key}`);
+    assert.deepEqual(body.deliveryPerson, { id: "d1", name: "Entregador" });
+  }
+  // Promessa da loja ainda à frente: é a previsão de chegada e o limite.
+  const promised = JSON.parse(eventBody({ ...base, type: "DELIVERY_ONGOING",
+    timing: { orderedAt: "2026-12-08T19:50:00-03:00", promisedMinutes: 45 } }));
+  assert.equal(promised.eta.deliveryEtaDatetime, "2026-12-08T23:35:00.000Z");
+  assert.equal(promised.eta.deliveryEtaInMinutes, 25);
+  assert.equal(promised.eta.maxDeliveryTime, "2026-12-08T23:35:00.000Z");
+  // Promessa vencida: 20 min a partir de agora; o limite nunca fica antes da previsão.
+  const late = etaFor("ACCEPTED", Date.parse("2026-12-08T23:10:00Z"), { orderedAt: "2026-12-08T22:00:00Z", promisedMinutes: 40 });
+  assert.equal(late.deliveryEtaDatetime, "2026-12-08T23:30:00.000Z");
+  assert.equal(late.maxDeliveryTime, "2026-12-08T23:30:00.000Z");
+  // Na porta ou depois: a previsão é o próprio evento.
+  const done = etaFor("DELIVERY_FINISHED", Date.parse("2026-12-08T23:10:00Z"), { orderedAt: "2026-12-08T23:00:00Z", promisedMinutes: 40 });
+  assert.equal(done.deliveryEtaDatetime, "2026-12-08T23:10:00.000Z");
+  assert.equal(done.deliveryEtaInMinutes, 0);
+  assert.equal(done.maxDeliveryTime, "2026-12-08T23:40:00.000Z");
+});
+
+test("recusa do evento: guarda o motivo da outra ponta, curto", () => {
+  assert.equal(refusalReason('{"statusCode":400,"message":"deliveryId d1 with orderId o1 not found!"}'), "deliveryId d1 with orderId o1 not found!");
+  assert.equal(refusalReason('{"title":"Bad Request","message":["vehicle must be an object","eta should not be empty"]}'),
+    "Bad Request · vehicle must be an object · eta should not be empty");
+  assert.equal(refusalReason("Bad Request"), "Bad Request");
+  assert.equal(refusalReason(""), null);
+  assert.equal(refusalReason("x".repeat(500))?.length, 200);
 });
 
 test("envio do evento: cabeçalhos X-App-* com a assinatura do corpo enviado", async () => {

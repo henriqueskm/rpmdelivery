@@ -434,7 +434,40 @@ export type EventInput = {
   courier?: { id: string; name: string; phone?: string | null } | null;
   position?: { latitude: number; longitude: number } | null;
   trackingUrl?: string | null;
+  /** When the order was placed and the store's promise, for the ETA (eta, required from ACCEPTED on). */
+  timing?: { orderedAt: string | null; promisedMinutes: number | null } | null;
 };
+
+/** The events that carry no courier, vehicle, price or ETA (the spec requires them on every other one). */
+const WITHOUT_TRIP: readonly EventType[] = ["PENDING", "REJECTED", "CANCELLED"];
+/** At the customer's door or later: the delivery's ETA is the event itself. */
+const AT_CUSTOMER: readonly EventType[] = ["ARRIVED_AT_CUSTOMER", "ORDER_DELIVERED", "RETURNING_TO_MERCHANT",
+  "RETURNED_TO_MERCHANT", "DELIVERY_FINISHED"];
+/** Minutes to the door when the store's promise has already passed (or is unknown). */
+export const FALLBACK_RIDE_MINUTES = 20;
+
+/**
+ * The ETA object (spec ETA, updateMethod ONLINE: sent again on every event). The courier takes the
+ * order when the route starts, so pickup is the event's time. The door: the store's promise (ordered
+ * at + promised minutes) while it is ahead, else FALLBACK_RIDE_MINUTES from now; the event's time once
+ * the courier is at the door. maxDeliveryTime: the promise, never before the ETA.
+ */
+export function etaFor(type: EventType, atMs: number, timing?: EventInput["timing"]) {
+  const ordered = timing?.orderedAt ? Date.parse(timing.orderedAt) : NaN;
+  const minutes = timing?.promisedMinutes;
+  const promise = Number.isFinite(ordered) && typeof minutes === "number" && minutes > 0 ? ordered + minutes * 60_000 : null;
+  const door = AT_CUSTOMER.includes(type) ? atMs
+    : promise !== null && promise > atMs ? promise : atMs + FALLBACK_RIDE_MINUTES * 60_000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  return {
+    updateMethod: "ONLINE",
+    pickupEtaInMinutes: 0,
+    pickupEtaDatetime: iso(atMs),
+    deliveryEtaInMinutes: Math.max(0, Math.round((door - atMs) / 60_000)),
+    deliveryEtaDatetime: iso(door),
+    maxDeliveryTime: iso(Math.max(door, promise ?? door)),
+  };
+}
 
 /** The webhook's body (DeliveryEvent). Optional objects are left out, never sent as null (spec). */
 export function eventBody(input: EventInput): string {
@@ -450,12 +483,18 @@ export function eventBody(input: EventInput): string {
     event,
     customerName: input.customerName,
   };
-  if (input.courier) {
-    const person: Json = { id: input.courier.id, name: clip(input.courier.name, 120) ?? "Entregador" };
-    const phone = clip(input.courier.phone, 20);
+  // From ACCEPTED on, the spec requires vehicle, deliveryPrice, eta and deliveryPerson (Saipos answers
+  // 400 without them). The price is what the RpmDelivery charges the store for this delivery: nothing
+  // per delivery (the store pays its own courier).
+  if (!WITHOUT_TRIP.includes(input.type)) {
+    const courier = input.courier ?? { id: input.deliveryId, name: "Entregador", phone: null };
+    const person: Json = { id: courier.id, name: clip(courier.name, 120) ?? "Entregador" };
+    const phone = clip(courier.phone, 20);
     if (phone) person.phone = phone;
-    body.deliveryPerson = person;
     body.vehicle = { type: "MOTORBIKE_BAG", container: "NORMAL" };
+    body.deliveryPrice = { price: { value: 0, currency: "BRL" }, pricingList: "NORMAL", additionalPricePercentual: 0 };
+    body.eta = etaFor(input.type, Date.parse(event.datetime as string), input.timing);
+    body.deliveryPerson = person;
   }
   if (input.position && located(input.position.latitude, input.position.longitude)) {
     body.geoLocalization = { latitude: input.position.latitude, longitude: input.position.longitude };
@@ -486,6 +525,21 @@ export async function eventRequest(url: string, appId: string, merchantId: strin
  * its side, e.g. after a timeout) and other 4xx: never again. 408, 429 and 5xx (Saipos warns of 504 at
  * lunch and dinner peaks): again later, with backoff.
  */
+/**
+ * What the other side said when it refused an event, for the event log: the problem's title/detail/
+ * message (Saipos: "deliveryId … with orderId … not found!"), or the start of the text. Ids only, no
+ * personal data is expected there; capped anyway.
+ */
+export function refusalReason(text: string): string | null {
+  let reason: unknown = text;
+  try {
+    const value = obj(JSON.parse(text));
+    reason = [value.title, value.detail, value.message, value.error].flat()
+      .filter(part => typeof part === "string" && part.trim()).join(" · ") || text;
+  } catch { /* not JSON: the text itself */ }
+  return clip(reason, 200);
+}
+
 export function classifyEventResponse(status: number): "SENT" | "RETRY" | "FAILED" {
   if (status >= 200 && status < 300) return "SENT";
   if (status === 408 || status === 429 || status >= 500 || status === 0) return "RETRY";

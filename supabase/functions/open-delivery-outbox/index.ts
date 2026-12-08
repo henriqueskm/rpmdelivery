@@ -11,6 +11,7 @@ import {
   eventRequest,
   eventUrlFor,
   parseOrderInfo,
+  refusalReason,
   type IntegrationAction,
   type Provider,
 } from "../_shared/open-delivery.ts";
@@ -68,6 +69,18 @@ runtime.serve(async (request) => {
     return secrets.get(integrationId) ?? null;
   };
 
+  // When the order was placed and the store's promise, for the event's ETA. Null when unreadable:
+  // the ETA then counts from the event.
+  const orderTiming = async (orderId: string) => {
+    const response = await fetch(`${baseUrl}/rest/v1/orders?id=eq.${encodeURIComponent(orderId)}&select=ordered_at,created_at,promised_minutes`,
+      { headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` } }).catch(() => null);
+    const rows = response?.ok ? await response.json().catch(() => null) : null;
+    const row = Array.isArray(rows) ? rows[0] as { ordered_at?: unknown; created_at?: unknown; promised_minutes?: unknown } : null;
+    if (!row) return null;
+    const orderedAt = typeof row.ordered_at === "string" ? row.ordered_at : typeof row.created_at === "string" ? row.created_at : null;
+    return { orderedAt, promisedMinutes: typeof row.promised_minutes === "number" ? row.promised_minutes : null };
+  };
+
   const send = (provider: Provider) => async (item: ClaimedIntegrationAction): Promise<ActionResult> => {
     const url = eventUrlFor(provider, runtime.env.get(`OPEN_DELIVERY_${provider}_BASE_URL`));
     if (!url) return { outcome: "SKIPPED", error: "NO_EVENT_URL" };
@@ -79,27 +92,34 @@ runtime.serve(async (request) => {
     if (!secret) return { outcome: "FAILED", error: "NO_CLIENT_SECRET" };
 
     const plan = eventFor(item.action as IntegrationAction, info.dispatched);
+    const timing = await orderTiming(info.orderId);
     const courier = item.courier ?? (info.courier ? { id: info.courier.id, name: info.courier.name, phone: null } : null);
     const body = eventBody({
       type: plan.type, at: item.at, deliveryId: info.deliveryId, orderId: info.externalOrderId, displayId: info.displayId,
       merchant: { id: info.merchantId, name: info.storeName }, customerName: info.customerName,
       message: plan.message, rejection: plan.rejection,
       courier: plan.type === "ACCEPTED" || plan.type === "DELIVERY_ONGOING"
-        ? courier && { id: courier.id, name: courier.name ?? "Entregador", phone: courier.phone } : null,
+        ? courier && { id: courier.id, name: courier.name ?? "Entregador", phone: courier.phone }
+        : courier && { id: courier.id, name: courier.name ?? "Entregador" },
+      timing,
     });
     const { url: target, init } = await eventRequest(url, appId, info.merchantId, body, secret);
     let status = 0;
+    let reason: string | null = null;
     try {
       const response = await fetch(target, { ...init, signal: AbortSignal.timeout(10_000) });
       status = response.status;
-      await response.body?.cancel();
+      if (response.ok) await response.body?.cancel();
+      else reason = refusalReason((await response.text().catch(() => "")).slice(0, 2_000));
     } catch { status = 0; }
     const outcome = classifyEventResponse(status);
+    // The other side's own words go with the code, so a refusal can be understood from the log.
+    const error = outcome === "SENT" ? null : `HTTP_${status || "TIMEOUT"}${reason ? ` ${reason}` : ""}`;
     await logEvent(service, { provider, direction: "OUT", eventType: plan.type,
       status: outcome === "SENT" ? "PROCESSED" : "FAILED", integrationId: item.integrationId,
       externalOrderId: info.externalOrderId, orderId: info.orderId, httpStatus: status || null,
-      error: outcome === "SENT" ? null : `HTTP_${status || "TIMEOUT"}` }).catch(() => null);
-    return outcome === "SENT" ? { outcome } : { outcome, error: `HTTP_${status || "TIMEOUT"}` };
+      error }).catch(() => null);
+    return outcome === "SENT" ? { outcome } : { outcome, error: error ?? undefined };
   };
 
   const counts: OutboxCounts = { sent: 0, skipped: 0, retry: 0, failed: 0 };
