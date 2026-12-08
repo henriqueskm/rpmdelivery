@@ -431,7 +431,12 @@ class WorkScreensTest {
         fake.home = fake.home.copy(route = fake.home.route!!.copy(status = "ON_ROUTE", pickupReleased = true, nextDeliveryId = "d-1",
             stops = fake.home.route!!.stops.mapIndexed { i, stop -> stop.copy(status = if (i == 0) "NEXT" else "ON_ROUTE") }))
         show(grant = false)
-        node("Localização desligada: o cliente que é o próximo não vê você no mapa.").assertIsDisplayed()
+        // A card over the route asks for it first (since 1.0.15); "Agora não" leaves the line on the route.
+        compose.onNodeWithTag("location-alert").assertIsDisplayed()
+        compose.onNodeWithText("Agora não").assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitForIdle()
+        node("O app está sem acesso à localização").assertIsDisplayed()
+        node("A loja e o cliente não veem você no mapa.").assertIsDisplayed()
         node("Permitir localização").assertHeightIsAtLeast(48.dp)
         node("Deslize para confirmar a entrega").assertIsDisplayed()
         captureEvidence(compose, "work-10-location-off-390")

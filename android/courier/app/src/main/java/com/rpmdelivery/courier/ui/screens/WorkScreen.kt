@@ -188,6 +188,16 @@ import com.rpmdelivery.courier.work.shiftEndedText
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.saveable.rememberSaveable
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.core.app.ActivityCompat
+import com.rpmdelivery.courier.shift.LocationCheck
+import com.rpmdelivery.courier.ui.components.LocationAlert
+import com.rpmdelivery.courier.ui.components.LocationOffCard
+import com.rpmdelivery.courier.ui.components.rememberLocationProblem
+import com.rpmdelivery.courier.work.LOCATION_REMINDER_MS
+import com.rpmdelivery.courier.work.LocationCopy
+import com.rpmdelivery.courier.work.LocationProblem
 
 /** The signed-in courier's day: ask for a shift, wait in line, run the route, come back. */
 @Composable
@@ -220,17 +230,32 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
     }
 
     // Permissions are asked at the moment they make sense; a refusal never blocks the work.
-    var locationOn by remember { mutableStateOf(hasLocation(context)) }
+    // The location as it is now: the app's permission and the phone's own switch, read again when either moves.
+    val location = rememberLocationProblem()
+    val locationProblem = location.value
+    // "Não perguntar de novo": Android answers at once without showing anything, so the app's page opens instead.
+    var permissionBlocked by remember { mutableStateOf(false) }
     var pendingStore by remember { mutableStateOf<Store?>(null) }
     val notificationsAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         pendingStore?.let(work::requestShift); pendingStore = null
     }
     var pendingRoute by remember { mutableStateOf<CourierRoute?>(null) }
     val locationAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        locationOn = hasLocation(context)
+        location.value = LocationCheck.problem(context)
+        permissionBlocked = !hasLocation(context) && context.findActivity()?.let {
+            !ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.ACCESS_FINE_LOCATION)
+        } == true
         pendingRoute?.let(work::startRoute); pendingRoute = null
     }
-    val askLocation = { locationAsk.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+    val askPermission = { locationAsk.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+    // One button for whatever is off: the phone's switch opens its page, the permission Android's own dialog.
+    val askLocation = {
+        when {
+            locationProblem == LocationProblem.SWITCHED_OFF -> open(LocationCheck.switchIntent(), "Abra as configurações do celular e ligue a localização.")
+            permissionBlocked -> open(LocationCheck.appSettingsIntent(context), "Abra as configurações do celular e permita a localização.")
+            else -> askPermission()
+        }
+    }
     var scanning by remember { mutableStateOf(false) }
 
     val actions = WorkActions(
@@ -243,10 +268,11 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
         },
         endShift = work::endShift,
         startRoute = { route ->
-            if (hasLocation(context)) work.startRoute(route) else { pendingRoute = route; askLocation() }
+            if (hasLocation(context)) work.startRoute(route) else { pendingRoute = route; askPermission() }
         },
         askLocation = askLocation,
-        locationOn = locationOn,
+        locationOn = locationProblem == null,
+        locationProblem = locationProblem,
         // Each swipe carries where the phone is: the server compares it with the address or the store.
         complete = { route, stop -> work.completeDelivery(route, stop, CurrentPosition.read(context)) },
         openCode = work::openDeliveryCode,
@@ -292,6 +318,17 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
     }
     // At the door: the order's items, to check with the customer before handing it over.
     state.itemsCheck?.let { check -> OrderItemsDialog(check, onChecked = work::closeItems, onMissing = work::reportMissing, onDismiss = work::hideItems) }
+    // On the street with the location off (phone test 2026-12-08: nothing said it): a card over the route. It comes
+    // back each time the location goes off again, each time the app returns to the screen and every two minutes
+    // while it stays off; turning the location on closes it by itself. The card on the route stays meanwhile.
+    var locationLater by remember { mutableStateOf(false) }
+    LaunchedEffect(locationProblem) { locationLater = false }
+    LifecycleResumeEffect(Unit) { locationLater = false; onPauseOrDispose { } }
+    LaunchedEffect(locationLater, locationProblem) {
+        if (locationLater && locationProblem != null) { delay(LOCATION_REMINDER_MS); locationLater = false }
+    }
+    if (onStreet && locationProblem != null && !locationLater)
+        LocationAlert(locationProblem, onFix = askLocation, onLater = { locationLater = true })
     // Right after an update: what is new in this version, once. A fresh install skips it.
     var notesDue by remember { mutableStateOf(NotesSeen.due(context, BuildConfig.VERSION_CODE)) }
     if (notesDue) NotesDialog(onClose = { NotesSeen.markSeen(context, BuildConfig.VERSION_CODE); notesDue = false })
@@ -551,6 +588,13 @@ fun askBatteryExemption(context: Context) {
     catch (_: ActivityNotFoundException) { try { context.startActivity(details) } catch (_: ActivityNotFoundException) { } }
 }
 
+/** The activity behind a Compose context, for "não perguntar de novo". */
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 fun hasLocation(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -559,9 +603,12 @@ class WorkActions(
     val requestShift: (Store) -> Unit,
     val endShift: (Shift) -> Unit,
     val startRoute: (CourierRoute) -> Unit,
-    /** Asks for location again; [locationOn] says whether the route is being shared. */
+    /** Fixes what is off: asks for the permission or opens the phone's location switch. */
     val askLocation: () -> Unit = {},
+    /** The permission is there and the phone's location switch is on. */
     val locationOn: Boolean = true,
+    /** What is off, when [locationOn] is false; null means "the permission" for callers that only know that. */
+    val locationProblem: LocationProblem? = null,
     val complete: (CourierRoute, Stop) -> Unit,
     /** An iFood stop that asked for the customer's code: opens the code card instead of "Entregue". */
     val openCode: (Stop) -> Unit = {},
@@ -877,7 +924,7 @@ private fun ShiftContent(shift: Shift, busy: Boolean, actions: WorkActions, stor
                 else {
                     Text("Ligue a localização para entrar na fila sozinho ao chegar.", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Secondary("Permitir localização", busy, actions.askLocation)
+                    Secondary(LocationCopy.action(actions.locationProblem ?: LocationProblem.NO_PERMISSION), busy, actions.askLocation)
                 }
                 if (store != null && (!store.address.isNullOrBlank() || store.latitude != null))
                     Secondary("Ver o caminho até a loja", busy) {
@@ -1081,6 +1128,7 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                     append(entregues(route.delivered))
                     if (route.toReturn > 0) append(" · ${route.toReturn} para devolver na loja")
                 }, style = MaterialTheme.typography.bodyLarge)
+                LocationOff(actions)
                 route.store.address?.let { address ->
                     NavigationButton("Navegar até a loja", address) {
                         actions.navigate(mapQuery(route.store.latitude, route.store.longitude, address))
@@ -1274,17 +1322,14 @@ private fun rememberMotion(): Boolean {
     }
 }
 
-/** Without location the route goes on, but the next customer's map shows no courier: say so, and offer to allow it. */
+/**
+ * Without location the route goes on, but the store and the customer see no courier and the customer is not
+ * told of the arrival: say so for as long as it lasts, with the button that fixes it.
+ */
 @Composable
 private fun LocationOff(actions: WorkActions) {
     if (actions.locationOn) return
-    Surface(color = SoftCoral, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 14.dp, top = 12.dp, end = 6.dp, bottom = 4.dp)) {
-            Text("Localização desligada: o cliente que é o próximo não vê você no mapa.", style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            TextButton(onClick = actions.askLocation, modifier = Modifier.heightIn(min = 48.dp)) { Text("Permitir localização") }
-        }
-    }
+    LocationOffCard(actions.locationProblem ?: LocationProblem.NO_PERMISSION, actions.askLocation)
 }
 
 private fun entregas(count: Int) = if (count == 1) "1 entrega" else "$count entregas"
