@@ -1261,7 +1261,8 @@ test("iFood: loja ligada recebe os pedidos sozinha e avisa o que pede ação", a
       failed: first ? 1 : 0, retry: 0, cancelled: 0, cancelledOnRoute: first ? 1 : 0 } };
   } });
   await openPanel(page);
-  expect(asked[0]).toEqual({ restaurantId: testRestaurant.id });
+  // The panel's first read of iFood may land a moment after the board (the integrations read runs too).
+  await expect.poll(() => asked[0]).toEqual({ restaurantId: testRestaurant.id });
 
   const banner = page.getByRole("alert").filter({ hasText: "iFood" });
   await expect(banner).toContainText("1 pedido do iFood não entrou no painel. Confira no gestor do iFood e cadastre à mão.");
