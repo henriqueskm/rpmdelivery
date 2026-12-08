@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import {
   classifyEventResponse,
+  currentEvent,
+  detailsAnswer,
+  eventFor,
+  parseOrderInfo,
+  partnerBaseUrl,
+  readConnectBody,
   eventBody,
   eventRequest,
   eventUrlFor,
@@ -51,22 +57,25 @@ function saiposOrder(overrides: Record<string, unknown> = {}) {
   };
 }
 
-test("rotas: as do padrão, sob o nome da função, com e sem /functions/v1", () => {
-  assert.deepEqual(routeFor("POST", "/open-delivery/oauth/token"), { kind: "token" });
-  assert.deepEqual(routeFor("POST", "/functions/v1/open-delivery/v1/logistics/delivery"), { kind: "newDelivery" });
-  assert.deepEqual(routeFor("POST", "/open-delivery/v1/logistics/delivery/"), { kind: "newDelivery" });
-  assert.deepEqual(routeFor("GET", `/open-delivery/v1/logistics/delivery/${ORDER}`), { kind: "details", orderId: ORDER });
-  assert.deepEqual(routeFor("POST", `/open-delivery/v1/logistics/cancel/${ORDER}`), { kind: "cancel", orderId: ORDER });
-  assert.deepEqual(routeFor("POST", `/open-delivery/v1/logistics/readyForPickup/${ORDER}`), { kind: "readyForPickup", orderId: ORDER });
-  assert.deepEqual(routeFor("POST", "/open-delivery/v1/logistics/availability"), { kind: "availability" });
-  // Wrong method, unknown step, extra segments, nothing after the function: no route.
-  assert.equal(routeFor("GET", "/open-delivery/v1/logistics/delivery"), null);
-  assert.equal(routeFor("POST", `/open-delivery/v1/logistics/delivery/${ORDER}`), null);
-  assert.equal(routeFor("GET", "/open-delivery/oauth/token"), null);
-  assert.equal(routeFor("POST", `/open-delivery/v1/logistics/teleport/${ORDER}`), null);
-  assert.equal(routeFor("POST", `/open-delivery/v1/logistics/cancel/${ORDER}/x`), null);
-  assert.equal(routeFor("POST", "/open-delivery/v1/logistics/cancel"), null);
-  assert.equal(routeFor("POST", "/open-delivery"), null);
+test("rotas: as do padrão, sob /open-delivery/<sistema>, com e sem /functions/v1", () => {
+  const S = "/open-delivery/saipos";
+  assert.deepEqual(routeFor("POST", `${S}/oauth/token`), { kind: "token", provider: "SAIPOS" });
+  assert.deepEqual(routeFor("POST", "/functions/v1/open-delivery/saipos/v1/logistics/delivery"), { kind: "newDelivery", provider: "SAIPOS" });
+  assert.deepEqual(routeFor("POST", "/open-delivery/Suitable/v1/logistics/delivery/"), { kind: "newDelivery", provider: "SUITABLE" });
+  assert.deepEqual(routeFor("GET", `${S}/v1/logistics/delivery/${ORDER}`), { kind: "details", orderId: ORDER, provider: "SAIPOS" });
+  assert.deepEqual(routeFor("POST", `${S}/v1/logistics/cancel/${ORDER}`), { kind: "cancel", orderId: ORDER, provider: "SAIPOS" });
+  assert.deepEqual(routeFor("POST", `${S}/v1/logistics/readyForPickup/${ORDER}`), { kind: "readyForPickup", orderId: ORDER, provider: "SAIPOS" });
+  assert.deepEqual(routeFor("POST", `${S}/v1/logistics/availability`), { kind: "availability", provider: "SAIPOS" });
+  // No system, unknown system, wrong method, unknown step, extra segments: no route.
+  assert.equal(routeFor("POST", "/open-delivery/v1/logistics/delivery"), null);
+  assert.equal(routeFor("POST", "/open-delivery/ifood/v1/logistics/delivery"), null);
+  assert.equal(routeFor("GET", `${S}/v1/logistics/delivery`), null);
+  assert.equal(routeFor("POST", `${S}/v1/logistics/delivery/${ORDER}`), null);
+  assert.equal(routeFor("GET", `${S}/oauth/token`), null);
+  assert.equal(routeFor("POST", `${S}/v1/logistics/teleport/${ORDER}`), null);
+  assert.equal(routeFor("POST", `${S}/v1/logistics/cancel/${ORDER}/x`), null);
+  assert.equal(routeFor("POST", `${S}/v1/logistics/cancel`), null);
+  assert.equal(routeFor("POST", S), null);
 });
 
 test("token: lê client credentials em form, JSON ou Basic; recusa outro grant", () => {
@@ -272,4 +281,65 @@ test("endereço dos eventos: produção da Saipos, ou a base do ambiente de test
   assert.equal(eventUrlFor("SAIPOS", "http://inseguro.exemplo.com"), null);
   assert.equal(eventUrlFor("SUITABLE"), null, "a Suitable ainda não deu a base");
   assert.equal(eventUrlFor("SUITABLE", "https://api.suitable.exemplo"), "https://api.suitable.exemplo/v1/newLogisticEvent");
+});
+
+const INFO = { orderId: "o-1", deliveryId: "d-1", externalOrderId: ORDER, displayId: "4321", customerName: "Maria",
+  storeName: "Pizzaria", merchantId: MERCHANT, status: "ON_ROUTE", dispatched: true, courier: { id: "c-1", name: "João" }, createdAt: "x" };
+
+test("fila comum → eventos: aceito, saiu, chegou, finalizado; cancelar antes de sair é recusa", () => {
+  assert.deepEqual(eventFor("COURIER_ASSIGNED", false), { type: "ACCEPTED" });
+  assert.deepEqual(eventFor("DISPATCHED", true), { type: "DELIVERY_ONGOING" });
+  assert.deepEqual(eventFor("ARRIVED", true), { type: "ARRIVED_AT_CUSTOMER" });
+  assert.deepEqual(eventFor("DELIVERED", true), { type: "DELIVERY_FINISHED" });
+  assert.equal(eventFor("NOT_DELIVERED", true).type, "RETURNING_TO_MERCHANT");
+  assert.equal(eventFor("CANCELLED", true).type, "CANCELLED");
+  assert.match(eventFor("CANCELLED", true).message ?? "", /cancelou/);
+  assert.deepEqual(eventFor("CANCELLED", false), { type: "REJECTED", rejection: "OTHER", message: "A loja recusou a entrega no RpmDelivery." });
+});
+
+test("situação atual da entrega como evento do padrão", () => {
+  assert.equal(currentEvent("WAITING", false), "PENDING");
+  assert.equal(currentEvent("ASSIGNED", false), "PENDING");
+  assert.equal(currentEvent("ASSIGNED", true), "ACCEPTED");
+  assert.equal(currentEvent("ON_ROUTE", true), "DELIVERY_ONGOING");
+  assert.equal(currentEvent("NEXT", true), "DELIVERY_ONGOING");
+  assert.equal(currentEvent("ATTEMPT_FAILED", true), "RETURNING_TO_MERCHANT");
+  assert.equal(currentEvent("DELIVERED", true), "DELIVERY_FINISHED");
+  assert.equal(currentEvent("CANCELLED", false), "REJECTED");
+  assert.equal(currentEvent("CANCELLED", true), "CANCELLED");
+});
+
+test("pedido lido do banco: ids obrigatórios, o resto com padrão", () => {
+  const info = parseOrderInfo(INFO);
+  assert.equal(info?.externalOrderId, ORDER);
+  assert.deepEqual(info?.courier, { id: "c-1", name: "João" });
+  assert.equal(parseOrderInfo({ ...INFO, deliveryId: null }), null);
+  assert.equal(parseOrderInfo(null), null);
+  const bare = parseOrderInfo({ ...INFO, displayId: null, customerName: "", storeName: null, courier: null, dispatched: "sim" });
+  assert.deepEqual([bare?.displayId, bare?.customerName, bare?.storeName, bare?.courier, bare?.dispatched],
+    [ORDER.slice(0, 8), "Cliente", "Loja", null, false]);
+});
+
+test("detalhes: o último evento, com o motoboy e a loja", () => {
+  const info = parseOrderInfo(INFO)!;
+  const answer = detailsAnswer(info, NOW) as Record<string, unknown> & { events: { event: { type: string } }[] };
+  assert.equal(answer.deliveryId, "d-1");
+  assert.equal(answer.orderId, ORDER);
+  assert.deepEqual(answer.merchant, { id: MERCHANT, name: "Pizzaria" });
+  assert.deepEqual(answer.deliveryPerson, { id: "c-1", name: "João" });
+  assert.equal(answer.events.length, 1);
+  assert.equal(answer.events[0].event.type, "DELIVERY_ONGOING");
+  assert.equal("event" in answer, false);
+});
+
+test("ligar a loja: Merchant ID sem espaço, loja e sistema válidos; base por sistema", () => {
+  const store = "11111111-1111-4111-8111-111111111111";
+  assert.deepEqual(readConnectBody({ restaurantId: store, provider: "SAIPOS", merchantId: " 101092 " }),
+    { restaurantId: store, provider: "SAIPOS", merchantId: "101092" });
+  assert.equal(readConnectBody({ restaurantId: store, provider: "IFOOD", merchantId: "1" }), null);
+  assert.equal(readConnectBody({ restaurantId: "x", provider: "SAIPOS", merchantId: "1" }), null);
+  assert.equal(readConnectBody({ restaurantId: store, provider: "SAIPOS", merchantId: "com espaço" }), null);
+  assert.equal(readConnectBody({ restaurantId: store, provider: "SAIPOS", merchantId: "" }), null);
+  assert.equal(partnerBaseUrl("https://abc.supabase.co/", "SAIPOS"), "https://abc.supabase.co/functions/v1/open-delivery/saipos");
+  assert.equal(partnerBaseUrl("https://abc.supabase.co", "SUITABLE"), "https://abc.supabase.co/functions/v1/open-delivery/suitable");
 });

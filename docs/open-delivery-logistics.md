@@ -7,15 +7,20 @@ O RpmDelivery entra como **empresa de entrega** ("Logistic Service") no padrão 
 
 ## Como a loja liga
 
-1. No painel, em **Integrações → Saipos**, a loja cola o **Merchant ID** que a Saipos mostra no cadastro de entregador e clica em **Gerar credenciais**. O painel mostra o **Client ID** e o **Client Secret** uma vez.
-2. Na Saipos (Menu → Entregadores), a loja cadastra a RPM como entregador, cola o Client ID e o Client Secret e clica em **Validar integração**. A Saipos pede um token em `/oauth/token`.
-3. Na Saipos, a loja escolhe quando chamar o entregador: ao entrar na cozinha (entregador padrão) ou ao escolher o entregador no pedido.
+Conferido na loja de teste da Saipos (12/2026): em **Menu → Entregadores → + (Incluir)**, marcando **Usar serviço de entrega**, a lista já mostra **"422 - RpmDelivery"**. Escolhido, a Saipos mostra o **Merchant ID** (um UUID) e pede **Client ID** e **Client Secret** ("Informado pelo serviço de entrega"), e grava em **Salvar**.
+
+1. Na Saipos, a loja abre esse cadastro, escolhe RpmDelivery e copia o Merchant ID.
+2. No RpmDelivery, em **Integrações → Saipos** (dono ou gerente), cola o Merchant ID e clica em **Gerar credenciais**. O cartão mostra o Client ID e o Client Secret **uma vez**.
+3. Na Saipos, cola os dois e salva. A Saipos pede um token em `/oauth/token`.
+4. Na Saipos, a loja escolhe quando chamar o entregador: ao entrar na cozinha (marcando **Entregador padrão**) ou ao escolher o entregador no pedido.
+
+**Gerar novas credenciais** (no cartão, perguntando antes) invalida as antigas e os tokens já emitidos.
 
 Credenciais são por loja, como o padrão pede: o token diz qual loja chama, e o mesmo segredo assina os eventos que voltam para ela. Gerar credenciais de novo invalida as antigas e os tokens já emitidos.
 
 ## O que o RpmDelivery recebe
 
-Uma Edge Function `open-delivery`, publicada **sem** a checagem de JWT do Supabase (a Saipos não tem um). A base para a Saipos é `https://<projeto>.supabase.co/functions/v1/open-delivery`.
+Uma Edge Function `open-delivery`, publicada **sem** a checagem de JWT do Supabase (a Saipos não tem um). Cada sistema tem a sua base: `https://<projeto>.supabase.co/functions/v1/open-delivery/saipos` (e `/suitable`). É essa URL que vai em **Saipos Developer → Configuração → URL do Webhook**.
 
 | Rota | O que faz |
 | --- | --- |
@@ -43,25 +48,33 @@ Um evento por mudança, assinado: `X-App-Id` (nome da empresa), `X-App-MerchantI
 | No RpmDelivery | Evento |
 | --- | --- |
 | Pedido entrou no painel | `PENDING` (na resposta 202) |
-| Motoboy atribuído à rota | `ACCEPTED` com `deliveryPerson` e veículo |
-| Troca de motoboy | `ACCEPTED` de novo e `PICKUP_ONGOING` com o novo (regra da Saipos) |
-| Rota saiu ("Iniciar rota") | `ORDER_PICKED` e `DELIVERY_ONGOING` (Saipos põe em "Saiu para entrega") |
-| Motoboy chegou ("Cheguei") | `ARRIVED_AT_CUSTOMER` |
-| Entregue | `ORDER_DELIVERED` e `DELIVERY_FINISHED` (Saipos põe em "Finalizado") |
-| Loja recusou antes de ter motoboy | `REJECTED` com motivo e mensagem |
-| Loja cancelou depois, ou não entregou | `CANCELLED` com mensagem |
+| Motoboy iniciou a rota (`COURIER_ASSIGNED`) | `ACCEPTED` com `deliveryPerson` e veículo |
+| Logo depois (`DISPATCHED`) | `DELIVERY_ONGOING` (Saipos põe em "Saiu para entrega") |
+| Chegou na porta (`ARRIVED`) | `ARRIVED_AT_CUSTOMER` |
+| Entregue (`DELIVERED`) | `DELIVERY_FINISHED` (Saipos põe em "Finalizado") |
+| Não entregue (`NOT_DELIVERED`) | `RETURNING_TO_MERCHANT` com mensagem; se o pedido sair de novo, `ACCEPTED` e `DELIVERY_ONGOING` outra vez |
+| Loja cancelou antes de o pedido sair (`CANCELLED`) | `REJECTED` (motivo `OTHER`) com mensagem |
+| Loja cancelou depois de o pedido sair (`CANCELLED`) | `CANCELLED` com mensagem |
 
-- Fila no banco, no molde de `private.ifood_order_actions`: o banco decide o que dizer na mesma transação da mudança, a função envia e grava o resultado. Um evento por pedido e tipo (exceto troca de motoboy).
+Cancelamento pedido pela própria Saipos não volta para ela. Se o pedido já saiu, a resposta é **422** e a loja é avisada no painel.
+
+- A fila é a da base comum (`private.integration_order_actions`, veja [integrations.md](integrations.md)). Quem envia é a Edge Function `open-delivery-outbox` (com JWT), chamada pelo app do motoboy (via `dispatch-notifications`) e pelo painel aberto a cada minuto. O motoboy só é contado ao iniciar a rota, por isso `ACCEPTED` e `DELIVERY_ONGOING` saem juntos.
 - Resposta 2xx: enviado. 400/404 (a Saipos não conhece o pedido, por exemplo depois de um timeout dela): desiste. 408, 429 e 5xx: tenta de novo com espera crescente (15 s até 10 min), porque a Saipos avisa de 504 nos picos de almoço e jantar.
 - Quem envia: a mesma função, a cada pedido recebido, e o painel aberto, como o iFood.
 
-## Dependências da base comum (conversa do Cardápio Web)
+## O que usa da base comum
 
-- Vínculo loja↔conta por `(provider, merchant id externo)`.
-- Registro de eventos de integração (entrada e saída, sem dados pessoais).
-- Tela **Integrações** no menu da loja, onde entra o cartão da Saipos (e depois o da Suitable).
+Vínculo (`integration_connect` com o Client ID em `inbound_client_id` e `{clientSecret}` como segredo; `integration_find` pelo Client ID), importação (`integration_import_order`), cancelamento (`integration_cancel_order`), registro de eventos e fila de andamento. A migration própria, `20261226120000_open_delivery.sql`, só acrescenta `open_delivery_order` (service_role): o pedido de um vínculo, com nº, nome do cliente, nome da loja, situação e se já saiu com motoboy.
 
-Esta peça não muda `import_order`, `orders_source_check`, rotas nem a matriz do Mapbox.
+Esta peça não muda `import_order`, `orders_source_check`, rotas, a matriz do Mapbox nem as funções da base.
+
+## Publicação (com autorização)
+
+1. Migrations `20261225120000_store_integrations.sql` (base) e `20261226120000_open_delivery.sql`.
+2. Segredo `OPEN_DELIVERY_TOKEN_KEY` nas Edge Functions: texto aleatório de 32 caracteres ou mais (assina os tokens). Opcionais: `OPEN_DELIVERY_APP_ID` (padrão "RpmDelivery"), `OPEN_DELIVERY_SAIPOS_BASE_URL` (padrão `https://logistics-api.saipos.com`), `OPEN_DELIVERY_SUITABLE_BASE_URL` (quando a Suitable der).
+3. Funções: `open-delivery` com `--no-verify-jwt`; `open-delivery-outbox` e `open-delivery-connect` com JWT.
+4. No Saipos Developer, aba Configuração, **URL do Webhook** = `https://<projeto>.supabase.co/functions/v1/open-delivery/saipos`.
+5. Site (cartão da Saipos na tela Integrações).
 
 ## Homologação da Saipos
 
@@ -80,5 +93,5 @@ Pedida pelo portal de parceiros da Saipos depois dos testes no sandbox. A Saipos
 - Se a Saipos chama `/oauth/token` na mesma base das outras rotas (o padrão permite duas bases).
 - Formato do `metadata` real (telefone, parceiro de origem).
 - No Saipos Developer, aba **Configuração**, a "URL do Webhook" recebe as chamadas da Saipos para nós. Confirmar se a Saipos acrescenta as rotas do padrão (`/v1/logistics/delivery`, `/oauth/token`…) a essa URL ou chama a URL exata.
-- A **Loja de Teste** mostra uma "URL base p/ requisições" própria do ambiente de teste. Os eventos vão para ela enquanto durar o teste (`OPEN_DELIVERY_SAIPOS_BASE_URL`); sem essa configuração, vão para a produção da Saipos.
+- A **Loja de Teste** (ID 101092) mostra "URL base p/ requisições" = `https://logistics-api.saipos.com/`, a mesma da produção.
 - Cada módulo da Saipos tem homologação própria.

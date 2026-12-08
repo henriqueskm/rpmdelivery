@@ -52,25 +52,37 @@ export function clip(value: unknown, max: number): string | null {
 // =========================================================
 // Routes
 // =========================================================
-export type OdRoute =
+export type OdCall =
   | { kind: "token" }
   | { kind: "newDelivery" }
   | { kind: "availability" }
-  | { kind: "details" | "cancel" | "readyForPickup" | "orderPicked" | "finishDelivery" | "handleProblem"; orderId: string };
+  | { kind: "details"; orderId: string }
+  | { kind: "cancel"; orderId: string }
+  | { kind: "readyForPickup" | "orderPicked" | "finishDelivery" | "handleProblem"; orderId: string };
+export type OdRoute = OdCall & { provider: Provider };
 
 const ORDER_STEPS = ["readyForPickup", "orderPicked", "finishDelivery", "handleProblem", "cancel"] as const;
+const PROVIDER_PATHS: Record<string, Provider> = { saipos: "SAIPOS", suitable: "SUITABLE" };
 
 /**
- * The spec's route for a call to the function. Supabase hands the function the path after
- * /functions/v1, so "/open-delivery/v1/logistics/delivery"; anything before the function's name is
- * ignored, which also lets a proxy put the routes under another base. Null: no such route.
+ * The spec's route for a call to the function. Each system has its own base,
+ * {project}/functions/v1/open-delivery/saipos (or /suitable), and calls the spec's routes under it:
+ * /oauth/token, /v1/logistics/delivery, … Supabase hands the function the path after /functions/v1;
+ * anything before the function's name is ignored. Null: no such route.
  */
 export function routeFor(method: string, pathname: string): OdRoute | null {
-  const at = pathname.indexOf("/open-delivery");
-  const path = (at >= 0 ? pathname.slice(at + "/open-delivery".length) : pathname).replace(/\/+$/, "");
-  const parts = path.split("/").filter(Boolean).map(part => {
+  const at = pathname.indexOf("/open-delivery/");
+  if (at < 0) return null;
+  const parts = pathname.slice(at + "/open-delivery/".length).split("/").filter(Boolean).map(part => {
     try { return decodeURIComponent(part); } catch { return ""; }
   });
+  const provider = PROVIDER_PATHS[(parts.shift() ?? "").toLowerCase()];
+  if (!provider) return null;
+  const call = callFor(method, parts);
+  return call ? { ...call, provider } : null;
+}
+
+function callFor(method: string, parts: string[]): OdCall | null {
   if (method === "POST" && parts.length === 2 && parts[0] === "oauth" && parts[1] === "token") return { kind: "token" };
   if (parts[0] !== "v1" || parts[1] !== "logistics") return null;
   const [, , step, orderId, ...rest] = parts;
@@ -489,4 +501,105 @@ export function retryDelayMs(attempts: number, random = Math.random): number {
 /** The spec's error body (application/problem+json). */
 export function problem(status: number, title: string) {
   return new Response(JSON.stringify({ title, status }), { status, headers: { "content-type": "application/problem+json" } });
+}
+
+// =========================================================
+// The common outbox's steps → Open Delivery events
+// =========================================================
+/** An order as open_delivery_order (migration 20261226120000) answers it. */
+export type OrderInfo = {
+  orderId: string;
+  deliveryId: string;
+  externalOrderId: string;
+  displayId: string;
+  customerName: string;
+  storeName: string;
+  merchantId: string;
+  status: string;
+  /** It already left with a courier at least once. */
+  dispatched: boolean;
+  courier: { id: string; name: string | null } | null;
+};
+
+export function parseOrderInfo(value: unknown): OrderInfo | null {
+  const v = obj(value);
+  const text = (key: string) => (typeof v[key] === "string" && (v[key] as string).trim() ? v[key] as string : null);
+  const ids = [text("orderId"), text("deliveryId"), text("externalOrderId"), text("merchantId"), text("status")];
+  if (ids.some(id => id === null)) return null;
+  const courier = obj(v.courier);
+  return {
+    orderId: ids[0]!, deliveryId: ids[1]!, externalOrderId: ids[2]!, merchantId: ids[3]!, status: ids[4]!,
+    displayId: text("displayId") ?? ids[2]!.slice(0, 8),
+    customerName: text("customerName") ?? "Cliente",
+    storeName: text("storeName") ?? "Loja",
+    dispatched: v.dispatched === true,
+    courier: typeof courier.id === "string" ? { id: courier.id, name: typeof courier.name === "string" ? courier.name : null } : null,
+  };
+}
+
+export type IntegrationAction = "COURIER_ASSIGNED" | "DISPATCHED" | "ARRIVED" | "DELIVERED" | "NOT_DELIVERED" | "CANCELLED";
+export type EventPlan = { type: EventType; message?: string; rejection?: RejectionReason };
+
+/**
+ * What each step of the common outbox says, by Saipos' homologation: a courier on the order is
+ * ACCEPTED, the departure DELIVERY_ONGOING ("Saiu para entrega" on its board), the stop DELIVERY_FINISHED
+ * ("Finalizado"). A failed stop sends the courier back with the order (it may go out again on another
+ * route, which says ACCEPTED and DELIVERY_ONGOING again). A cancellation in RpmDelivery before the
+ * order ever left is the store turning the request down (REJECTED); after, CANCELLED.
+ */
+export function eventFor(action: IntegrationAction, dispatched: boolean): EventPlan {
+  switch (action) {
+    case "COURIER_ASSIGNED": return { type: "ACCEPTED" };
+    case "DISPATCHED": return { type: "DELIVERY_ONGOING" };
+    case "ARRIVED": return { type: "ARRIVED_AT_CUSTOMER" };
+    case "DELIVERED": return { type: "DELIVERY_FINISHED" };
+    case "NOT_DELIVERED": return { type: "RETURNING_TO_MERCHANT", message: "O entregador não conseguiu entregar e está voltando com o pedido." };
+    case "CANCELLED": return dispatched
+      ? { type: "CANCELLED", message: "A loja cancelou a entrega no RpmDelivery." }
+      : { type: "REJECTED", rejection: "OTHER", message: "A loja recusou a entrega no RpmDelivery." };
+  }
+}
+
+/** Where the delivery stands now, as an Open Delivery event (GET /v1/logistics/delivery/{orderId}). */
+export function currentEvent(status: string, dispatched: boolean): EventType {
+  switch (status) {
+    case "ON_ROUTE": case "NEXT": return "DELIVERY_ONGOING";
+    case "ATTEMPT_FAILED": case "RETURN_TO_STORE": return "RETURNING_TO_MERCHANT";
+    case "DELIVERED": return "DELIVERY_FINISHED";
+    case "CANCELLED": return dispatched ? "CANCELLED" : "REJECTED";
+    default: return dispatched ? "ACCEPTED" : "PENDING";
+  }
+}
+
+/** The answer to GET /v1/logistics/delivery/{orderId} (DeliveryOrderDetails, the last state only). */
+export function detailsAnswer(info: OrderInfo, nowMs: number) {
+  const type = currentEvent(info.status, info.dispatched);
+  const body = JSON.parse(eventBody({
+    type, at: new Date(nowMs).toISOString(), deliveryId: info.deliveryId, orderId: info.externalOrderId,
+    displayId: info.displayId, merchant: { id: info.merchantId, name: info.storeName }, customerName: info.customerName,
+    rejection: type === "REJECTED" ? "OTHER" : null,
+    courier: info.courier ? { id: info.courier.id, name: info.courier.name ?? "Entregador" } : null,
+  })) as Json;
+  const { event, ...rest } = body;
+  return { ...rest, events: [{ ...rest, event }] };
+}
+
+// =========================================================
+// Connecting a store (Integrações page → open-delivery-connect)
+// =========================================================
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MERCHANT_ID = /^[A-Za-z0-9._:-]{1,120}$/;
+
+/** { restaurantId, provider, merchantId }: the Merchant ID the store copies from its system. */
+export function readConnectBody(value: unknown): { restaurantId: string; provider: Provider; merchantId: string } | null {
+  const body = obj(value);
+  const merchantId = typeof body.merchantId === "string" ? body.merchantId.trim() : "";
+  if (typeof body.restaurantId !== "string" || !UUID.test(body.restaurantId) || !isProvider(body.provider)
+    || !MERCHANT_ID.test(merchantId)) return null;
+  return { restaurantId: body.restaurantId, provider: body.provider, merchantId };
+}
+
+/** The base the store's system calls: {project}/functions/v1/open-delivery/saipos. */
+export function partnerBaseUrl(supabaseUrl: string, provider: Provider): string {
+  return `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/open-delivery/${provider.toLowerCase()}`;
 }

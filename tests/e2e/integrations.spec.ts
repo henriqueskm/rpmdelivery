@@ -26,7 +26,7 @@ test("integrações: pelo menu da loja, iFood e os sistemas que vêm aí", async
   const ifood = page.getByRole("region", { name: "iFood" });
   await expect(ifood.getByText("Desligado", { exact: true })).toBeVisible();
   await expect(ifood.getByText(/Quem liga o iFood é a equipe do RpmDelivery/)).toBeVisible();
-  for (const name of ["Cardápio Web", "Saipos", "Suitable", "Anota AI"]) {
+  for (const name of ["Cardápio Web", "Suitable", "Anota AI"]) {
     const card = page.getByRole("region", { name });
     await expect(card.getByText("Em breve", { exact: true })).toBeVisible();
     await expect(card.getByRole("button")).toHaveCount(0);
