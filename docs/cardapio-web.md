@@ -8,7 +8,7 @@ Referência: docs.cardapioweb.com (Autenticação → OAuth; CW App Store → In
 
 | Peça | O que faz |
 | --- | --- |
-| `supabase/migrations/20261226120000_cardapio_web.sql` | Tentativas de conexão (state e verifier do PKCE, 10 min, uso único) e a escolha do entregador do Cardápio Web para cada motoboy. Só tabelas e funções novas `cardapio_web_*`. |
+| `supabase/migrations/20261226130000_cardapio_web.sql` | Tentativas de conexão (state e verifier do PKCE, 10 min, uso único) e a escolha do entregador do Cardápio Web para cada motoboy. Só tabelas e funções novas `cardapio_web_*`. |
 | `cardapio-web-oauth` (sem JWT) | `POST { restaurantId }` com o JWT do dono ou gerente: devolve o endereço de autorização do Cardápio Web. `GET ?code&state`: volta do Cardápio Web, troca o código pelo token, lê a loja (`identity/context`) e guarda com a tentativa. Manda o navegador para `/integracoes?cardapio-web=confirmar&conexao=…` (ou `=erro&motivo=…`). `POST { confirm }` com o JWT: a tela confirma na hora e só então a loja é ligada, e só para o mesmo usuário que começou. Assim um link de autorização começado por outra pessoa nunca liga a loja do dono no Cardápio Web a outra loja do RpmDelivery. |
 | `cardapio-web-webhook` (sem JWT) | Recebe os eventos de pedido (`X-Webhook-Token`). Busca o pedido na API e traz só entrega feita pela loja. Cancela pedido ainda aguardando. |
 | `cardapio-web-outbox` (com JWT) | Manda o andamento: `COURIER_ASSIGNED` → `PUT /orders/{id}/driver`; `DISPATCHED` → `POST /dispatch` (marca `prepared` antes se o pedido ainda estiver só confirmado); `DELIVERED` → `POST /delivered`. Chegada, não entregue e cancelamento não têm equivalente lá (pulados). |
@@ -33,7 +33,7 @@ Referência: docs.cardapioweb.com (Autenticação → OAuth; CW App Store → In
 
 O cadastro do app é por e-mail (rascunho em `/mnt/project-files/integracoes/cardapio-web-cadastro.md`). O Cardápio Web responde com o `client_id` e o `webhook_token`. Esses valores **não** vão para o chat nem para arquivos.
 
-1. Aplicar a migration `20261226120000_cardapio_web.sql` (depois da `20261225120000`).
+1. Aplicar a migration `20261226130000_cardapio_web.sql` (depois da `20261225120000` da base e da `20261226120000_open_delivery` da Saipos, se ela já estiver na main).
 2. Guardar os segredos, digitando no terminal do PC:
    ```
    npx supabase secrets set CARDAPIO_WEB_CLIENT_ID=<client_id> CARDAPIO_WEB_WEBHOOK_TOKEN=<webhook_token> --workdir .

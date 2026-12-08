@@ -1,4 +1,4 @@
--- Contracts for Cardápio Web's own tables (migration 20261226120000).
+-- Contracts for Cardápio Web's own tables (migration 20261226130000).
 -- Store M (150): owner 150, operator 151, couriers 152 "Carlos Silva" (couriers.id 452) and 153 (453,
 -- not active in the store). Store N (155): owner 155.
 insert into auth.users(id,email,raw_user_meta_data) select core_test.id(n),'core-'||n||'@fixture.invalid',
