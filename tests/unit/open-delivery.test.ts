@@ -5,6 +5,7 @@ import {
   classifyEventResponse,
   eventBody,
   eventRequest,
+  eventUrlFor,
   issueToken,
   newCredentials,
   newDeliveryAnswer,
@@ -262,4 +263,13 @@ test("resposta do evento: 2xx enviado; 400/404 desiste; 408, 429 e 5xx tenta de 
   assert.equal(retryDelayMs(3, () => 0), 60_000);
   assert.equal(retryDelayMs(20, () => 0), 600_000);
   assert.equal(retryDelayMs(1, () => 1), 18_000);
+});
+
+test("endereço dos eventos: produção da Saipos, ou a base do ambiente de teste; só https", () => {
+  assert.equal(eventUrlFor("SAIPOS"), "https://logistics-api.saipos.com/delivery-tracking/tracking-event-webhook");
+  assert.equal(eventUrlFor("SAIPOS", "https://homolog.exemplo.com/"), "https://homolog.exemplo.com/delivery-tracking/tracking-event-webhook");
+  assert.equal(eventUrlFor("SAIPOS", "  "), "https://logistics-api.saipos.com/delivery-tracking/tracking-event-webhook");
+  assert.equal(eventUrlFor("SAIPOS", "http://inseguro.exemplo.com"), null);
+  assert.equal(eventUrlFor("SUITABLE"), null, "a Suitable ainda não deu a base");
+  assert.equal(eventUrlFor("SUITABLE", "https://api.suitable.exemplo"), "https://api.suitable.exemplo/v1/newLogisticEvent");
 });

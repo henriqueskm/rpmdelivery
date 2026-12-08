@@ -16,14 +16,26 @@ export type Provider = "SAIPOS" | "SUITABLE";
 export type ProviderInfo = {
   /** orders.source_app: the name the store knows. */
   app: string;
-  /** Where the events go; null while the provider has not given one (Suitable). */
-  eventUrl: string | null;
+  /** Production base of the provider's API; null while the provider has not given one (Suitable). */
+  baseUrl: string | null;
+  /** Where the events go, under the base. */
+  eventPath: string;
 };
 
 export const PROVIDERS: Record<Provider, ProviderInfo> = {
-  SAIPOS: { app: "Saipos", eventUrl: "https://logistics-api.saipos.com/delivery-tracking/tracking-event-webhook" },
-  SUITABLE: { app: "Suitable", eventUrl: null },
+  SAIPOS: { app: "Saipos", baseUrl: "https://logistics-api.saipos.com", eventPath: "/delivery-tracking/tracking-event-webhook" },
+  SUITABLE: { app: "Suitable", baseUrl: null, eventPath: "/v1/newLogisticEvent" },
 };
+
+/**
+ * The events' URL. `override` is the base set for the platform (OPEN_DELIVERY_SAIPOS_BASE_URL): the
+ * Saipos Developer shows another one, "URL base p/ requisições", for its test store. Only https.
+ */
+export function eventUrlFor(provider: Provider, override?: string | null): string | null {
+  const base = (override?.trim() || PROVIDERS[provider].baseUrl)?.replace(/\/+$/, "");
+  if (!base || !/^https:\/\/[^\s/]+/i.test(base)) return null;
+  return `${base}${PROVIDERS[provider].eventPath}`;
+}
 
 export const isProvider = (value: unknown): value is Provider => value === "SAIPOS" || value === "SUITABLE";
 

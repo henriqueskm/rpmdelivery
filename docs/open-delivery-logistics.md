@@ -79,3 +79,6 @@ Pedida pelo portal de parceiros da Saipos depois dos testes no sandbox. A Saipos
 - Se a Saipos manda `latitude`/`longitude` no endereço. Sem elas, o pedido entra para a loja conferir o endereço no mapa.
 - Se a Saipos chama `/oauth/token` na mesma base das outras rotas (o padrão permite duas bases).
 - Formato do `metadata` real (telefone, parceiro de origem).
+- No Saipos Developer, aba **Configuração**, a "URL do Webhook" recebe as chamadas da Saipos para nós. Confirmar se a Saipos acrescenta as rotas do padrão (`/v1/logistics/delivery`, `/oauth/token`…) a essa URL ou chama a URL exata.
+- A **Loja de Teste** mostra uma "URL base p/ requisições" própria do ambiente de teste. Os eventos vão para ela enquanto durar o teste (`OPEN_DELIVERY_SAIPOS_BASE_URL`); sem essa configuração, vão para a produção da Saipos.
+- Cada módulo da Saipos tem homologação própria.
