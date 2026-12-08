@@ -67,6 +67,9 @@ type Database = {
       close_store_day: { Args: { p_restaurant_id: string; p_request_id: string }; Returns: unknown };
       get_courier_card: { Args: { p_shift_id: string }; Returns: unknown };
       get_route_settings: { Args: { p_restaurant_id: string }; Returns: unknown };
+      get_store_integrations: { Args: { p_restaurant_id: string }; Returns: unknown };
+      set_store_integration_paused: { Args: { p_restaurant_id: string; p_provider: string; p_paused: boolean }; Returns: unknown };
+      disconnect_store_integration: { Args: { p_restaurant_id: string; p_provider: string }; Returns: unknown };
       find_customer: { Args: { p_restaurant_id: string; p_phone: string }; Returns: unknown };
       get_neighborhood_centers: { Args: { p_restaurant_id: string }; Returns: unknown };
       set_route_settings: { Args: { p_restaurant_id: string; p_max_stops: number; p_max_detour_minutes: number; p_neighbor_meters: number }; Returns: unknown };

@@ -21,6 +21,16 @@ test("iFood: etiqueta iFood e dica sem o id interno (o número do pedido vai nas
   assert.equal(originTitle(ifood), "Veio do iFood");
 });
 
+test("Cardápio Web e Anota AI: o sistema, e o canal quando é outro", () => {
+  assert.equal(originLabel({ source: "CARDAPIO_WEB", app: null, externalId: "123" }), "Cardápio Web");
+  assert.equal(originLabel({ source: "CARDAPIO_WEB", app: "iFood", externalId: "123" }), "iFood (CW)");
+  assert.equal(originTitle({ source: "CARDAPIO_WEB", app: "iFood", externalId: "123" }), "Veio do Cardápio Web (iFood) · código 123");
+  assert.equal(originTitle({ source: "CARDAPIO_WEB", app: "Cardápio Web", externalId: "9" }), "Veio do Cardápio Web · código 9");
+  assert.equal(originLabel({ source: "ANOTA_AI", app: null, externalId: "A" }), "Anota AI");
+  // Saipos and Suitable come as Open Delivery with their name.
+  assert.equal(originLabel({ source: "OPEN_DELIVERY", app: "Saipos", externalId: "od-1" }), "Saipos");
+});
+
 const now = Date.parse("2026-11-30T20:00:00Z");
 const order = (deliveryId: string) => ({
   deliveryId, orderId: `o-${deliveryId}`, reference: deliveryId, customer: "Carla", phone: "+5511987654321",
@@ -42,6 +52,8 @@ test("quadro: pedido importado mostra de onde veio; pedido do painel não mostra
   const fromIfood = { ...board, orderSources: [{ deliveryId: "d1", source: "IFOOD", app: "iFood", externalId: "abc" }] };
   assert.deepEqual(boardToState(parseBoard(fromIfood)!, { now }).state.orders.find(o => o.id === "d1")!.origin,
     { source: "IFOOD", app: "iFood", externalId: "abc" });
+  const fromCw = { ...board, orderSources: [{ deliveryId: "d1", source: "CARDAPIO_WEB", app: "iFood", externalId: "555" }] };
+  assert.equal(boardToState(parseBoard(fromCw)!, { now }).state.orders.find(o => o.id === "d1")!.origin?.source, "CARDAPIO_WEB");
   // Before the import migration there is no list: nothing changes.
   assert.equal(boardToState(parseBoard(board)!, { now }).state.orders.some(o => o.origin), false);
 });

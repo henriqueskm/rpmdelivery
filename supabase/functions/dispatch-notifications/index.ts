@@ -5,7 +5,9 @@
 //   - browser notifications (web push) to the customers who turned them on in
 //     the tracking page ("saiu", "você é o próximo", "está chegando", "entregue");
 //   - the progress of the route's iFood orders (courier, pickup, on the way, at the door), so they reach
-//     iFood when the courier acts, not only when a store panel next reads iFood.
+//     iFood when the courier acts, not only when a store panel next reads iFood;
+//   - the other integrations (Cardápio Web, Saipos/Suitable, Anota AI): their outbox functions are
+//     called for the route when a step of theirs is waiting (_shared/integrations/outbox.ts).
 // Each channel runs only when its settings exist. The response carries only
 // counts: never a customer phone or browser address.
 import {
@@ -28,6 +30,7 @@ import {
 } from "../_shared/webpush.ts";
 import { readIfoodConfig } from "../_shared/ifood.ts";
 import { sendIfoodSteps } from "../_shared/ifood-steps.ts";
+import { pingOutboxes } from "../_shared/integrations/outbox.ts";
 
 type DenoRuntime = {
   env: { get(name: string): string | undefined };
@@ -123,7 +126,7 @@ runtime.serve(async (request) => {
   const routeId = input?.routeId;
   if (typeof routeId !== "string" || !UUID.test(routeId)) return reply(400, { error: "RPM_ROUTE_FIELDS" });
 
-  const counts = { sent: 0, retry: 0, failed: 0, ifoodSent: 0, ifoodRetry: 0, ifoodFailed: 0 };
+  const counts = { sent: 0, retry: 0, failed: 0, ifoodSent: 0, ifoodRetry: 0, ifoodFailed: 0, integrations: 0 };
 
   // iFood orders on this route: the courier's swipe reaches iFood now, not when a panel next reads.
   if (ifoodConfig) {
@@ -131,6 +134,15 @@ runtime.serve(async (request) => {
       async (name, args) => { const answer = await rpc(baseUrl, serviceKey, name, args); return { ok: answer.ok, payload: answer.payload }; },
       { name: "claim_ifood_route_actions", args: { p_user_id: user.id, p_route_id: routeId } }, "dispatch-notifications");
     counts.ifoodSent = steps.sent; counts.ifoodRetry = steps.retry; counts.ifoodFailed = steps.failed;
+  }
+  // The other integrations' orders on this route: their own outbox functions tell their systems.
+  // Never blocks the customer messages: a failure here is retried by the next ping or the panel.
+  try {
+    counts.integrations = await pingOutboxes(baseUrl, `Bearer ${jwt}`, routeId,
+      async (name, args) => { const answer = await rpc(baseUrl, serviceKey, name, args); return { ok: answer.ok, payload: answer.payload }; },
+      user.id);
+  } catch {
+    console.warn("dispatch-notifications: integrations outbox not reached");
   }
   const record = async (notificationId: string, result: SendOutcome) => {
     await rpc(baseUrl, serviceKey, "complete_notification", {

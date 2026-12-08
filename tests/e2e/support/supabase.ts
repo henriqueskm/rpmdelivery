@@ -42,6 +42,8 @@ type Options = {
   slow?: boolean;
   /** The Edge Function ifood-sync (by default the store is not linked to iFood). */
   ifood?: RpcHandler;
+  /** The integrations' outbox functions (cardapio-web-outbox, ...): 404 by default (not deployed). */
+  outbox?: RpcHandler;
 };
 
 export async function mockSupabase(page: Page, options: Options = {}) {
@@ -133,7 +135,10 @@ export async function mockSupabase(page: Page, options: Options = {}) {
         // A WhatsApp typed in a new order: nobody ordered from it before.
         ?? (name === "find_customer" ? (): RpcReply => ({ json: null }) : undefined)
         // "Sugerir rotas": no bairro history yet.
-        ?? (name === "get_neighborhood_centers" ? (): RpcReply => ({ json: [] }) : undefined);
+        ?? (name === "get_neighborhood_centers" ? (): RpcReply => ({ json: [] }) : undefined)
+        // Integrações: no link yet, iFood not linked.
+        ?? (name === "get_store_integrations" ? (): RpcReply => ({ json: { canManage: (options.role ?? "OWNER") !== "OPERATOR",
+          integrations: [], attention: [], ifood: null } }) : undefined);
       if (!handler) {
         calls.unexpected.push(path);
         await reply({ message: "Unexpected mock endpoint" }, 500);
@@ -144,6 +149,11 @@ export async function mockSupabase(page: Page, options: Options = {}) {
       else await reply(answer.json, answer.status ?? 200);
     } else if (path === "/functions/v1/ifood-sync") {
       const handler = options.ifood ?? ((): RpcReply => ({ json: { linked: false } }));
+      const answer = await handler(route.request().postDataJSON() ?? {});
+      if (answer === "abort") await route.abort("internetdisconnected");
+      else await reply(answer.json, answer.status ?? 200);
+    } else if (/^\/functions\/v1\/[a-z-]+-outbox$/.test(path)) {
+      const handler = options.outbox ?? ((): RpcReply => ({ status: 404, json: { error: "NOT_FOUND" } }));
       const answer = await handler(route.request().postDataJSON() ?? {});
       if (answer === "abort") await route.abort("internetdisconnected");
       else await reply(answer.json, answer.status ?? 200);

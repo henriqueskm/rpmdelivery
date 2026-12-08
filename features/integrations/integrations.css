@@ -1,0 +1,18 @@
+.integrations-page { max-width: 720px; }
+.integrations-list { display: grid; gap: 12px; margin-top: 18px; }
+.integrations-list .invite-card + .invite-card { margin-top: 0; }
+.integration-card { display: grid; gap: 8px; }
+.integration-card p { margin: 0; line-height: 1.55; }
+.integration-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.integration-head h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.integration-badge { flex: none; display: inline-flex; padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: 650; background: #edf0eb; color: #45524a; }
+.integration-badge[data-tone="on"] { background: #e4f2e6; color: #215a30; }
+.integration-badge[data-tone="paused"], .integration-badge[data-tone="pending"] { background: #fff2d7; color: #78500b; }
+.integration-badge[data-tone="soon"] { background: #f1f3ed; color: #5d6a61; }
+.integration-account { color: var(--ink, #203329); font-weight: 650; overflow-wrap: anywhere; }
+.integration-detail { color: #45524a; font-size: 13px; }
+.integration-card .invite-actions { margin-top: 6px; align-items: center; }
+.integration-card .invite-actions .text-button { flex: none; }
+.integration-confirm { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+.integration-danger { background: #8e331c; color: white; }
+.integration-attention ul { margin: 0; padding-left: 18px; }
