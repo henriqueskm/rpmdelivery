@@ -5,6 +5,7 @@ import {
   type DemoState,
 } from "./model";
 import { Badge, Empty, Icon } from "./ui";
+import { courierLocationOff, locationOffLabel, locationOffReasonText } from "./location-off";
 import Link from "next/link";
 import { useRef, type MouseEvent } from "react";
 
@@ -13,8 +14,10 @@ const statusKey: Record<string, string> = {
   "Disponível": "available", "Reservado": "reserved", "Em rota": "on-route", "Retornando": "returning", "Turno pendente": "pending", "A caminho": "arriving",
 };
 
-export function CouriersPanel({ state, managementHref, onReviewShift, onMarkArrived, onMarkRouteArrived, pending, onPay, onDayClose, onOpenCourier, chat }: {
+export function CouriersPanel({ state, now, managementHref, onReviewShift, onMarkArrived, onMarkRouteArrived, pending, onPay, onDayClose, onOpenCourier, chat }: {
   state: DemoState; managementHref?: string;
+  /** Device time, for "Sem GPS · 5 min" (real data only: the demo never has it). */
+  now?: number;
   /** Real data: the name opens the courier card. */
   onOpenCourier?: (id: string, name: string) => void;
   /** Real data: the counter approves the shift of a courier who arrived. */
@@ -77,6 +80,7 @@ export function CouriersPanel({ state, managementHref, onReviewShift, onMarkArri
           [...available, ...rest].map((c) => {
             const position = available.findIndex((a) => a.id === c.id);
             const label = courierLabel(state, c);
+            const gpsOff = now === undefined ? null : courierLocationOff(state, c.id, now);
             return (
               // One line per courier, so 15 of them fit without much scrolling: queue position, name and
               // the status pill (the only colored part). Approving a shift adds a second line.
@@ -100,6 +104,12 @@ export function CouriersPanel({ state, managementHref, onReviewShift, onMarkArri
                     <span className="ops-courier-pill">{label}{position >= 0 && ` · ${c.availableMinutes} min`}</span>
                   </span>
                 </div>
+                {gpsOff && now !== undefined && (
+                  // On the street with the phone's location off: the store should call the courier.
+                  <span className="ops-courier-gps-off" title={`${c.name}: ${locationOffReasonText(gpsOff.reason)}`}>
+                    ! {locationOffLabel(gpsOff, now)}
+                  </span>
+                )}
                 {label === "Retornando" && onMarkRouteArrived && (
                   // On the way back the courier's GPS or swipe usually closes it; the counter covers a phone without location.
                   <span className="ops-shift-review">

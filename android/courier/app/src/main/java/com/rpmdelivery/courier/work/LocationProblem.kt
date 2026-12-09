@@ -58,3 +58,17 @@ fun locationReminderDue(problem: LocationProblem?, rung: LocationProblem?, lastR
 
 /** Two minutes: often enough that it is not missed, rare enough that it is not noise. */
 const val LOCATION_REMINDER_MS = 2 * 60_000L
+
+/** What the store was told about the location of a route: [problem] null means it works. */
+data class LocationReport(val routeId: String, val problem: LocationProblem?)
+
+/**
+ * What to tell the store now, or null when it already knows. Off the street ([routeId] null) nothing goes: the
+ * panel only shows routes on the street. The first time on each route it says so even when the location works,
+ * which clears an "off" left by an app that was closed before telling the store it came back.
+ */
+fun locationReportDue(routeId: String?, problem: LocationProblem?, told: LocationReport?): LocationReport? {
+    if (routeId == null) return null
+    val now = LocationReport(routeId, problem)
+    return now.takeIf { it != told }
+}

@@ -24,6 +24,8 @@ import com.rpmdelivery.courier.work.CourierWorkRepository
 import com.rpmdelivery.courier.work.LiveNudges
 import com.rpmdelivery.courier.work.LiveSignals
 import com.rpmdelivery.courier.work.LocationProblem
+import com.rpmdelivery.courier.work.LocationReport
+import com.rpmdelivery.courier.work.locationReportDue
 import com.rpmdelivery.courier.work.locationReminderDue
 import com.rpmdelivery.courier.work.LocationBuffer
 import com.rpmdelivery.courier.work.ShiftAlert
@@ -68,8 +70,12 @@ class ShiftService : Service() {
     private var trackingRoute: String? = null
     /** The route whose GPS Android refused (app in the background): the courier was told once to open the app. */
     private var locationOff: String? = null
-    /** On the street (ON_ROUTE or RETURNING): the only time the phone's location switch matters. */
-    private var onStreet = false
+    /** The route on the street (ON_ROUTE or RETURNING): the only time the phone's location switch matters. */
+    private var streetRoute: String? = null
+    private val onStreet get() = streetRoute != null
+    /** What the store last heard about the location ("Sem GPS" on its panel), and the call telling it. */
+    private var locationTold: LocationReport? = null
+    private var telling: Job? = null
     /** What is wrong with the location right now, on the street; null when it works or off the street. */
     private var problem: LocationProblem? = null
     /** The problem the phone last rang about, and when: it rings again every two minutes while it lasts. */
@@ -228,7 +234,7 @@ class ShiftService : Service() {
         if (route != null && trackingRoute != route.routeId) startTracking(route.routeId)
         if (route == null && trackingRoute != null) { send(); stopTracking() }
         if (route == null && locationOff != null) { locationOff = null; ShiftNotifications.cancelLocationOff(this) }
-        onStreet = route != null
+        streetRoute = route?.routeId
         checkLocation()
         send()
         if (route?.status == "ON_ROUTE") notifyCustomers(route.routeId)
@@ -299,6 +305,7 @@ class ShiftService : Service() {
      */
     private fun checkLocation() {
         problem = if (onStreet) LocationCheck.problem(this) else null
+        tellStore()
         val now = problem
         if (now == null) {
             if (problemRung != null) {
@@ -328,6 +335,26 @@ class ShiftService : Service() {
             if (provider !in manager.allProviders) continue
             try { manager.requestLocationUpdates(provider, POINT_MS, POINT_METERS, listener, Looper.getMainLooper()) }
             catch (_: IllegalArgumentException) { /* Not on this phone. */ }
+        }
+    }
+
+    /**
+     * The store sees "Sem GPS · 5 min" on its panel while the location is off on the street (the panel cannot
+     * tell it from the points: they only come after moving 10 m). Sent when it changes; a call that fails for
+     * the connection goes again on the next read (every 15 s on the route) or the next move of the switch.
+     */
+    private fun tellStore() {
+        val due = locationReportDue(streetRoute, problem, locationTold) ?: return
+        if (telling?.isActive == true) return
+        telling = scope.launch {
+            try {
+                repository.reportLocationState(due.routeId, due.problem)
+                locationTold = due
+            } catch (error: CancellationException) { throw error }
+            catch (error: WorkProblem) {
+                // Refused (route gone, server without the command yet): asking again would only fail again.
+                if (!error.network && error.code != WorkProblem.EXPIRED) locationTold = due
+            } catch (_: Exception) { /* Try again on the next read. */ }
         }
     }
 
@@ -436,7 +463,8 @@ class ShiftService : Service() {
         if (locationOff != null || problemRung != null) {
             locationOff = null; problemRung = null; ShiftNotifications.cancelLocationOff(this)
         }
-        onStreet = false; problem = null
+        streetRoute = null; problem = null
+        telling?.cancel(); telling = null; locationTold = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

@@ -3,6 +3,7 @@ import type { ConfirmedCoordinate } from "../route-optimization/types.ts";
 import type { OrderOrigin } from "./order-origin.ts";
 import type { OrderPayment } from "./payment.ts";
 import type { IfoodProgress } from "./ifood-progress.ts";
+import type { LocationOff } from "./location-off.ts";
 import { validAutomaticAssignment, type AssignmentProposal } from "./automatic-assignment.ts";
 import type { PlannedGroup, PlanningParameters } from "../route-planning/types.ts";
 import type { AlertReceipt, DeliveryStatus, DemoEvent, DemoIssue, IssueCommand } from "./issue-types.ts";
@@ -86,6 +87,8 @@ export type DemoState = {
   deliveredAt?: Record<string, number>;
   /** Real data: last GPS point of each route on the street (from the last 15 minutes). */
   routePositions?: Record<string, { latitude: number; longitude: number; recordedAt: number }>;
+  /** Real data: routes on the street whose courier's phone says the location is off (route id → since, why). */
+  locationOff?: Record<string, LocationOff>;
 };
 export type RouteOutcome = "DELIVERED" | "RETURNED" | "CANCELLED";
 export type NewOrder = Pick<

@@ -112,6 +112,22 @@ class SupabaseCourierWorkTest {
         } finally { auth.close() }
     }
 
+    @Test fun theLocationStateTravelsAsTheServerChecksIt() = runBlocking {
+        val gate = Mutex()
+        val (auth, work) = repositories(gate)
+        try {
+            auth.login("synthetic@example.invalid", "synthetic-pass")
+            // Like the GPS: it goes out even while a command holds the gate.
+            gate.lock()
+            try { withTimeout(5_000) { work.reportLocationState("route-1", LocationProblem.SWITCHED_OFF) } } finally { gate.unlock() }
+            val off = body("report_courier_location_state")
+            assertEquals(setOf("p_route_id", "p_problem"), off.keys)
+            assertEquals("SWITCHED_OFF", off["p_problem"]!!.jsonPrimitive.content)
+            work.reportLocationState("route-1", null)
+            assertEquals("back on travels as null", JsonNull, body("report_courier_location_state")["p_problem"])
+        } finally { auth.close() }
+    }
+
     @Test fun swipesCarryThePositionOnlyWhenThereIsOne() = runBlocking {
         val (auth, work) = repositories()
         try {

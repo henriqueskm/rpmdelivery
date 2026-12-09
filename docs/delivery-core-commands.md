@@ -540,3 +540,26 @@ O motoboy esquecia um item (o refrigerante, por exemplo) e só descobria depois 
 - Se o valor cobrado na porta precisa mudar, a loja conversa com o motoboy ou com o cliente pelo chat. A ocorrência não muda a cobrança, e o fechamento do dia não muda.
 
 **Erros:** `RPM_COURIER_REQUIRED`, `RPM_ROUTE_NOT_FOUND`, `RPM_DELIVERY_STATE`, `RPM_REQUEST_ID_REQUIRED`, `RPM_MISSING_ITEMS_FIELDS`, `RPM_MEMBER_REQUIRED`, `RPM_ISSUE_NOT_FOUND`, `RPM_ISSUE_CLOSED`.
+
+## Loja vê "Sem GPS" quando a localização do motoboy desliga na rota (migration 20261227120000)
+
+Desde o app 1.0.15 o motoboy é avisado quando a localização do celular desliga na rua. Agora a loja também vê.
+Contar "sem ponto há X min" daria alarme falso: o app só manda ponto depois de andar 10 m, então um motoboy
+parado na porta do cliente fica minutos sem mandar nada. Por isso o próprio app diz quando desligou e quando voltou.
+
+**Banco:** `routes.location_off_since` e `routes.location_off_reason` (`SWITCHED_OFF` ou `NO_PERMISSION`), as duas nulas
+quando a localização funciona. Migration só aditiva.
+
+| Comando | Regras |
+| --- | --- |
+| `report_courier_location_state(route, problem)` | Só o motoboy da rota. `problem` nulo = funcionando; `SWITCHED_OFF` = chave de localização do celular desligada; `NO_PERMISSION` = app sem permissão. Outro valor: `RPM_LOCATION_FIELDS`. A hora é a do servidor e fica a primeira enquanto continuar desligada. Com a rota fora da rua não muda nada e não dá erro. Só grava (e acorda o painel) quando muda. |
+
+**App (1.0.16):** o serviço do turno manda o estado a cada mudança da chave ou da permissão, e uma vez no começo de
+cada rota (limpa um "desligado" deixado por um app que foi fechado). Sem internet, tenta de novo na próxima leitura (15 s).
+
+**Painel:** o quadro traz `locationOff` (rotas na rua com a localização desligada). Depois de 1 minuto desligada
+(um liga e desliga sem querer não aparece), a fila de motoboys mostra "! Sem GPS · 5 min" na linha do motoboy e o
+cartão da rota em "Acompanhar rotas" diz "! Sem GPS · 5 min · localização do celular desligada. Loja e cliente não
+veem o motoboy no mapa."
+
+**Implantação:** primeiro a migration (o app 1.0.15 e o painel antigo continuam funcionando), depois o painel e o app 1.0.16.

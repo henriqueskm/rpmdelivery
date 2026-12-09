@@ -94,6 +94,22 @@ class LocationOffTest {
         assertTrue("a new reason rings at once", locationReminderDue(LocationProblem.NO_PERMISSION, LocationProblem.SWITCHED_OFF, 1_000, 2_000))
     }
 
+    /** 1.0.16: the store sees "Sem GPS · 5 min" on its panel. The app tells it on each change, and only then. */
+    @Test fun theStoreIsToldWhenTheLocationGoesOffAndComesBackOnlyOnChange() {
+        assertNull("off the street the store is never told", locationReportDue(null, LocationProblem.SWITCHED_OFF, null))
+        val working = LocationReport("route-1", null)
+        assertEquals("the first read of a route clears what a closed app may have left", working,
+            locationReportDue("route-1", null, null))
+        assertNull("nothing new: no call", locationReportDue("route-1", null, working))
+        val off = LocationReport("route-1", LocationProblem.SWITCHED_OFF)
+        assertEquals(off, locationReportDue("route-1", LocationProblem.SWITCHED_OFF, working))
+        assertNull(locationReportDue("route-1", LocationProblem.SWITCHED_OFF, off))
+        assertEquals("the permission goes too", LocationReport("route-1", LocationProblem.NO_PERMISSION),
+            locationReportDue("route-1", LocationProblem.NO_PERMISSION, off))
+        assertEquals("back on", working, locationReportDue("route-1", null, off))
+        assertEquals("a new route starts over", LocationReport("route-2", null), locationReportDue("route-2", null, working))
+    }
+
     @Test fun switchOffOnTheRouteShowsACardThatOpensTheSwitchAndGoesAwayWhenItIsOn() {
         allowed()
         shadowOf(locations).setLocationEnabled(false)

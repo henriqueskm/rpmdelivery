@@ -605,7 +605,7 @@ function OperationsWorkspace({
             className={`ops-panel ${activeTab === "couriers" ? "is-active" : ""}`}
             aria-labelledby="ops-tab-couriers"
           >
-            <CouriersPanel state={state} managementHref={courierManagementHref}
+            <CouriersPanel state={state} now={now} managementHref={courierManagementHref}
               onReviewShift={live ? reviewShift : undefined} onMarkArrived={live ? markArrived : undefined} onMarkRouteArrived={live ? markRouteArrived : undefined} pending={saving}
               onPay={live ? () => payMenu.current?.open() : undefined}
               onDayClose={live ? () => dayCloseMenu.current?.open() : undefined}
