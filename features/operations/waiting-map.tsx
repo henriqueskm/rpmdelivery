@@ -9,7 +9,8 @@ import { MAP_LOCALE } from "./routes-map";
 
 type Point = { latitude: number; longitude: number };
 type Pins = { store?: Point; orders: DemoOrder[]; selected: string[] };
-type Live = { map: MapboxMap; markers: Marker[]; fitted: boolean; make: (node: HTMLElement, p: Point) => Marker };
+/** [moved]: the store dragged or zoomed the map; from then on the view stays where the store left it. */
+type Live = { map: MapboxMap; markers: Marker[]; fitted: boolean; moved: boolean; make: (node: HTMLElement, p: Point) => Marker };
 
 const FIT = { padding: 48, maxZoom: 15 };
 /** The deadline colors move with the clock, not only with the board. */
@@ -46,11 +47,17 @@ function draw(current: Live | null, { store, orders, selected }: Pins, onToggle:
     ...orders.flatMap(order => order.location
       ? [current.make(pin(order, selected.indexOf(order.id), onToggle), order.location)] : []),
   ];
-  // Orders that arrive after an empty map: frame them once; afterwards the view stays where the store left it.
-  if (!current.fitted) {
-    const bounds = pointsBounds([...(store ? [store] : []), ...orders.flatMap(o => o.location ? [o.location] : [])]);
-    if (bounds && orders.some(o => o.location)) { current.map.fitBounds(bounds, { ...FIT, duration: 0 }); current.fitted = true; }
-  }
+  // Orders that arrive after an empty map: frame them once.
+  if (!current.fitted && orders.some(o => o.location)) current.fitted = frame(current, { store, orders, selected });
+}
+
+/** Every pin and the store in view, unless the store moved the map itself. */
+function frame(current: Live, { store, orders }: Pins) {
+  const points = [...(store ? [store] : []), ...orders.flatMap(o => o.location ? [o.location] : [])];
+  const bounds = pointsBounds(points);
+  if (!bounds || points.length < 2 || current.moved) return false;
+  current.map.fitBounds(bounds, { ...FIT, duration: 0 });
+  return true;
 }
 
 /**
@@ -90,8 +97,9 @@ export function WaitingMap({ store, orders, selected, onToggle }: Pins & { onTog
       let loaded = false;
       map.on("load", () => { loaded = true; });
       map.on("error", () => { if (!loaded) setFailed(true); });
+      map.on("movestart", event => { if (live.current && "originalEvent" in event && event.originalEvent) live.current.moved = true; });
       live.current = {
-        map, markers: [], fitted: o.some(order => order.location),
+        map, markers: [], fitted: o.some(order => order.location), moved: false,
         make: (node, p) => {
           const marker = new mapboxgl.Marker({ element: node }).setLngLat([p.longitude, p.latitude]).addTo(map);
           // Mapbox marks every marker as an image; a pin is a real button for the keyboard and screen readers.
@@ -100,8 +108,12 @@ export function WaitingMap({ store, orders, selected, onToggle }: Pins & { onTog
         },
       };
       draw(live.current, latest.current, id => toggle.current(id));
-      // The column can be hidden (phone tabs) or change size: the map follows its box.
-      resize = new ResizeObserver(() => live.current?.map.resize());
+      // The column can be hidden (phone tabs) or change size (the route's list below it): the map follows its box.
+      resize = new ResizeObserver(() => {
+        if (!live.current || !container.current?.clientHeight) return;
+        live.current.map.resize();
+        frame(live.current, latest.current);
+      });
       resize.observe(container.current);
     }).catch(() => { if (!cancelled) setFailed(true); });
     const recolor = window.setInterval(() => draw(live.current, latest.current, id => toggle.current(id)), RECOLOR_MS);
