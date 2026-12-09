@@ -163,7 +163,8 @@ fun SwipeToConfirm(
                 .background(if (busy && !confirmed) thumb.copy(alpha = 0.5f) else thumb),
             contentAlignment = Alignment.Center,
         ) {
-            if (confirmed) Text("✓", color = MaterialTheme.colorScheme.surface, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            if (confirmed) Icon(painterResource(R.drawable.check), contentDescription = null, tint = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.size(28.dp))
             else Icon(painterResource(R.drawable.swipe_arrow), contentDescription = null, tint = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.size(24.dp))
         }

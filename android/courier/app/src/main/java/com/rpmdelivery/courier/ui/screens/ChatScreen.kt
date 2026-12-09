@@ -326,9 +326,11 @@ private fun TickMark(tick: Tick) {
     when (tick) {
         Tick.Pending -> Icon(painterResource(R.drawable.schedule), contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-        Tick.Sent -> Text("✓", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Tick.Read -> Text("✓✓", fontSize = 13.sp, color = Green, fontWeight = FontWeight.Bold)
-        Tick.Failed -> Text("!", fontSize = 13.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+        Tick.Sent -> Icon(painterResource(R.drawable.check), contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+        Tick.Read -> Icon(painterResource(R.drawable.done_all), contentDescription = null, tint = Green, modifier = Modifier.size(16.dp))
+        Tick.Failed -> Icon(painterResource(R.drawable.priority), contentDescription = null,
+            tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(14.dp))
     }
 }
 

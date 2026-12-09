@@ -1427,7 +1427,7 @@ test("faltou item: a ocorrência chega na loja, que registra o reembolso", async
   await openPanel(page);
   const banner = page.getByRole("complementary", { name: "Faltou item no pedido #1051" });
   await expect(banner).toContainText("Ana: faltou 1x Guaraná Antarctica 2L. Ele entregou o resto e seguiu.");
-  await expect(page.getByRole("button", { name: "Ocorrências: 2 pendências" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "2 ocorrências para decidir" })).toBeVisible();
   await banner.screenshot({ path: test.info().outputPath("missing-items-banner.png") });
   await banner.getByRole("button", { name: "Resolver na Central" }).click();
 

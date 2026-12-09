@@ -188,15 +188,18 @@ fun CourierDrawer(
             Section.entries.forEach { section ->
                 NavigationDrawerItem(
                     label = { Text(section.label) },
+                    icon = { Icon(painterResource(section.icon()), contentDescription = null, modifier = Modifier.size(22.dp)) },
                     selected = section == current,
                     onClick = { onSelect(section) },
                     badge = if (section == Section.Stores && pendingStores > 0) ({ Text("$pendingStores aguardando") }) else null,
-                    colors = NavigationDrawerItemDefaults.colors(selectedContainerColor = SoftGreen, selectedTextColor = Green),
+                    colors = NavigationDrawerItemDefaults.colors(selectedContainerColor = SoftGreen, selectedTextColor = Green,
+                        selectedIconColor = Green),
                     modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 56.dp),
                 )
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             NavigationDrawerItem(label = { Text("Sair") }, selected = false, onClick = { if (!busy) confirmSignOut = true },
+                icon = { Icon(painterResource(R.drawable.logout), contentDescription = null, modifier = Modifier.size(22.dp)) },
                 modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 56.dp))
             Spacer(Modifier.heightIn(min = 16.dp))
             val uriHandler = LocalUriHandler.current
@@ -219,4 +222,14 @@ fun CourierDrawer(
         dismissButton = {
             TextButton(onClick = { confirmSignOut = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
         })
+}
+
+/** Each part of the menu with its symbol, so the courier finds it at a glance. */
+private fun Section.icon(): Int = when (this) {
+    Section.Home -> R.drawable.home
+    Section.Stores -> R.drawable.store
+    Section.Earnings -> R.drawable.wallet
+    Section.Profile -> R.drawable.person
+    Section.Alerts -> R.drawable.notifications
+    Section.Help -> R.drawable.help
 }

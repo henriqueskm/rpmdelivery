@@ -49,6 +49,7 @@ import "./operations-deadlines.css";
 import "./automatic.css";
 import "./issues.css";
 import "./chat.css";
+import "./operations-layout.css";
 
 /** The demo has no board to refresh (and never asks iFood). */
 const noRefresh = () => {};

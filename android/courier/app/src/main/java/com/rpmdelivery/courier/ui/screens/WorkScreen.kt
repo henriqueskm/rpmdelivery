@@ -430,8 +430,8 @@ private fun RouteSheetScreen(state: WorkState, route: CourierRoute, actions: Wor
                         }
                         // Its own target inside the row: a tap here opens Maps, not the list.
                         WholeRouteButton(route, actions)
-                        Text(if (open) "▾" else "▴", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 12.dp))
+                        Icon(painterResource(if (open) R.drawable.expand_more else R.drawable.expand_less), contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp).size(26.dp))
                     }
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -517,7 +517,8 @@ private fun EarningsPill(today: Today, open: Boolean, onOpen: () -> Unit) {
                 Text("+${reais(gain ?: 0)}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
                     modifier = Modifier.background(GreenFill, RoundedCornerShape(100.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
             }
-            Text(if (open) "▴" else "▾", fontSize = 14.sp)
+            Icon(painterResource(if (open) R.drawable.expand_less else R.drawable.expand_more), contentDescription = null,
+                modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -988,22 +989,23 @@ private fun ReadyChecks(withBubble: Boolean = false) {
     fun open(intent: Intent) { try { context.startActivity(intent) } catch (_: ActivityNotFoundException) { } }
     Card {
         Heading("Pronto para os avisos")
-        CheckRow("Notificações", "Toca quando você for o próximo e quando a rota for liberada.", notificationsOn) {
+        CheckRow("Notificações", "Toca quando você for o próximo e na liberação.", notificationsOn) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             else open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
         }
         // Couriers of other apps complain they don't know when they are being followed: say exactly when.
-        CheckRow("Localização", "Só no turno: na ida para a loja (fica no celular, para entrar na fila) e na rota " +
-            "(a loja e o próximo cliente veem você chegando). Na fila e fora do turno, não. " +
-            "Escolha \"Durante o uso do app\": não precisa \"o tempo todo\".", locationOn) {
+        CheckRow("Localização", "Só no turno: na ida para a loja e na rota.", locationOn,
+            more = "Na ida para a loja, a localização fica no celular, só para você entrar na fila. Na rota, a loja e o " +
+                "próximo cliente veem você chegando. Na fila e fora do turno, não. " +
+                "Escolha \"Durante o uso do app\": não precisa \"o tempo todo\".") {
             askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
-        CheckRow("Uso de bateria", "Sem restrição, o aviso chega com a tela apagada.", batteryFree,
+        CheckRow("Uso de bateria", "O aviso chega com a tela apagada.", batteryFree,
             on = "sem restrição", off = "restrito") { askBatteryExemption(context) }
         val wakeOn = remember(checks) { PickupWake.allowed(context) }
-        CheckRow("Abrir na liberação", "Quando a loja liberar a retirada, a tela acende e o app abre na rota.", wakeOn) {
+        CheckRow("Abrir na liberação", "A tela acende e o app abre na rota.", wakeOn) {
             PickupWake.settings(context)?.let(::open)
         }
         if (notificationsOn && locationOn && batteryFree && wakeOn)
@@ -1012,30 +1014,49 @@ private fun ReadyChecks(withBubble: Boolean = false) {
         if (withBubble) {
             val bubbleOn = remember(checks) { RouteBubble.allowed(context) }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            CheckRow("Sobrepor outros apps", "Opcional. Na rota, um botão redondo fica sobre o Maps e volta para o app com um toque. " +
-                "E se você estiver em outro app quando a retirada for liberada, o RpmDelivery abre sozinho." +
-                // Android blocks this switch for apps installed from a link ("configuração restrita").
-                if (bubbleOn) "" else "\nSe a chave estiver bloqueada: Configurações → Apps → RpmDelivery Motoboy → ⋮ → " +
-                    "\"Permitir configurações restritas\". Depois, volte e ligue.", bubbleOn) {
+            CheckRow("Sobrepor outros apps", "Opcional: um botão sobre o Maps volta para o app.", bubbleOn,
+                more = "Na rota, um botão redondo fica sobre o Maps e volta para o app com um toque. " +
+                    "E se você estiver em outro app quando a retirada for liberada, o RpmDelivery abre sozinho." +
+                    // Android blocks this switch for apps installed from a link ("configuração restrita").
+                    if (bubbleOn) "" else "\nSe a chave estiver bloqueada: Configurações → Apps → RpmDelivery Motoboy → ⋮ → " +
+                        "\"Permitir configurações restritas\". Depois, volte e ligue.") {
                 open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()))
             }
         }
     }
 }
 
+/**
+ * One line each, read at a glance: what it is, on or off, why in a few words. The long explanation,
+ * when there is one, waits behind "Saiba mais".
+ */
 @Composable
-private fun CheckRow(title: String, why: String, ok: Boolean, on: String = "ligado", off: String = "desligado", fix: () -> Unit) {
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(shape = CircleShape, color = if (ok) SoftGreen else SoftCoral, contentColor = if (ok) Green else Coral,
-            modifier = Modifier.size(28.dp)) {
-            Box(contentAlignment = Alignment.Center) { Text(if (ok) "✓" else "!", fontWeight = FontWeight.Bold) }
+private fun CheckRow(title: String, why: String, ok: Boolean, on: String = "ligado", off: String = "desligado",
+    more: String? = null, fix: () -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Column {
+        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(shape = CircleShape, color = if (ok) SoftGreen else SoftCoral, contentColor = if (ok) Green else Coral,
+                modifier = Modifier.size(28.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(painterResource(if (ok) R.drawable.check else R.drawable.priority), contentDescription = null,
+                        modifier = Modifier.size(if (ok) 18.dp else 16.dp))
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text("$title · ${if (ok) on else off}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (!ok) TextButton(onClick = fix, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ativar") }
         }
-        Column(Modifier.weight(1f)) {
-            Text("$title · ${if (ok) on else off}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        more?.let { text ->
+            if (open) Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 40.dp, top = 4.dp))
+            TextButton(onClick = { open = !open }, modifier = Modifier.padding(start = 28.dp).heightIn(min = 48.dp)) {
+                Text(if (open) "Mostrar menos" else "Saiba mais", style = MaterialTheme.typography.bodyMedium)
+            }
         }
-        if (!ok) TextButton(onClick = fix, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ativar") }
     }
 }
 
@@ -1134,7 +1155,7 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                         actions.navigate(mapQuery(route.store.latitude, route.store.longitude, address))
                     }
                 }
-                Text("Com a localização ligada, você entra na fila sozinho ao chegar na loja, na hora em que chegou. Sem localização, deslize abaixo.",
+                Text("Com a localização ligada, a chegada é registrada sozinha. Sem ela, deslize abaixo.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SwipeToConfirm("Deslize quando chegar na loja", busy, SoftCoral, Coral, Coral, busyLabel = "Registrando chegada…") { actions.arrive(route) }
                 Refusal(refusal)
@@ -1162,7 +1183,7 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                     StopFrame(done = if (leaving && next != null && ended != null && ended !in OPEN_STOP) ended else null,
                         name = next?.customerName.orEmpty()) {
                         if (next == null) {
-                            Text("A loja está decidindo o que fazer com a entrega que não deu certo. Se ela não decidir em 10 minutos, você volta com o pedido para a loja. A tela se atualiza sozinha.",
+                            Text("A loja está decidindo o que fazer com a entrega que não deu certo. Sem resposta em 10 minutos, volte com o pedido para a loja.",
                                 style = MaterialTheme.typography.bodyLarge)
                             Refusal(refusal)
                         } else if (failing) {
@@ -1252,7 +1273,8 @@ private fun StopDone(delivered: Boolean, name: String, modifier: Modifier) {
             Box(Modifier.size(76.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = pop.value.coerceIn(0f, 1f) }
                 .background(if (delivered) GreenFill else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
                 contentAlignment = Alignment.Center) {
-                Text(if (delivered) "✓" else "!", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+                Icon(painterResource(if (delivered) R.drawable.check else R.drawable.priority), contentDescription = null,
+                    tint = Color.White, modifier = Modifier.size(if (delivered) 44.dp else 36.dp))
             }
             Text(if (delivered) "Entregue" else "Ocorrência enviada", style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold, color = if (delivered) Green else MaterialTheme.colorScheme.onSurface)
@@ -1294,7 +1316,7 @@ private fun ArrivalNote(arrivedAt: String?) {
     Row(Modifier.fillMaxWidth().testTag("arrived-at-door").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (arrivedAt != null) {
-            Text("✓", color = Green, fontWeight = FontWeight.Bold)
+            Icon(painterResource(R.drawable.check), contentDescription = null, tint = Green, modifier = Modifier.size(20.dp))
             Text(listOfNotNull("Cliente avisado que você chegou", clockTime(arrivedAt)).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium, color = Green, fontWeight = FontWeight.SemiBold)
         } else {
