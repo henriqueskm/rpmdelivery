@@ -563,3 +563,14 @@ cartão da rota em "Acompanhar rotas" diz "! Sem GPS · 5 min · localização d
 veem o motoboy no mapa."
 
 **Implantação:** primeiro a migration (o app 1.0.15 e o painel antigo continuam funcionando), depois o painel e o app 1.0.16.
+
+## "Entregue" sem internet (app 1.0.16, sem migration)
+
+Garagem, subsolo ou rua sem sinal: antes o deslize "Entregue" dava "Sem conexão" e o motoboy tinha que deslizar de novo depois.
+
+- Sem resposta da internet, a entrega fica guardada no celular (preferências do app, fora do backup) com o mesmo `request_id` do deslize e a posição daquele momento. O app diz "Sem internet: a entrega ficou guardada no celular e vai sozinha quando o sinal voltar. Pode seguir.", mostra a parada como entregue e o próximo cliente na frente. Com tudo entregue, mostra a volta para a loja (a não ser que uma ocorrência ainda espere a loja). Uma faixa fica na tela: "1 entrega guardada no celular...".
+- Ela vai sozinha, na ordem do deslize, em cada leitura do app na tela e em cada leitura do serviço do turno (15 s na rota), então vai também com o celular no bolso. O mesmo `request_id` faz o servidor nunca registrar duas vezes, mesmo quando a primeira tentativa chegou e só a resposta se perdeu.
+- Longe do endereço (mais de 300 m, a mesma regra do servidor, medida no celular com o pino da parada), o motoboy confirma na hora, como com internet.
+- Recusada pelo servidor quando vai (a loja cancelou o pedido nesse meio tempo, a rota acabou): sai da fila e o app diz "A entrega de Helena Prado não foi registrada: ...". Outros erros (servidor fora, sessão vencida) mantêm a entrega para a próxima tentativa.
+- Não vale para parada com código de entrega do iFood, que precisa do iFood na hora.
+- Limite: o horário registrado é o de quando a entrega chega ao servidor, não o do deslize.

@@ -21,13 +21,14 @@ class WorkControllerTest {
         val route = work.state.value.home!!.route!!
         val next = route.next!!
 
+        // The answer is lost: since 1.0.16 the delivery waits on the phone and goes again by itself.
         fake.failOnce("complete_delivery:d-1", WorkProblem.network())
-        work.completeDelivery(route, next); advanceUntilIdle()
-        assertEquals(WorkProblem.network().safeMessage, work.state.value.message)
         work.completeDelivery(route, next); advanceUntilIdle()
         assertEquals(2, fake.requestIds.size)
         assertEquals("the retry must carry the first request id", fake.requestIds[0], fake.requestIds[1])
-        assertEquals("Entrega concluída.", work.state.value.notice)
+        assertEquals(PENDING_SENT, work.state.value.notice)
+        assertNull(work.state.value.message)
+        assertEquals(0, work.state.value.pendingDeliveries)
         assertEquals("d-2", work.state.value.home!!.route!!.nextDeliveryId)
     }
 

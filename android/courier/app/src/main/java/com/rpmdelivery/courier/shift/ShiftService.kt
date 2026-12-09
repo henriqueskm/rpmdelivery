@@ -60,6 +60,7 @@ import kotlinx.coroutines.launch
 class ShiftService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var repository: CourierWorkRepository
+    private lateinit var outbox: com.rpmdelivery.courier.work.DeliveryOutbox
     private val buffer = LocationBuffer()
     /** The last route reading, for the speed when the GPS does not give one. */
     private var lastFix: Location? = null
@@ -154,6 +155,7 @@ class ShiftService : Service() {
     override fun onCreate() {
         super.onCreate()
         repository = CourierGraph.get(this).work
+        outbox = CourierGraph.get(this).outbox
         ShiftNotifications.createChannels(this)
         // The courier turns the location switch off (or on) with the app in the pocket: react at once,
         // not at the next read.
@@ -189,6 +191,8 @@ class ShiftService : Service() {
     }
 
     private suspend fun tick() {
+        // "Entregue" swiped with no signal: with the phone in the pocket it still goes as soon as the internet is back.
+        if (outbox.pending.value.isNotEmpty()) outbox.flush(repository).forEach { notifyCustomers(it, rightAway = true) }
         val home = try {
             val read = repository.home()
             // Phone in the pocket while the store decides the last occurrence: past its deadline the
@@ -246,9 +250,9 @@ class ShiftService : Service() {
      * the server; the dispatch sends it (and anything else waiting). At most every 30 s, off the loop:
      * a slow or missing function never delays the next GPS batch.
      */
-    private fun notifyCustomers(routeId: String) {
+    private fun notifyCustomers(routeId: String, rightAway: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (dispatch?.isActive == true || now - lastDispatch < DISPATCH_MS) return
+        if (dispatch?.isActive == true || (!rightAway && now - lastDispatch < DISPATCH_MS)) return
         lastDispatch = now
         dispatch = scope.launch {
             try { repository.notifyCustomers(routeId) }
