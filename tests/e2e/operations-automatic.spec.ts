@@ -6,7 +6,11 @@ async function open(page:Page,scenario="opt-urgent",capacity="4",manualSelection
   await page.clock.setFixedTime(epoch);
   await page.goto(`/preview/operacao?scenario=${scenario}`);
   for(const reference of manualSelection)await page.getByRole("checkbox",{name:`Selecionar pedido ${reference}`,exact:true}).check();
-  await page.getByRole("button",{name:"Montagem automática",exact:true}).click();
+  // Phones and tablets: the trigger lives in the Montagem tab (the top keeps only "Novo pedido").
+  const trigger=page.getByRole("button",{name:"Montagem automática",exact:true});
+  await page.locator(".ops-workspace").waitFor();
+  if(!(await trigger.isVisible()))await page.getByRole("tab",{name:/^Montagem/}).click();
+  await trigger.click();
   await expect(dialog(page)).toBeVisible();
   await dialog(page).getByLabel("Entregas por rota",{exact:true}).selectOption(capacity);
 }

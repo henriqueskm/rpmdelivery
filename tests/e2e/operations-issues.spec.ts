@@ -47,7 +47,7 @@ test("falha obrigatória, aviso dispensável, nova tentativa, entregas individua
   await expect(page.locator(".ops-new-issue")).toBeInViewport();
   await page.getByRole("button",{name:"Fechar aviso sem resolver ocorrências"}).click();
   await expect(page.getByRole("heading",{name:"Nova ocorrência de entrega"})).toHaveCount(0);
-  await page.getByRole("button",{name:"Ocorrências: 1 pendência",exact:true}).click();
+  await page.getByRole("button",{name:"1 ocorrência para decidir",exact:true}).click();
   await expect(center(page)).toContainText("Outro motivo");await expect(center(page)).toContainText("Portão lateral fechado");
   await center(page).getByRole("button",{name:"Tentar novamente"}).press("Enter");
   await expect(center(page).getByRole("tabpanel")).toContainText("Nenhuma ocorrência pendente");
@@ -72,7 +72,7 @@ test("falha obrigatória, aviso dispensável, nova tentativa, entregas individua
 });
 test("retorno e cancelamento pela loja encerram ocorrência; pedido cancelado continua visível",async({page})=>{
   for(const cancel of [false,true]){
-    await open(page,"issues-client");await page.getByRole("button",{name:"Ocorrências: 1 pendência",exact:true}).click();
+    await open(page,"issues-client");await page.getByRole("button",{name:"1 ocorrência para decidir",exact:true}).click();
     if(cancel){await center(page).getByText("Detalhes e histórico",{exact:true}).click();await center(page).getByRole("button",{name:"Cancelar entrega",exact:true}).click();await center(page).getByRole("button",{name:"Confirmar cancelamento"}).click();}
     else await center(page).getByRole("button",{name:"Retornar pedido à loja"}).click();
     await expect(center(page).getByRole("tabpanel")).toContainText("Nenhuma ocorrência pendente");await page.keyboard.press("Escape");await courier(page);
@@ -85,14 +85,14 @@ test("timeout compartilhado e fim das demais entregas não prendem motoboy",asyn
   await page.clock.install({time:new Date(epoch-60_000)});await page.clock.pauseAt(new Date(epoch));
   await open(page,"issues-client");
   await page.clock.fastForward(8*60_000);
-  await page.getByRole("button",{name:"Ocorrências: sem pendências"}).click();
+  await page.getByRole("button",{name:"Sem ocorrências"}).click();
   await center(page).getByRole("tab",{name:"Histórico (1)"}).click();await expect(center(page)).toContainText("Prazo de resposta encerrado");
   await page.keyboard.press("Escape");await courier(page);await driver(page).getByRole("button",{name:"Entregue",exact:true}).click();
   await expect(driver(page)).toContainText("Retornando");await page.keyboard.press("Escape");
   await open(page,"issues-last");await courier(page);await driver(page).getByRole("button",{name:"Entregue",exact:true}).click();
   await expect(driver(page)).toContainText("Retornando");await expect(driver(page)).toContainText("Retornar pedido à loja");await page.keyboard.press("Escape");
   await leaveRoutes(page);
-  await page.getByRole("button",{name:"Ocorrências: sem pendências"}).click();await center(page).getByRole("tab",{name:"Histórico (1)"}).click();
+  await page.getByRole("button",{name:"Sem ocorrências"}).click();await center(page).getByRole("tab",{name:"Histórico (1)"}).click();
   await expect(center(page)).toContainText("Demais entregas encerradas");
 });
 test("som exige opt-in, agrupa simultâneas e não repete em relógio, reabertura ou histórico",async({page})=>{
@@ -120,7 +120,7 @@ test("som exige opt-in, agrupa simultâneas e não repete em relógio, reabertur
   await expect(page.getByRole("heading",{name:"3 novas ocorrências"})).toBeVisible();await page.clock.runFor(250);
   expect(await counters()).toEqual([2,1]);await page.clock.runFor(5000);expect(await counters()).toEqual([2,1]);
   await page.getByRole("button",{name:"Fechar aviso sem resolver ocorrências"}).click();
-  await page.getByRole("button",{name:"Ocorrências: 3 pendências",exact:true}).click();await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"3 ocorrências para decidir",exact:true}).click();await page.keyboard.press("Escape");
   await page.clock.runFor(1000);expect(await counters()).toEqual([2,1]);
   await page.getByRole("button",{name:"Silenciar alertas"}).click();await page.getByRole("button",{name:"Simular nova ocorrência"}).click();await page.clock.runFor(500);
   expect(await counters()).toEqual([2,1]);await page.reload();await expect(page.getByRole("button",{name:"Ativar som de alertas"})).toHaveAttribute("aria-pressed","false");
@@ -140,7 +140,7 @@ test("áudio bloqueado ou indisponível mantém opt-in desligado e alertas visua
 test("rechecagem P2: contraste, contexto antes da decisão, próxima entrega fixa e reabertura nas pendências",async({page})=>{
   for(const width of [320,375,390,1280,1440]){
     await page.setViewportSize({width,height:844});await open(page,"issues-long");
-    await page.getByRole("button",{name:/^Ocorrências:/}).click();
+    await page.getByRole("button",{name:/ocorrências? para decidir$/}).click();
     const selected=center(page).getByRole("tab",{name:"Pendentes (1)"});await selected.hover();
     await expect(selected).toHaveCSS("background-color","rgb(32, 49, 44)");await expect(selected).toHaveCSS("color","rgb(255, 255, 255)");
     const card=center(page).getByRole("article",{name:"Ocorrência do pedido 1039",exact:true});
@@ -171,7 +171,7 @@ for(const width of [320,375,390,1280,1440])test(`alerta, foco, textos longos, to
   await expect(route(page)).toBeFocused();await expect(route(page)).toHaveClass(/is-highlighted/);
   await expect(route(page)).toBeInViewport();
   await leaveRoutes(page);
-  await page.getByRole("button",{name:/^Ocorrências:/}).click();
+  await page.getByRole("button",{name:/ocorrências? para decidir$/}).click();
   await center(page).getByText("Detalhes e histórico",{exact:true}).first().click();await expect(center(page)).toContainText("Alergia alimentar: conferir etiqueta");
   await expect(center(page)).toContainText("Entrada pela portaria de visitantes");
   const sizes=await center(page).locator("button:visible").evaluateAll(els=>els.map(el=>el.getBoundingClientRect()));
@@ -185,6 +185,6 @@ for(const width of [320,375,390,1280,1440])test(`alerta, foco, textos longos, to
 test("pico de 1.000 pedidos permanece navegável; cenário vazio sem aviso ou pendência",async({page})=>{
   await open(page,"issues-busy");await expect(page.locator(".ops-order")).toHaveCount(20);
   await page.getByRole("button",{name:"Simular nova ocorrência"}).click();await expect(page.getByRole("heading",{name:"Nova ocorrência de entrega"})).toBeVisible();
-  await page.getByRole("button",{name:/^Ocorrências:/}).click();await expect(center(page)).toContainText("Cliente não localizado");await page.keyboard.press("Escape");
-  await open(page,"empty");await expect(page.getByRole("button",{name:"Ocorrências: sem pendências"})).toBeVisible();await expect(page.locator(".ops-new-issue")).toHaveCount(0);
+  await page.getByRole("button",{name:/ocorrências? para decidir$/}).click();await expect(center(page)).toContainText("Cliente não localizado");await page.keyboard.press("Escape");
+  await open(page,"empty");await expect(page.getByRole("button",{name:"Sem ocorrências"})).toBeVisible();await expect(page.locator(".ops-new-issue")).toHaveCount(0);
 });

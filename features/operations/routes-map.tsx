@@ -10,7 +10,7 @@ export type MapStop = { id: string; reference: string; latitude: number; longitu
 type Point = { latitude: number; longitude: number };
 
 const FIT = { padding: 56, maxZoom: 15 };
-const MAP_LOCALE = {
+export const MAP_LOCALE = {
   "Map.Title": "Mapa",
   "NavigationControl.ZoomIn": "Aproximar",
   "NavigationControl.ZoomOut": "Afastar",

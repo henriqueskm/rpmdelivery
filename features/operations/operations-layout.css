@@ -1,0 +1,149 @@
+/*
+ * Visual pass of 2026-12 (loaded last, so it wins over the older layers):
+ * one-line banners, the deadline as a colored tag with late rows marked at the edge,
+ * a top line that never cuts or wraps on 1280-1440 px notebooks, and a shorter top on phones.
+ */
+
+/* Short labels exist for phones only; the long one stays for screen readers there. */
+.ops-label-short { display: none; }
+
+/* ---------- Banners: one line each, the column below keeps its room ---------- */
+.ops-release-alert,
+.ops-free-alert {
+  gap: 6px 12px;
+  padding: 6px 8px 6px 12px;
+  margin-bottom: 8px;
+}
+.ops-release-alert-icon { flex-basis: 24px; height: 24px; font-size: 13px; }
+.ops-release-alert p,
+.ops-free-alert p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+.ops-release-alert strong,
+.ops-free-alert strong { font-size: 14px; }
+.operations .ops-release-alert-open,
+.operations .ops-free-alert-open,
+.operations .ops-free-alert .ops-link-button {
+  min-height: 36px;
+  padding: 4px 14px;
+  font-size: 13px;
+}
+.ops-printer-alert-icon svg { width: 20px; height: 20px; }
+
+/* ---------- Deadline: the time as a colored tag; late rows marked at the edge ---------- */
+.ops-order-deadline .ops-deadline strong {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--deadline-color, #647068) 11%, white);
+  white-space: nowrap;
+}
+.ops-order-deadline .ops-deadline-track { height: 4px; }
+.ops-order[data-urgency="late"] {
+  background: #fdf0ec;
+  box-shadow: inset 4px 0 #b43524;
+}
+.ops-order[data-urgency="critical"] { box-shadow: inset 4px 0 #d9705a; }
+.ops-order[data-urgency="late"] .ops-deadline strong { background: #b43524; color: #fff; }
+.ops-order.is-selected[data-urgency] { background: #f9f1e9; }
+@media (hover: hover) and (pointer: fine) {
+  .ops-order[data-urgency="late"]:hover { background: #fae6df; }
+}
+/* Demo only: the deadline editor is a clock beside the row, not a loose word "Prazo". */
+.operations .ops-order-edit-promise { color: #647068; }
+.operations .ops-order-edit-promise svg { width: 19px; height: 19px; }
+
+/* ---------- Notebooks (1100-1439 px): nothing cut, nothing on two lines ---------- */
+.ops-alert-toolbar button,
+.operations .ops-header-actions button,
+.operations .ops-automatic-trigger,
+.operations .ops-expand { white-space: nowrap; }
+.ops-builder-heading h2 { white-space: nowrap; min-width: 0; }
+@media (min-width: 1100px) and (max-width: 1439px) {
+  /* The page is the dispatch center already; the label only crowded the line. */
+  .ops-header-section { display: none; }
+  .ops-header { gap: 14px; padding-inline: 20px; }
+  .ops-alert-toolbar { gap: 6px; }
+  .ops-alert-toolbar button { padding: 6px 10px; }
+}
+/* A narrow middle column: the heading's buttons shrink before the title wraps. */
+@container (max-width: 400px) {
+  .ops-builder-heading { gap: 6px; }
+  .ops-builder-heading h2 { font-size: 14px; }
+  .ops-builder-heading h2 svg { display: none; }
+  .operations .ops-builder-heading .ops-automatic-trigger,
+  .operations .ops-builder-heading .ops-expand { padding: 4px 8px; }
+}
+
+/* ---------- Phones and tablets: a shorter top ---------- */
+@media (max-width: 1099px) {
+  /* Short names keep the four buttons on one line. */
+  .ops-label-short { display: inline; }
+  .ops-label-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ops-alert-toolbar button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* "Sugerir rotas" (or "Montagem automática") moves into the Montagem tab, where routes are built. */
+  .operations .ops-automatic-trigger { display: inline-flex; align-items: center; min-height: 40px; }
+  .ops-page-actions-compact > button:not(.ops-primary) { display: none; }
+  /* "Novo pedido" floats at the bottom corner, always one tap away, and takes no line at the top. */
+  .ops-page-actions-compact { display: block; height: 0; margin: 0; }
+  .operations .ops-page-actions-compact .ops-primary {
+    position: fixed;
+    z-index: 20;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    min-height: 52px;
+    padding: 8px 20px;
+    border-radius: 999px;
+    font-size: 15px;
+    box-shadow: 0 6px 18px rgb(29 44 36 / 0.28);
+  }
+  /* The last rows scroll clear of the floating button. */
+  .ops-panel-scroll { padding-bottom: 72px; }
+  .ops-mobile-tabs { margin: 8px 0; }
+}
+@media print {
+  .operations .ops-page-actions-compact .ops-primary { display: none; }
+}
+/* The top lost a line on phones and tablets: the columns get that height back. */
+@media (max-width: 1099px) {
+  .ops-panel { height: clamp(440px, calc(100dvh - 315px), 720px); }
+  .ops-body:has(.ops-release-alert) .ops-panel { height: clamp(400px, calc(100dvh - 352px), 720px); }
+}
+@media (max-width: 600px) {
+  .ops-panel { height: clamp(400px, calc(100dvh - 295px), 720px); }
+}
+
+/* ---------- "Montagem de rota" with real data: the waiting orders on a map ---------- */
+.ops-waiting-map { flex: 1 1 auto; min-height: 200px; margin: 0; padding: 8px 12px 6px; display: flex; flex-direction: column; gap: 6px; }
+.ops-waiting-map-canvas { flex: 1; min-height: 160px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+.ops-waiting-map .ops-routes-map-off { flex: 1; }
+.ops-waiting-map figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 11px; color: #536258; }
+.ops-waiting-map-hint { margin-left: auto; }
+.ops-map-tone::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 3px; vertical-align: -1px; background: var(--tone); }
+.ops-waiting-map [data-tone="green"] { --tone: #277347; }
+.ops-waiting-map [data-tone="orange"] { --tone: #9b6500; }
+.ops-waiting-map [data-tone="late"] { --tone: #b43524; }
+.operations .ops-map-pin {
+  min-height: 0; min-width: 44px; padding: 4px 7px; border: 2px solid #fff; border-radius: 6px;
+  background: var(--tone, #277347); color: #fff; font: 700 11px/1.1 system-ui, sans-serif; white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(29 44 36 / 0.35); cursor: pointer;
+}
+.operations .ops-map-pin[data-selected="true"] { background: #bd401b; outline: 3px solid #f6c9b8; outline-offset: 0; z-index: 2; }
+@media (hover: hover) and (pointer: fine) {
+  .operations .ops-map-pin:not([data-selected="true"]):hover { background: var(--tone, #277347); filter: brightness(1.12); }
+}
+/* The sequence shares the column with the map: it takes what it needs, up to half. */
+.ops-panel-scroll[data-with-map] { flex: 0 1 auto; max-height: 50%; border-top: 1px solid var(--line); }
+.ops-panel-scroll[data-with-map]:empty { display: none; }
+
+/* "Atribuir rota" off: gray, not a faded coral that looks clickable. */
+.operations .ops-assign-buttons .ops-primary:disabled { background: #e6e9e3; border-color: #d3d8cf; color: #6c776f; opacity: 1; }

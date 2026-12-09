@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
-import { availableCouriers, plural, type DemoState } from "./model";
+import { availableCouriers, editableOrders, plural, type DemoState } from "./model";
+import { WaitingMap } from "./waiting-map";
 import { Badge, Empty, Icon, RouteBadge } from "./ui";
 
 type BuilderProps = {
@@ -96,6 +97,8 @@ function BuilderContent({
   expandButton?: RefObject<HTMLButtonElement | null>;
 }) {
   const courierInputId = useId();
+  // Real data, in the column (not in "Conferir"): the waiting orders on a map, a click puts one in the route.
+  const withMap = !!live && !onClose;
   const editing = state.routes.find((r) => r.id === editingId);
   const couriers = editing
     ? state.couriers.filter((c) => c.id === editing.courierId)
@@ -140,12 +143,15 @@ function BuilderContent({
           Sugerir sequência
         </button>}
       </div>
+      {withMap && <WaitingMap store={state.restaurantLocation} orders={editableOrders(state, editingId)} selected={selected}
+        onToggle={id => onSelect(selected.includes(id) ? selected.filter(other => other !== id) : [...selected, id])} />}
       <div
         className="ops-panel-scroll"
+        data-with-map={withMap || undefined}
         tabIndex={0}
         aria-label="Sequência planejada"
       >
-        {!selected.length ? (
+        {!selected.length ? withMap ? null : (
           <Empty title="Monte a próxima saída">
             Selecione pedidos na área Pedidos. A sequência pode ser ajustada
             antes do início.

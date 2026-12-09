@@ -4,6 +4,7 @@ import { SendTrackingWhatsApp } from "./send-tracking-whatsapp";
 import { editableOrders, normalized, plural, type DemoState } from "./model";
 import { Badge, Empty, Icon } from "./ui";
 import { DeadlineText } from "./deadline-view";
+import { deadlineInfo } from "./deadlines";
 import { originLabel, originTitle } from "./order-origin";
 import { formatMoney, paymentText } from "./payment";
 import { OrderCardDialog, OrderHoverCard } from "./order-card";
@@ -154,6 +155,8 @@ export function OrdersPanel({
           visible.map((o) => (
             <div
               className={`ops-order ${selected.includes(o.id) ? "is-selected" : ""} ${restaurantName ? "has-whatsapp" : ""}`}
+              // Late or about to be: a red edge on the row, so it stands out in a long list (not only its text).
+              data-urgency={urgency(deadlineInfo(o, now))}
               key={o.id}
               onPointerEnter={event => hover.enter(o.id, event)}
               onPointerLeave={hover.leave}
@@ -195,7 +198,7 @@ export function OrdersPanel({
                   </span>
                 </span>
               </label>
-              {onDeadline && <button className="ops-order-edit-promise" aria-label={`Editar prazo do pedido ${o.reference}`} title="Editar horário original e prazo prometido" onClick={() => onDeadline(o.id)}>Prazo</button>}
+              {onDeadline && <button className="ops-order-edit-promise" aria-label={`Editar prazo do pedido ${o.reference}`} title="Editar horário original e prazo prometido" onClick={() => onDeadline(o.id)}><Icon name="clock" /></button>}
               {/* Real data: see the whole order, edit, the customer's tracking link, cancel. The demo keeps
                   "Prazo" in this place (its card still opens with the mouse). */}
               {/* Real data: the tracking link from the store's own WhatsApp, one tap, always in sight. */}
@@ -257,4 +260,9 @@ export function OrdersPanel({
       )}
     </>
   );
+}
+
+/** "late" past the deadline, "critical" in its last minutes; nothing otherwise. */
+function urgency(info: ReturnType<typeof deadlineInfo>) {
+  return info.status === "overdue" ? "late" : info.tone === "red" ? "critical" : undefined;
 }

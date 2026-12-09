@@ -23,7 +23,7 @@ function board() {
     orders: [
       order("d-1", "2001", "Helena Prado", "DELIVERED"),
       order("d-2", "2002", "Igor Nunes", "NEXT", { latitude: -23.0048, longitude: -46.8371 }),
-      order("d-3", "2003", "Júlia Reis", "WAITING"),
+      order("d-3", "2003", "Júlia Reis", "WAITING", { latitude: -23.0071, longitude: -46.8402 }),
     ],
     routeOutcomes: [{ routeId: "r-1", deliveryId: "d-1", outcome: "DELIVERED", at: "2026-11-21T13:25:00Z" }],
     routePositions: [{ routeId: "r-1", latitude: -23.0052, longitude: -46.8380, recordedAt: minutesAgo(1) }],
@@ -64,6 +64,24 @@ test("acompanhar rotas: mini mapa com loja, motoboy e próxima entrega; horário
   await page.keyboard.press("Escape");
   await expect(tracker).toBeHidden();
   await expect(page.locator(".ops-routes-map-canvas")).toHaveCount(0);
+});
+
+test("montagem de rota: pedidos aguardando no mapa, clique no pino põe e tira da rota", async ({ page }) => {
+  await openPanel(page);
+  const tab = page.getByRole("tab", { name: /^Montagem/ });
+  if (await tab.isVisible()) await tab.click();
+  const map = page.getByRole("region", { name: "Mapa com 1 pedido aguardando" });
+  await expect(map).toBeVisible();
+  await expect(map.locator(".ops-map-marker-store")).toHaveText("Loja");
+  const pin = map.getByRole("button", { name: /^Pedido 2003, Centro, .*Pôr na rota$/ });
+  await expect(pin).toHaveText("#2003");
+  await pin.click();
+  await expect(page.locator(".ops-sequence")).toContainText("#2003 · Júlia Reis");
+  const chosen = map.getByRole("button", { name: /^Pedido 2003, .*1ª entrega da rota\. Tirar da rota$/ });
+  await expect(chosen).toHaveText("1 · #2003");
+  await chosen.click();
+  await expect(page.locator(".ops-sequence")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Atribuir rota" })).toBeDisabled();
 });
 
 test("enviar o link pelo WhatsApp da loja: botão à vista no pedido e na tela de rotas, com ✓ depois", async ({ page, context, baseURL }) => {
