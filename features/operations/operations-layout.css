@@ -121,3 +121,29 @@
 @media (max-width: 600px) {
   .ops-panel { height: clamp(400px, calc(100dvh - 295px), 720px); }
 }
+
+/* ---------- "Montagem de rota" with real data: the waiting orders on a map ---------- */
+.ops-waiting-map { flex: 1 1 auto; min-height: 200px; margin: 0; padding: 8px 12px 6px; display: flex; flex-direction: column; gap: 6px; }
+.ops-waiting-map-canvas { flex: 1; min-height: 160px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+.ops-waiting-map .ops-routes-map-off { flex: 1; }
+.ops-waiting-map figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 11px; color: #536258; }
+.ops-waiting-map-hint { margin-left: auto; }
+.ops-map-tone::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 3px; vertical-align: -1px; background: var(--tone); }
+.ops-waiting-map [data-tone="green"] { --tone: #277347; }
+.ops-waiting-map [data-tone="orange"] { --tone: #9b6500; }
+.ops-waiting-map [data-tone="late"] { --tone: #b43524; }
+.operations .ops-map-pin {
+  min-height: 0; min-width: 44px; padding: 4px 7px; border: 2px solid #fff; border-radius: 6px;
+  background: var(--tone, #277347); color: #fff; font: 700 11px/1.1 system-ui, sans-serif; white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(29 44 36 / 0.35); cursor: pointer;
+}
+.operations .ops-map-pin[data-selected="true"] { background: #bd401b; outline: 3px solid #f6c9b8; outline-offset: 0; z-index: 2; }
+@media (hover: hover) and (pointer: fine) {
+  .operations .ops-map-pin:not([data-selected="true"]):hover { background: var(--tone, #277347); filter: brightness(1.12); }
+}
+/* The sequence shares the column with the map: it takes what it needs, up to half. */
+.ops-panel-scroll[data-with-map] { flex: 0 1 auto; max-height: 50%; border-top: 1px solid var(--line); }
+.ops-panel-scroll[data-with-map]:empty { display: none; }
+
+/* "Atribuir rota" off: gray, not a faded coral that looks clickable. */
+.operations .ops-assign-buttons .ops-primary:disabled { background: #e6e9e3; border-color: #d3d8cf; color: #6c776f; opacity: 1; }
