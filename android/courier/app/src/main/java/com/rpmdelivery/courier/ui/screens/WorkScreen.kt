@@ -431,8 +431,9 @@ private fun RouteSheetScreen(state: WorkState, route: CourierRoute, actions: Wor
                         // Its own target inside the row: a tap here opens Maps, not the list.
                         WholeRouteButton(route, actions)
                         Icon(painterResource(if (open) R.drawable.expand_more else R.drawable.expand_less), contentDescription = null,
-                            // No wider than the old "▾": "Entregas da rota" keeps one line at 360 dp with large text.
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+                            // Narrower than the old "▾" (18 dp in all): "Entregas da rota" keeps one line at 360 dp with large text.
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 6.dp).size(width = 12.dp, height = 8.dp))
                     }
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -519,7 +520,7 @@ private fun EarningsPill(today: Today, open: Boolean, onOpen: () -> Unit) {
                     modifier = Modifier.background(GreenFill, RoundedCornerShape(100.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
             }
             Icon(painterResource(if (open) R.drawable.expand_less else R.drawable.expand_more), contentDescription = null,
-                modifier = Modifier.size(20.dp))
+                modifier = Modifier.padding(horizontal = 5.dp).size(width = 10.dp, height = 7.dp))
         }
     }
 }

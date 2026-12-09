@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Material chevron cropped to its own 12x8 bounds, so a small slot shows a full-size arrow. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#203329" android:pathData="M12,8l-6,6 1.41,1.41L12,10.83l4.59,4.58L18,14z" />
+    android:width="12dp" android:height="8dp" android:viewportWidth="12" android:viewportHeight="8">
+    <group android:translateX="-6" android:translateY="-8">
+        <path android:fillColor="#203329" android:pathData="M12,8l-6,6 1.41,1.41L12,10.83l4.59,4.58L18,14z" />
+    </group>
 </vector>
