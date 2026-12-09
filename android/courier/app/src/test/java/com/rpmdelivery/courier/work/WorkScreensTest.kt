@@ -233,7 +233,7 @@ class WorkScreensTest {
         compose.onNodeWithText("Pessoa sintética").assertIsDisplayed()
         compose.onNodeWithText("Honda CG 160 Fan · ABC1D23").assertIsDisplayed()
         compose.onNodeWithText("Em turno · Cozinha da Vila").assertIsDisplayed()
-        compose.onNodeWithText("1 aguardando").assertIsDisplayed()
+        compose.onNodeWithContentDescription("1 aguardando").assertIsDisplayed()
         captureEvidence(compose, "work-13-menu-390")
 
         pick("Estabelecimentos")

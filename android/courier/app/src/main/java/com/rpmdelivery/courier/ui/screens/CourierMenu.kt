@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.rpmdelivery.courier.R
 import androidx.compose.ui.unit.IntOffset
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import com.rpmdelivery.courier.BuildConfig
 import com.rpmdelivery.courier.auth.CourierRegistration
 import com.rpmdelivery.courier.ui.components.BrandMark
+import com.rpmdelivery.courier.ui.theme.CoralFill
 import com.rpmdelivery.courier.ui.theme.Green
 import com.rpmdelivery.courier.ui.theme.SoftGreen
 import com.rpmdelivery.courier.work.Section
@@ -191,7 +193,12 @@ fun CourierDrawer(
                     icon = { Icon(painterResource(section.icon()), contentDescription = null, modifier = Modifier.size(22.dp)) },
                     selected = section == current,
                     onClick = { onSelect(section) },
-                    badge = if (section == Section.Stores && pendingStores > 0) ({ Text("$pendingStores aguardando") }) else null,
+                    // A count in a pill, read out whole: "Estabelecimentos" keeps one line beside its icon.
+                    badge = if (section == Section.Stores && pendingStores > 0) ({
+                        Text("$pendingStores", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White,
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = "$pendingStores aguardando" }
+                                .background(CoralFill, RoundedCornerShape(100.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+                    }) else null,
                     colors = NavigationDrawerItemDefaults.colors(selectedContainerColor = SoftGreen, selectedTextColor = Green,
                         selectedIconColor = Green),
                     modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 56.dp),
