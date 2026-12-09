@@ -755,9 +755,9 @@ class WorkController(
                 if (settled) home = repository.home()
             }
             // Deliveries still waiting on the phone (a refused one comes back as the server has it).
-            val waiting = outbox.pending.value
+            val onPhone = outbox.pending.value
             val refused = outbox.takeRefusals()
-            val shown = withPending(home, waiting)
+            val shown = withPending(home, onPhone)
             // The shift is over (or another began): the conversation closes; the store keeps it until "Fechar o dia".
             val chatGoes = shown.shift == null
             // The route ended: its customer conversations close too (the store reads them until "Fechar o dia").
@@ -785,7 +785,7 @@ class WorkController(
                     customerList = !chatGoes && !listGoes && (it.customerList || (customerGoes && it.chatOpen)),
                     outbox = if (chatGoes) emptyList()
                         else it.outbox.filterNot { m -> m.customer && shown.customerChats.none { c -> c.deliveryId == m.shiftId } },
-                    pendingDeliveries = waiting.size,
+                    pendingDeliveries = onPhone.size,
                     message = if (refused.isNotEmpty()) refused.joinToString("\n") else if (stale) null else it.message,
                     notice = if (arrivedByGps) ARRIVED_BY_GPS else if (pendingSent && refused.isEmpty()) PENDING_SENT
                         else if (stale) null else it.notice)
