@@ -60,6 +60,8 @@ data class WorkState(
     val itemsSeen: Set<String> = emptySet(),
     /** Stops checked with the customer at the door ("Conferi" or "Faltou item"): only these can be delivered. */
     val itemsChecked: Set<String> = emptySet(),
+    /** "Entregue" swiped with no signal, waiting on the phone to go by itself. */
+    val pendingDeliveries: Int = 0,
 ) {
     /** Store messages the courier has not seen: the badge on the "Loja" tab. */
     val storeUnread: Int get() = home?.chat?.unread ?: 0
@@ -129,6 +131,8 @@ class WorkController(
     private val refreshMillis: Long = 15_000,
     /** The account was erased on the server: sign out of this phone and say so. */
     private val onAccountDeleted: () -> Unit = {},
+    /** Deliveries swiped with no signal; one per process, shared with the shift service. */
+    private val outbox: DeliveryOutbox = DeliveryOutbox(MemoryPendingStorage()),
 ) {
     private val mutable = MutableStateFlow(WorkState())
     val state = mutable.asStateFlow()
@@ -559,10 +563,41 @@ class WorkController(
                 true
             }
         }) {
-            once("complete:${stop.deliveryId}") { repository.completeDelivery(it, route.routeId, stop.deliveryId, position, confirmFar) }
+            val key = "complete:${stop.deliveryId}"
+            val id = requestIds.getOrPut(key) { UUID.randomUUID().toString() }
+            try {
+                repository.completeDelivery(id, route.routeId, stop.deliveryId, position, confirmFar)
+            } catch (error: WorkProblem) {
+                // No signal: it waits on the phone and goes by itself (iFood's code needs iFood, so not those).
+                if (!error.network || stop.codeRequired) throw error
+                // Far from the address the courier still decides now, as the server would ask.
+                farFromAddress(stop, position)?.takeIf { !confirmFar }?.let { meters ->
+                    throw WorkProblem(WorkCopy.far(WorkProblem.FAR_FROM_ADDRESS, meters), WorkProblem.FAR_FROM_ADDRESS, meters)
+                }
+                outbox.add(PendingDelivery(id, route.routeId, stop.deliveryId, stop.customerName, position, confirmFar))
+                requestIds.remove(key)
+                showPending(PENDING_SAVED)
+                return@act
+            }
+            requestIds.remove(key)
             // The next customer is now first in line: "você é o próximo".
             notifyCustomers(route.routeId)
         }
+    }
+
+    /** The route with what waits on the phone already delivered, and how many wait. */
+    private fun showPending(notice: String? = null) = mutable.update {
+        val waiting = outbox.pending.value
+        it.copy(home = it.home?.let { home -> withPending(home, waiting) }, pendingDeliveries = waiting.size,
+            notice = notice ?: it.notice)
+    }
+
+    /** With the internet back, what waited on the phone goes first, so the read that follows already has it. */
+    private suspend fun sendPending(): Boolean {
+        if (outbox.pending.value.isEmpty()) return false
+        val routes = outbox.flush(repository)
+        routes.forEach { notifyCustomers(it) }
+        return routes.isNotEmpty()
     }
 
     /** "Cheguei" at the next customer's door, when the GPS did not see it (wrong pin, weak signal). */
@@ -708,6 +743,7 @@ class WorkController(
     /** [afterCommand]: the read that follows a command keeps its notice or refusal on screen. */
     private suspend fun load(afterCommand: Boolean = false) = reads.withLock {
         try {
+            val pendingSent = sendPending()
             var home = repository.home()
             // Waiting for the store to decide an occurrence on the last stop: let the server close it once
             // its deadline passes (the route then heads back). Best effort; the next read tries again.
@@ -718,7 +754,10 @@ class WorkController(
                     catch (_: Exception) { false }
                 if (settled) home = repository.home()
             }
-            val shown = home
+            // Deliveries still waiting on the phone (a refused one comes back as the server has it).
+            val onPhone = outbox.pending.value
+            val refused = outbox.takeRefusals()
+            val shown = withPending(home, onPhone)
             // The shift is over (or another began): the conversation closes; the store keeps it until "Fechar o dia".
             val chatGoes = shown.shift == null
             // The route ended: its customer conversations close too (the store reads them until "Fechar o dia").
@@ -746,8 +785,10 @@ class WorkController(
                     customerList = !chatGoes && !listGoes && (it.customerList || (customerGoes && it.chatOpen)),
                     outbox = if (chatGoes) emptyList()
                         else it.outbox.filterNot { m -> m.customer && shown.customerChats.none { c -> c.deliveryId == m.shiftId } },
-                    message = if (stale) null else it.message,
-                    notice = if (arrivedByGps) ARRIVED_BY_GPS else if (stale) null else it.notice)
+                    pendingDeliveries = onPhone.size,
+                    message = if (refused.isNotEmpty()) refused.joinToString("\n") else if (stale) null else it.message,
+                    notice = if (arrivedByGps) ARRIVED_BY_GPS else if (pendingSent && refused.isEmpty()) PENDING_SENT
+                        else if (stale) null else it.notice)
             }
             if (chatGoes) presence()
             // The internet is back: what waited goes now. Open, the conversation is read again.
@@ -774,7 +815,8 @@ class WorkController(
             var expired = false
             try {
                 command()
-                mutable.update { it.copy(notice = success) }
+                // A command may say something else itself (a delivery kept on the phone).
+                mutable.update { it.copy(notice = it.notice ?: success) }
             } catch (error: CancellationException) { throw error }
             catch (error: WorkProblem) {
                 expired = error.expired

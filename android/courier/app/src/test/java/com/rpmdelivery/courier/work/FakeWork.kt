@@ -52,7 +52,11 @@ internal class FakeWork : CourierWorkRepository {
         }))
     }
 
-    override suspend fun home(): CourierHome { record("home"); return withCustomers(home) }
+    override suspend fun home(): CourierHome { record("home"); if (noSignal) throw WorkProblem.network(); return withCustomers(home) }
+    /** No signal at all (a garage): reads and deliveries get no answer. */
+    var noSignal = false
+    /** Stops the store cancelled while the courier had no signal: the server refuses them. */
+    val cancelledByStore = mutableSetOf<String>()
     var historyDays = listOf(
         HistoryDay("2026-11-14", "Cozinha da Vila", 3, 3000, 2100, 5100),
         HistoryDay("2026-11-13", "Cozinha da Vila", 5, 3000, 3500, 6500),
@@ -78,6 +82,8 @@ internal class FakeWork : CourierWorkRepository {
         requestIds += requestId
         positions += position
         record("complete_delivery:$deliveryId${if (confirmFar) ":far" else ""}")
+        if (noSignal) throw WorkProblem.network()
+        if (deliveryId in cancelledByStore) throw WorkProblem.fromServer("RPM_DELIVERY_STATE")
         farFromAddress?.let { if (position != null && !confirmFar) throw WorkProblem.fromServer("RPM_FAR_FROM_ADDRESS $it") }
         update(deliveryId, "DELIVERED")
     }

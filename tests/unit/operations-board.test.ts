@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { boardToState, initials, parseBoard } from "../../features/operations/live/board.ts";
 import { errorMessage, rpcFor } from "../../features/operations/live/commands.ts";
 import { availableCouriers, courierLabel } from "../../features/operations/model.ts";
+import { courierLocationOff, locationOffLabel, locationOffOf } from "../../features/operations/location-off.ts";
 
 const now = Date.parse("2026-11-13T22:00:00Z");
 const board = {
@@ -195,4 +196,24 @@ test("motoboy aprovado que ainda não chegou fica \"A caminho\", fora da fila, c
     "an older database without the list: everybody approved is in line, as before");
   assert.deepEqual(rpcFor({ type: "mark-arrived", shiftId: "s3" }, "rest-1", live, "req"),
     { fn: "mark_shift_arrived", args: { p_restaurant_id: "rest-1", p_shift_id: "s3" } });
+});
+
+test("motoboy com a localização desligada na rua: o painel mostra \"Sem GPS\" depois de 1 min", () => {
+  // Server 30 s ahead of this device: "since" is turned into device time.
+  const withOff = { ...board, locationOff: [{ routeId: "r1", since: "2026-11-13T21:55:30Z", reason: "SWITCHED_OFF" }] };
+  assert.ok(parseBoard(withOff));
+  for (const bad of [{ routeId: "r1", since: "x", reason: "SWITCHED_OFF" }, { routeId: "r1", since: "2026-11-13T21:55:30Z", reason: "AIRPLANE" }])
+    assert.equal(parseBoard({ ...withOff, locationOff: [bad] }), null);
+  const { state } = boardToState(parseBoard(withOff)!, { now });
+  assert.deepEqual(state.locationOff, { r1: { since: Date.parse("2026-11-13T21:55:00Z"), reason: "SWITCHED_OFF" } });
+  const off = locationOffOf(state, "r1", now)!;
+  assert.equal(locationOffLabel(off, now), "Sem GPS · 5 min");
+  assert.equal(locationOffLabel(off, now + 65 * 60_000), "Sem GPS · 1 h 10 min");
+  assert.equal(locationOffLabel(off, now + 55 * 60_000), "Sem GPS · 1 h");
+  assert.deepEqual(courierLocationOff(state, "s1", now), off, "the courier's row follows the route of the shift");
+  assert.equal(courierLocationOff(state, "s2", now), null);
+  assert.equal(locationOffOf(state, "r1", Date.parse("2026-11-13T21:55:40Z")), null, "a quick off and on never shows");
+  const back = { ...state, routes: state.routes.map(r => ({ ...r, status: "COMPLETED" as const })) };
+  assert.equal(locationOffOf(back, "r1", now), null, "a route off the street never shows it");
+  assert.deepEqual(boardToState(parseBoard(board)!, { now }).state.locationOff, {}, "older database: nothing to show");
 });

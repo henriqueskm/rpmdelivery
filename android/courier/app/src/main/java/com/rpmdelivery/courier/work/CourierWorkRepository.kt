@@ -68,6 +68,11 @@ interface CourierWorkRepository {
     /** Best effort: asks the server to send the customers' "saiu para entrega" messages. */
     suspend fun notifyCustomers(routeId: String)
     /**
+     * On the street: tells the store whether the phone's location works ([problem] null) or why not, so the
+     * panel shows "Sem GPS · 5 min". The server keeps the moment it went off. Off the street it changes nothing.
+     */
+    suspend fun reportLocationState(routeId: String, problem: LocationProblem?) = Unit
+    /**
      * While the route waits for the store to decide an occurrence (nothing left to deliver): past the
      * decision deadline the server closes it and the route starts returning. Harmless before that.
      */
@@ -339,6 +344,13 @@ class SupabaseCourierWork(
                     })
                 }
             })
+        })
+    }
+
+    override suspend fun reportLocationState(routeId: String, problem: LocationProblem?) {
+        // Background like the GPS: never waits behind a command, never renews or clears the session.
+        background("report_courier_location_state", buildJsonObject {
+            put("p_route_id", routeId); put("p_problem", problem?.name)
         })
     }
 

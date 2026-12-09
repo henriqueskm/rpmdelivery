@@ -155,6 +155,8 @@ import com.rpmdelivery.courier.ui.theme.Scrim
 import com.rpmdelivery.courier.ui.theme.Green
 import com.rpmdelivery.courier.ui.theme.SoftCoral
 import com.rpmdelivery.courier.ui.theme.SoftGreen
+import com.rpmdelivery.courier.ui.theme.SoftAmber
+import com.rpmdelivery.courier.work.pendingText
 import com.rpmdelivery.courier.work.CourierRoute
 import com.rpmdelivery.courier.work.FailureReason
 import com.rpmdelivery.courier.work.Shift
@@ -370,6 +372,7 @@ private fun Scrolling(content: @Composable () -> Unit) {
 @Composable
 private fun Feedback(state: WorkState, refusalBelow: Boolean = false) {
     if (state.offline) Banner("Sem conexão. Mostrando os últimos dados; o aplicativo tenta de novo sozinho.", SoftCoral)
+    if (state.pendingDeliveries > 0) Banner(pendingText(state.pendingDeliveries), SoftAmber)
     state.notice?.let { Banner(it, SoftGreen, Green) }
     if (!refusalBelow) state.message?.let {
         Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

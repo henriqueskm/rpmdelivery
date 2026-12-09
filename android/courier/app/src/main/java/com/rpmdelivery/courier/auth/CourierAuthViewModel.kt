@@ -10,6 +10,6 @@ class CourierAuthViewModel(application: Application) : AndroidViewModel(applicat
     private val graph = CourierGraph.get(application)
     val controller = AuthController(graph.auth, viewModelScope).also { it.restore() }
     val work = WorkController(graph.work, viewModelScope, onExpired = { controller.sessionExpired() },
-        onAccountDeleted = { controller.accountDeleted() })
+        onAccountDeleted = { controller.accountDeleted() }, outbox = graph.outbox)
     // The client lives with the process: the shift service may still be using it after this screen is gone.
 }

@@ -9,6 +9,7 @@ import { readPaymentJson, validPayment, type OrderPayment } from "../payment.ts"
 import { IFOOD_LAST_STEP, type IfoodProgress } from "../ifood-progress.ts";
 import { isBoardChat, isCustomerChat, type BoardChat, type CustomerChat } from "./chat.ts";
 import { isMissingItemsReport, type MissingItemsReport } from "./missing-items.ts";
+import { LOCATION_OFF_REASONS, type LocationOffReason } from "../location-off.ts";
 
 type BoardOrder = {
   deliveryId: string; orderId: string; reference: string; customer: string;
@@ -64,6 +65,8 @@ export type Board = {
   customerChats?: CustomerChat[];
   /** "Faltou item" reports: open ones and those of the last 24 h; absent before that migration. */
   missingItems?: MissingItemsReport[];
+  /** Routes on the street whose courier's app says the location is off; absent before that migration. */
+  locationOff?: { routeId: string; since: string; reason: LocationOffReason }[];
 };
 
 /** What the commands need beyond the rendered state. */
@@ -136,6 +139,8 @@ export function parseBoard(value: unknown): Board | null {
     && (value.chats === undefined || (Array.isArray(value.chats) && value.chats.every(isBoardChat)))
     && (value.customerChats === undefined || (Array.isArray(value.customerChats) && value.customerChats.every(isCustomerChat)))
     && (value.missingItems === undefined || (Array.isArray(value.missingItems) && value.missingItems.every(isMissingItemsReport)))
+    && (value.locationOff === undefined || list(value.locationOff, l => isText(l.routeId) && isTime(l.since)
+      && oneOf([...LOCATION_OFF_REASONS])(l.reason)))
     && (value.storeLocation === undefined || value.storeLocation === null
       || (isRecord(value.storeLocation) && isLatitude(value.storeLocation.latitude) && isLongitude(value.storeLocation.longitude)));
   return valid ? value as Board : null;
@@ -277,6 +282,9 @@ export function boardToState(board: Board, { now, receivedAt = now, alertReceipt
       deliveredAt: Object.fromEntries((board.routeOutcomes ?? []).filter(o => o.at).map(o => [`${o.routeId}:${o.deliveryId}`, ms(o.at!)])),
       routePositions: Object.fromEntries((board.routePositions ?? []).map(p =>
         [p.routeId, { latitude: p.latitude, longitude: p.longitude, recordedAt: ms(p.recordedAt) }])),
+      // Server time turned into this device's, like the minutes of the line.
+      locationOff: Object.fromEntries((board.locationOff ?? []).map(l =>
+        [l.routeId, { since: ms(l.since) - clockOffset, reason: l.reason }])),
       ...(board.storeLocation ? { restaurantLocation: { ...board.storeLocation, confirmed: true as const, source: "mapbox" as const } } : {}),
     },
     versions: Object.fromEntries(board.routes.map(route => [route.id, route.compositionVersion])),

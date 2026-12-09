@@ -1,6 +1,7 @@
 package com.rpmdelivery.courier
 
 import android.content.Context
+import androidx.core.content.edit
 import com.rpmdelivery.courier.auth.AuthCopy
 import com.rpmdelivery.courier.auth.AuthProblem
 import com.rpmdelivery.courier.auth.CourierAuthRepository
@@ -9,6 +10,8 @@ import com.rpmdelivery.courier.auth.ProtectedStorage
 import com.rpmdelivery.courier.auth.SupabaseCourierAuth
 import com.rpmdelivery.courier.auth.courierClient
 import com.rpmdelivery.courier.work.CourierWorkRepository
+import com.rpmdelivery.courier.work.DeliveryOutbox
+import com.rpmdelivery.courier.work.PendingStorage
 import com.rpmdelivery.courier.work.SupabaseCourierWork
 import com.rpmdelivery.courier.work.UnconfiguredWork
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +30,8 @@ class CourierGraph private constructor(context: Context) {
     val work: CourierWorkRepository = client?.let {
         SupabaseCourierWork(it, gate, BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)
     } ?: UnconfiguredWork()
+    /** "Entregue" swiped with no signal: kept on the phone (no backup, see backup_rules) until it goes. */
+    val outbox = DeliveryOutbox(PrefsPendingStorage(context))
 
     companion object {
         @Volatile private var instance: CourierGraph? = null
@@ -46,4 +51,13 @@ private class UnconfiguredAuth : CourierAuthRepository {
     override suspend fun complete(input: CourierRegistration): CourierRegistration = throw AuthProblem(AuthCopy.CONFIG)
     override suspend fun logout() = true
     override suspend fun close() = Unit
+}
+
+/** The waiting deliveries in the app's own preferences: they survive the app being closed, never a reinstall. */
+private class PrefsPendingStorage(context: Context) : PendingStorage {
+    private val prefs = context.getSharedPreferences("rpm_deliveries", Context.MODE_PRIVATE)
+    override fun read(): String? = prefs.getString(KEY, null)
+    // Written at once: the phone may be switched off right after the swipe.
+    override fun write(value: String?) = prefs.edit(commit = true) { if (value == null) remove(KEY) else putString(KEY, value) }
+    private companion object { const val KEY = "pending" }
 }

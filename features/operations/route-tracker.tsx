@@ -10,6 +10,7 @@ import { distanceLabel, farDeliveries, stopView } from "./routes-panel";
 import { pendingIssues } from "./issue-presentation";
 import { DEMO_STORE_ACTOR, deliveryEligible } from "./issue-types";
 import { Empty, RouteBadge } from "./ui";
+import { locationOffLabel, locationOffOf, locationOffReasonText } from "./location-off";
 
 /** Routes the store still has to release: the panel's banner points here. */
 export const routesToRelease = (state: DemoState) =>
@@ -146,6 +147,7 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
   const preparing = r.status === "PREPARING";
   const waitingRelease = preparing && r.pickupReleasedAt === null;
   const hint = preparing ? (waitingRelease ? hints.WAITING : hints.RELEASED) : hints[r.status as keyof typeof hints];
+  const gpsOff = locationOffOf(state, r.id, now);
   return (
     <article id={`ops-route-${r.id}`} tabIndex={-1} aria-label={`Rota ${r.reference}`}
       className={`ops-tracker-route ${highlighted ? "is-highlighted" : ""} ${waitingRelease ? "is-waiting-release" : ""}`}>
@@ -174,6 +176,10 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
         aria-valuemin={0} aria-valuemax={stops.length} aria-valuenow={settled}>
         <span style={{ width: `${stops.length ? (settled / stops.length) * 100 : 0}%` }} />
       </div>}
+      {/* The courier's app says the phone's location is off: the map and "está chegando" stopped. */}
+      {gpsOff && <p className="ops-tracker-gps-off">
+        <strong>! {locationOffLabel(gpsOff, now)}</strong> · {locationOffReasonText(gpsOff.reason)}.
+        {" "}Loja e cliente não veem o motoboy no mapa.</p>}
       {r.status === "RETURNING" && <p className="ops-tracker-returning">Voltando para a loja</p>}
       <ol className="ops-tracker-stops">
         {views.map(({ o, view }) => <Stop key={o.id} route={r} order={o} view={view} now={now} onIssues={onIssues}

@@ -32,8 +32,8 @@ function board() {
   };
 }
 
-async function openPanel(page: Page) {
-  await mockSupabase(page, { existing: true, rpc: { get_operations_board: () => ({ json: board() }) } });
+async function openPanel(page: Page, extra: object = {}) {
+  await mockSupabase(page, { existing: true, rpc: { get_operations_board: () => ({ json: { ...board(), ...extra } }) } });
   // Minimal offline style: no real Mapbox request, no tiles, no public token.
   await page.route(/^https:\/\/(api|events)\.mapbox\.com\//, route => {
     if (!new URL(route.request().url()).pathname.startsWith("/styles/v1/mapbox/streets-v12")) return route.fulfill({ status: 204, body: "" });
@@ -110,4 +110,28 @@ test("copiar link de acompanhamento do pedido, no painel e na tela de rotas", as
   await tracker.getByRole("button", { name: "Copiar link de acompanhamento do pedido 2002" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`/acompanhar/${token(2)}`);
   await expect(tracker.getByRole("button", { name: "Copiar link de acompanhamento do pedido 2001" })).toHaveCount(0);
+});
+
+test("motoboy com a localização desligada: \"Sem GPS\" na fila de motoboys e no cartão da rota", async ({ page }) => {
+  await openPanel(page, { locationOff: [{ routeId: "r-1", since: minutesAgo(5), reason: "SWITCHED_OFF" }] });
+  await page.screenshot({ path: test.info().outputPath("sem-gps-painel.png") });
+  const tab = page.getByRole("tab", { name: /^Motoboys/ });
+  if (await tab.isVisible()) await tab.click();
+  const row = page.locator(".ops-courier", { hasText: "Ana Souza" });
+  await expect(row.locator(".ops-courier-gps-off")).toHaveText("! Sem GPS · 5 min");
+  await expect(row.locator(".ops-courier-gps-off")).toHaveAttribute("title", "Ana Souza: localização do celular desligada");
+  await page.screenshot({ path: test.info().outputPath("sem-gps-motoboys.png") });
+  await page.getByRole("button", { name: "Acompanhar rotas" }).click();
+  const route = page.getByRole("dialog", { name: "Acompanhar rotas" }).getByRole("article", { name: "Rota R-1", exact: true });
+  await expect(route.locator(".ops-tracker-gps-off")).toHaveText(
+    "! Sem GPS · 5 min · localização do celular desligada. Loja e cliente não veem o motoboy no mapa.");
+  await route.screenshot({ path: test.info().outputPath("sem-gps-rota.png") });
+});
+
+test("localização desligada há menos de 1 min (ligou e desligou sem querer) não aparece", async ({ page }) => {
+  await openPanel(page, { locationOff: [{ routeId: "r-1", since: new Date(Date.now() - 20_000).toISOString(), reason: "NO_PERMISSION" }] });
+  await page.getByRole("button", { name: "Acompanhar rotas" }).click();
+  const route = page.getByRole("dialog", { name: "Acompanhar rotas" }).getByRole("article", { name: "Rota R-1", exact: true });
+  await expect(route).toContainText("Saiu há 25 min");
+  await expect(page.locator(".ops-tracker-gps-off, .ops-courier-gps-off")).toHaveCount(0);
 });

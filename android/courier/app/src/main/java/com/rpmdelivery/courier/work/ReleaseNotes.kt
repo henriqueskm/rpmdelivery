@@ -11,8 +11,9 @@ import androidx.core.content.edit
  */
 data class ReleaseNotes(val version: String, val items: List<Pair<String, String>>)
 
-val RELEASE_NOTES = ReleaseNotes("1.0.15", listOf(
-    "Localização desligada na rota" to "Se a localização do celular desligar durante a rota, o app avisa na hora: um aviso na tela com o botão \"Ligar localização\" e uma notificação que toca de novo a cada 2 minutos enquanto ela estiver desligada. Ao ligar, o aviso some sozinho e a loja e o cliente voltam a ver você no mapa.",
+val RELEASE_NOTES = ReleaseNotes("1.0.16", listOf(
+    "Entregue mesmo sem internet" to "Sem sinal na hora de deslizar \"Entregue\" (garagem, subsolo)? A entrega fica guardada no celular, você já vê o próximo cliente e pode seguir. Ela vai sozinha para a loja quando o sinal voltar, mesmo com o celular no bolso.",
+    "A loja vê quando a localização desliga" to "Se a localização do celular ficar desligada durante a rota, a loja agora vê no painel \"Sem GPS\" e há quanto tempo, e pode ligar para você. Ao ligar a localização, o aviso some da loja também.",
 ))
 
 /**
