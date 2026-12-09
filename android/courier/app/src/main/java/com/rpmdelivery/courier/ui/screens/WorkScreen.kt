@@ -431,7 +431,8 @@ private fun RouteSheetScreen(state: WorkState, route: CourierRoute, actions: Wor
                         // Its own target inside the row: a tap here opens Maps, not the list.
                         WholeRouteButton(route, actions)
                         Icon(painterResource(if (open) R.drawable.expand_more else R.drawable.expand_less), contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp).size(26.dp))
+                            // No wider than the old "▾": "Entregas da rota" keeps one line at 360 dp with large text.
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(20.dp))
                     }
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
