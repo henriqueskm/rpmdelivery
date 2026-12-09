@@ -45,7 +45,9 @@ class OfflineDeliveryTest {
         assertEquals(2, state.pendingDeliveries)
         assertEquals("RETURNING", state.home!!.route!!.status)
         assertEquals(pendingText(2), "2 entregas guardadas no celular. Elas vão sozinhas quando o sinal voltar.")
-        val firstTries = fake.requestIds.toList()
+        // Each read also tried them again (no signal): always with the id of its swipe.
+        val swipeIds = fake.requestIds.distinct()
+        assertEquals(2, swipeIds.size)
 
         // The signal is back: both go in order, with the ids of the swipes, and the position of the door.
         fake.noSignal = false
@@ -56,7 +58,8 @@ class OfflineDeliveryTest {
         assertEquals("RETURNING", fake.home.route!!.status)
         assertEquals(listOf("complete_delivery:d-1", "complete_delivery:d-2"),
             fake.calls.filter { it.startsWith("complete_delivery") }.distinct())
-        assertEquals("the same request ids, never a second delivery", firstTries, fake.requestIds.drop(firstTries.size))
+        assertEquals("the same request ids, never a second delivery", swipeIds, fake.requestIds.takeLast(2))
+        assertEquals(swipeIds, fake.requestIds.distinct())
         assertEquals(atTheDoor, fake.positions[fake.positions.size - 2])
         assertTrue("the next customers are told", fake.notified > 0)
         assertNull(storage.read())
