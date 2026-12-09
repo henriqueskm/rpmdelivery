@@ -140,7 +140,7 @@ test("áudio bloqueado ou indisponível mantém opt-in desligado e alertas visua
 test("rechecagem P2: contraste, contexto antes da decisão, próxima entrega fixa e reabertura nas pendências",async({page})=>{
   for(const width of [320,375,390,1280,1440]){
     await page.setViewportSize({width,height:844});await open(page,"issues-long");
-    await page.getByRole("button",{name:/^Ocorrências:/}).click();
+    await page.getByRole("button",{name:/ocorrências? para decidir$/}).click();
     const selected=center(page).getByRole("tab",{name:"Pendentes (1)"});await selected.hover();
     await expect(selected).toHaveCSS("background-color","rgb(32, 49, 44)");await expect(selected).toHaveCSS("color","rgb(255, 255, 255)");
     const card=center(page).getByRole("article",{name:"Ocorrência do pedido 1039",exact:true});
@@ -171,7 +171,7 @@ for(const width of [320,375,390,1280,1440])test(`alerta, foco, textos longos, to
   await expect(route(page)).toBeFocused();await expect(route(page)).toHaveClass(/is-highlighted/);
   await expect(route(page)).toBeInViewport();
   await leaveRoutes(page);
-  await page.getByRole("button",{name:/^Ocorrências:/}).click();
+  await page.getByRole("button",{name:/ocorrências? para decidir$/}).click();
   await center(page).getByText("Detalhes e histórico",{exact:true}).first().click();await expect(center(page)).toContainText("Alergia alimentar: conferir etiqueta");
   await expect(center(page)).toContainText("Entrada pela portaria de visitantes");
   const sizes=await center(page).locator("button:visible").evaluateAll(els=>els.map(el=>el.getBoundingClientRect()));
@@ -185,6 +185,6 @@ for(const width of [320,375,390,1280,1440])test(`alerta, foco, textos longos, to
 test("pico de 1.000 pedidos permanece navegável; cenário vazio sem aviso ou pendência",async({page})=>{
   await open(page,"issues-busy");await expect(page.locator(".ops-order")).toHaveCount(20);
   await page.getByRole("button",{name:"Simular nova ocorrência"}).click();await expect(page.getByRole("heading",{name:"Nova ocorrência de entrega"})).toBeVisible();
-  await page.getByRole("button",{name:/^Ocorrências:/}).click();await expect(center(page)).toContainText("Cliente não localizado");await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:/ocorrências? para decidir$/}).click();await expect(center(page)).toContainText("Cliente não localizado");await page.keyboard.press("Escape");
   await open(page,"empty");await expect(page.getByRole("button",{name:"Sem ocorrências"})).toBeVisible();await expect(page.locator(".ops-new-issue")).toHaveCount(0);
 });
