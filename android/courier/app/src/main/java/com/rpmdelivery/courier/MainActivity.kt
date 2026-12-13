@@ -18,6 +18,7 @@ import com.rpmdelivery.courier.shift.RouteBubble
 import com.rpmdelivery.courier.shift.ShiftNotifications
 import com.rpmdelivery.courier.work.Section
 import com.rpmdelivery.courier.work.ShiftAlert
+import com.rpmdelivery.courier.work.TutorialSeen
 
 class MainActivity : ComponentActivity() {
     private val auth by lazy { ViewModelProvider(this)[CourierAuthViewModel::class.java] }
@@ -26,6 +27,8 @@ class MainActivity : ComponentActivity() {
         // Transparent bars; their icons follow the chosen theme (CourierTheme sets them light or dark).
         val bars = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        // Once per phone: a new install shows the walkthrough at the first Início; an update does not.
+        TutorialSeen.settle(this)
         setContent {
             CourierTheme { CourierApp(auth.controller, auth.work) }
         }

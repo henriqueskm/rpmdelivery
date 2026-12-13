@@ -38,11 +38,12 @@ object NotesSeen {
 
     fun markSeen(context: Context, current: Int) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(KEY, current) }
-
-    private fun freshInstall(context: Context): Boolean = runCatching {
-        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0))
-        else @Suppress("DEPRECATION") context.packageManager.getPackageInfo(context.packageName, 0)
-        info.firstInstallTime == info.lastUpdateTime
-    }.getOrDefault(true)
 }
+
+/** This app was installed and never updated since: the first time on this phone. */
+internal fun freshInstall(context: Context): Boolean = runCatching {
+    val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0))
+    else @Suppress("DEPRECATION") context.packageManager.getPackageInfo(context.packageName, 0)
+    info.firstInstallTime == info.lastUpdateTime
+}.getOrDefault(true)
