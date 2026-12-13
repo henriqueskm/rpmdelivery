@@ -45,6 +45,13 @@ interface CourierWorkRepository {
      */
     suspend fun verifyDeliveryCode(requestId: String, deliveryId: String, code: String, position: GpsPoint? = null)
     /**
+     * A stop with the store's code (the last 4 digits of the customer's phone): the database compares the
+     * [code] and, when it matches, completes the delivery with [requestId]. Wrong code: IFOOD_CODE_WRONG (the
+     * same card behavior). Too many wrong codes: RPM_DELIVERY_CODE_LOCKED.
+     */
+    suspend fun completeWithStoreCode(requestId: String, routeId: String, deliveryId: String, code: String,
+        position: GpsPoint? = null): Unit = throw WorkProblem(WorkCopy.GENERIC)
+    /**
      * "Cheguei": the courier is at the next customer's door. The customer's page says so, their browser
      * hears it and iFood gets the arrival. Repeating it is harmless. Not the next stop: RPM_DELIVERY_STATE.
      */
@@ -157,7 +164,7 @@ const val IFOOD_CODE_FAILED = "IFOOD_CODE_FAILED"
  * too many wrong codes. Every other answer is shown inside the card, for another try.
  */
 val CODE_CARD_CLOSERS = setOf("RPM_DELIVERY_STATE", "RPM_DELIVERY_NOT_FOUND", "RPM_ROUTE_NOT_FOUND",
-    "RPM_IFOOD_CODE_NOT_REQUESTED", "RPM_IFOOD_CODE_LOCKED")
+    "RPM_IFOOD_CODE_NOT_REQUESTED", "RPM_IFOOD_CODE_LOCKED", "RPM_DELIVERY_CODE_LOCKED", "RPM_DELIVERY_CODE_NOT_REQUIRED")
 
 object WorkCopy {
     const val GENERIC = "Não foi possível concluir. Tente novamente."
@@ -190,6 +197,10 @@ object WorkCopy {
         IFOOD_CODE_FAILED -> "Não deu para conferir agora. Tente de novo ou fale com a loja."
         "RPM_IFOOD_CODE_LOCKED" -> "Muitas tentativas com código errado. Fale com a loja ou use \"Não consegui entregar\"."
         "RPM_IFOOD_CODE_NOT_REQUESTED" -> "O iFood não pediu código para esta entrega. Atualize a rota."
+        "RPM_DELIVERY_CODE_LOCKED" -> "Muitas tentativas com código errado. Fale com a loja ou use \"Não consegui entregar\"."
+        "RPM_DELIVERY_CODE_NOT_REQUIRED" -> "A loja não pede mais código nesta entrega. Deslize \"Entregue\"."
+        "RPM_DELIVERY_CODE_REQUIRED" -> "Esta entrega pede o código do cliente. Atualize a rota e toque em \"Digitar código de entrega\"."
+        "RPM_DELIVERY_CODE_FIELDS" -> "Digite os 4 números do código."
         "RPM_ISSUE_CLOSED" -> "A loja já resolveu o que faltou neste pedido. Se precisar, fale com ela na conversa."
         "RPM_MISSING_ITEMS_FIELDS" -> "Marque o que faltou e toque em \"Avisar a loja\" de novo."
         "RPM_CHAT_CLOSED" -> "O turno terminou. A mensagem não foi enviada."
@@ -240,6 +251,16 @@ class SupabaseCourierWork(
             position(position)
             if (confirmFar) put("p_confirm_far", true)
         })
+    }
+    override suspend fun completeWithStoreCode(requestId: String, routeId: String, deliveryId: String, code: String,
+        position: GpsPoint?) {
+        val answer = rpc("complete_delivery_with_code", buildJsonObject {
+            put("p_request_id", requestId); put("p_route_id", routeId); put("p_delivery_id", deliveryId)
+            put("p_code", code)
+            position(position)
+        }) as? JsonObject ?: throw WorkProblem(WorkCopy.UNEXPECTED)
+        // A wrong code is an answer, not an error, so the database keeps the count.
+        if (answer.text("outcome") == "WRONG_CODE") throw WorkProblem.refused(IFOOD_CODE_WRONG)
     }
     /** Only with a reading: an absent position keeps the server's older behavior. */
     private fun kotlinx.serialization.json.JsonObjectBuilder.position(point: GpsPoint?) {

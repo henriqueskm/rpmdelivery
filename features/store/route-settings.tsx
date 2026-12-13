@@ -88,6 +88,70 @@ export function AutoDispatchCard({ restaurantId }: { restaurantId: string }) {
   </form>;
 }
 
+type DeliveryCode = { on: boolean; canEdit: boolean };
+const parseCode = (value: unknown): DeliveryCode | null => {
+  const v = value as Record<string, unknown> | null;
+  return v && typeof v.deliveryCodeRequired === "boolean" ? { on: v.deliveryCodeRequired, canEdit: v.canEdit === true } : null;
+};
+
+/**
+ * "Código na entrega" on Dados da loja: outside iFood, the courier asks the customer for the last 4 digits
+ * of their phone to finish the delivery, so the store can stop handing over the paper slip. Off by default.
+ */
+export function DeliveryCodeCard({ restaurantId }: { restaurantId: string }) {
+  const [settings, setSettings] = useState<DeliveryCode | null>(null);
+  const [on, setOn] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [pending, setPending] = useState(false);
+  const saving = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    void getSupabase().rpc("get_route_settings", { p_restaurant_id: restaurantId }).then(({ data, error }) => {
+      if (!active) return;
+      const loaded = error ? null : parseCode(data);
+      if (!loaded) { setMessage({ text: "Não foi possível carregar o código na entrega.", error: true }); return; }
+      setSettings(loaded); setOn(loaded.on);
+    });
+    return () => { active = false; };
+  }, [restaurantId]);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!settings?.canEdit || saving.current) return;
+    saving.current = true; setPending(true); setMessage(null);
+    const { data, error } = await getSupabase().rpc("set_delivery_code_required", { p_restaurant_id: restaurantId, p_on: on });
+    saving.current = false; setPending(false);
+    const saved = error ? null : parseCode(data);
+    if (!saved) { setMessage({ text: "Não foi possível salvar. Tente de novo.", error: true }); return; }
+    setSettings(saved);
+    setMessage({ text: saved.on ? "Código na entrega ligado. Vale também para as entregas que já estão na rua."
+      : "Código na entrega desligado. O motoboy volta a concluir só deslizando “Entregue”.", error: false });
+  }
+
+  if (!settings) return message
+    ? <p className="notice error invite-section" role="alert">{message.text}</p> : null;
+  return <form className="invite-card store-form" onSubmit={save} aria-label="Código na entrega" aria-busy={pending}>
+    <h2>Código na entrega</h2>
+    <p>Para concluir a entrega, o motoboy pede ao cliente os 4 últimos números do telefone dele. Assim a loja não precisa
+      mais entregar a notinha, e o motoboy não vê o telefone do cliente. Vale para pedidos com o celular do cliente que não
+      são do iFood (o iFood já tem o código dele). A página de acompanhamento avisa o cliente.</p>
+    <p>Depois de 10 códigos errados, o motoboy não consegue mais tentar: ele avisa que não conseguiu entregar ou liga
+      para a loja, e a loja ainda pode marcar “Entregue” no painel.</p>
+    <p className="notice" role="note">O motoboy precisa do app 1.0.17 ou mais novo. Num app antigo, a entrega com código só
+      pode ser marcada pela loja no painel.</p>
+    {!settings.canEdit && <p className="notice" role="note">Somente o dono ou um gerente da loja liga ou desliga.</p>}
+    <fieldset disabled={pending || !settings.canEdit} onInput={() => setMessage(null)}>
+      <label className="store-check">
+        <input type="checkbox" name="deliveryCode" checked={on} onChange={event => setOn(event.target.checked)} />
+        Pedir código na entrega
+      </label>
+      <button className="button primary" type="submit">{pending ? "Salvando…" : "Salvar"}</button>
+    </fieldset>
+    {message && <p className={`notice ${message.error ? "error" : ""} invite-message`} role={message.error ? "alert" : "status"}>{message.text}</p>}
+  </form>;
+}
+
 /** "Montagem automática" limits on Dados da loja: what "Sugerir rotas" in the panel follows. */
 export function RouteSettingsCard({ restaurantId }: { restaurantId: string }) {
   const [settings, setSettings] = useState<RouteSettings | null>(null);

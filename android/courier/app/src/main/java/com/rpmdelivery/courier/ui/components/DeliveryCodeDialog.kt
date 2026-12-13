@@ -75,9 +75,10 @@ fun DeliveryCodeDialog(prompt: CodePrompt, onConfirm: (String) -> Unit, onCancel
                 modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth().testTag("delivery-code-card")) {
                 // Only with very large text on a small phone does the card itself scroll.
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Código de entrega do iFood", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                    Text(if (prompt.storeCode) "Código de entrega" else "Código de entrega do iFood", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.semantics { heading() })
-                    Text("Peça ao cliente os 4 números do app do iFood.", style = MaterialTheme.typography.bodyMedium,
+                    Text(if (prompt.storeCode) "Peça ao cliente os 4 últimos números do telefone dele."
+                        else "Peça ao cliente os 4 números do app do iFood.", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     BasicTextField(
                         value = digits,

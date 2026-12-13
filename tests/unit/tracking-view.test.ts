@@ -26,11 +26,15 @@ test("área aproximada e distância só passam quando bem formadas", () => {
 });
 
 test("resposta do get_tracking é validada antes de virar tela", () => {
-  assert.deepEqual(parseTracking(base), { ...base, stopsBefore: 2, promisedAt: null, arrivedAt: null, store: null, chat: null });
+  assert.deepEqual(parseTracking(base), { ...base, stopsBefore: 2, promisedAt: null, arrivedAt: null, deliveryCode: false, store: null, chat: null });
   // The arrival counts only on the customer's turn.
   assert.equal(parseTracking({ ...base, status: "NEXT", arrivedAt: "2026-11-13T22:55:00Z" })?.arrivedAt, "2026-11-13T22:55:00Z");
   assert.equal(parseTracking({ ...base, arrivedAt: "2026-11-13T22:55:00Z" })?.arrivedAt, null);
   assert.equal(parseTracking({ ...base, status: "NEXT", arrivedAt: 5 })?.arrivedAt, null);
+  // The store's code at the door: only while the order is still coming, only a real true.
+  assert.equal(parseTracking({ ...base, deliveryCode: true })?.deliveryCode, true);
+  assert.equal(parseTracking({ ...base, status: "DELIVERED", deliveryCode: true })?.deliveryCode, false);
+  assert.equal(parseTracking({ ...base, deliveryCode: "true" })?.deliveryCode, false);
   assert.deepEqual(parseTracking({ ...base, storeLocation: { latitude: -23.01, longitude: -46.83 } })?.store,
     { latitude: -23.01, longitude: -46.83 });
   for (const bad of [null, [], "x", { ...base, status: "LOST" }, { ...base, restaurantName: "" }])

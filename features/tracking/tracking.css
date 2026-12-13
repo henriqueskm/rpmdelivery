@@ -21,6 +21,10 @@
 .tone-done { background: #ecf1e7; border-color: #d4dfcb; }
 .tone-done h1 { color: #2f5634; }
 
+/* The store asks for the code at the door: a quiet line, the customer reads it before the doorbell. */
+.tracking-card .tracking-code { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: #f4f6f2; color: #1d2c24; font-size: 13px; }
+.tracking-card .tracking-code strong { font-weight: 650; }
+
 .tracking-card .tracking-chip { display: inline-block; margin-top: 4px; padding: 5px 10px; border-radius: 6px; background: #fff0e9; color: #8e331c; font-size: 13px; font-weight: 650; }
 
 .tracking-map { margin: 0; border: 1px solid var(--line); border-radius: 11px; overflow: hidden; background: #ecf1e7; }

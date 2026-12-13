@@ -30,6 +30,8 @@ export type Tracking = {
   promisedAt: string | null;
   /** The courier is at the door (GPS within 100 m, or "Cheguei" in the app): only while this order is next. */
   arrivedAt: string | null;
+  /** The store asks for a code at the door: the last 4 digits of the customer's phone (never sent here). */
+  deliveryCode: boolean;
   /** The chat with the courier: null for an iFood order, or before the order leaves with nothing said. */
   chat: TrackingChatSummary | null;
 };
@@ -83,6 +85,8 @@ export function parseTracking(value: unknown): Tracking | null {
     deliveredAt: text(item.deliveredAt),
     promisedAt: text(item.promisedAt),
     arrivedAt: item.status === "NEXT" ? text(item.arrivedAt) : null,
+    deliveryCode: item.deliveryCode === true
+      && (item.status === "PREPARING" || item.status === "ON_ROUTE" || item.status === "NEXT"),
     chat: parseChatSummary(item.chat),
   };
 }

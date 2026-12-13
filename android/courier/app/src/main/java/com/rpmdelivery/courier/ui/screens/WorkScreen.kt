@@ -313,7 +313,7 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
                 TextButton(onClick = work::cancelFarDelivery, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
             })
     }
-    // iFood's delivery code: a card in the middle of the screen, never a sheet (the route sheet uses the swipe up).
+    // The delivery code (iFood's or the store's): a card in the middle of the screen, never a sheet (the route sheet uses the swipe up).
     state.codePrompt?.let { prompt ->
         DeliveryCodeDialog(prompt, onConfirm = { code -> work.submitDeliveryCode(code, CurrentPosition.read(context)) },
             onCancel = work::cancelDeliveryCode)
@@ -616,7 +616,7 @@ class WorkActions(
     /** What is off, when [locationOn] is false; null means "the permission" for callers that only know that. */
     val locationProblem: LocationProblem? = null,
     val complete: (CourierRoute, Stop) -> Unit,
-    /** An iFood stop that asked for the customer's code: opens the code card instead of "Entregue". */
+    /** A stop that asks for the customer's code (iFood's or the store's): opens the code card instead of "Entregue". */
     val openCode: (Stop) -> Unit = {},
     /** "Deslize ao chegar no cliente": the customer and iFood hear the courier is at the door. */
     val arrived: (CourierRoute, Stop) -> Unit = { _, _ -> },
@@ -1218,7 +1218,7 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                                     !arrived -> SwipeToConfirm("Deslize ao chegar no cliente", busy,
                                         MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.onSurface,
                                         MaterialTheme.colorScheme.onSurface, busyLabel = "Avisando o cliente…") { actions.arrived(route, next) }
-                                    // iFood asked for the customer's code: the code card takes the swipe's place, same size and spot.
+                                    // A code at the door (iFood's or the store's): the code card takes the swipe's place, same size and spot.
                                     next.codeRequired -> DeliveryCodeButton(busy) { actions.openCode(next) }
                                     // The swipe is the confirmation: no extra dialog between the courier and the next stop.
                                     else -> SwipeToConfirm("Deslize para confirmar a entrega", busy, SoftGreen, Green, Green,

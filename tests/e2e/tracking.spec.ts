@@ -271,6 +271,19 @@ test("pedido entregue: o mascote se despede e não oferece avisos", async ({ pag
   await expect(mascot.getByRole("button")).toHaveCount(0);
 });
 
+test("loja que pede código na entrega: a página avisa sem mostrar os números", async ({ page }) => {
+  const mock = await mockTracking(page, { body: { ...states.onRoute, deliveryCode: true } });
+  await page.goto(`/acompanhar/${token}`);
+  const line = page.getByText("os 4 últimos números do seu telefone");
+  await expect(line).toBeVisible();
+  await expect(line).toContainText("Código de entrega:");
+  await page.screenshot({ path: test.info().outputPath("tracking-delivery-code.png") });
+  mock.set({ body: { ...states.delivered, deliveryCode: true } });
+  await page.reload();
+  await expect(page.getByText("Entregue", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("os 4 últimos números do seu telefone")).toHaveCount(0);
+});
+
 test("service worker e atalho da Tela de Início do pedido", async ({ page }) => {
   const worker = await page.request.get("/tracking-sw.js");
   expect(worker.ok()).toBe(true);
