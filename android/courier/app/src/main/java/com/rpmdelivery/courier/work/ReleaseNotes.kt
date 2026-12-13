@@ -13,6 +13,7 @@ data class ReleaseNotes(val version: String, val items: List<Pair<String, String
 
 val RELEASE_NOTES = ReleaseNotes("1.0.17", listOf(
     "Código de entrega da loja" to "Algumas lojas agora pedem um código na entrega, também fora do iFood. Quando aparecer \"Digitar código de entrega\", peça ao cliente os 4 últimos números do telefone dele e digite no app. Errou? Peça de novo. Se o cliente não souber, fale com a loja.",
+    "Passo a passo do app" to "Em Ajuda, toque em \"Ver o passo a passo do app\" para rever cada tela: turno, fila, rota e entregas.",
 ))
 
 /**
