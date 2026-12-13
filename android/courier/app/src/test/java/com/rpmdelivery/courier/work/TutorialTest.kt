@@ -75,7 +75,7 @@ class TutorialTest {
             }
         }
         // The pictures are drawn, not read: a screen reader hears what each one shows instead of its buttons.
-        compose.onNodeWithContentDescription("Exemplo do menu aberto, com o valor a receber hoje no alto").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Exemplo do menu aberto, com Início, Estabelecimentos, Ganhos, Meu cadastro, Avisos e permissões e Ajuda").assertIsDisplayed()
         compose.onNodeWithText("Pular").assertDoesNotExist()
         compose.onNodeWithText("Voltar").performClick()
         compose.waitForIdle()

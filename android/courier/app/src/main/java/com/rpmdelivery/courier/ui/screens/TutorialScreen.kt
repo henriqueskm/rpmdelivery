@@ -61,7 +61,6 @@ import com.rpmdelivery.courier.auth.CourierRegistration
 import com.rpmdelivery.courier.ui.theme.Scrim
 import com.rpmdelivery.courier.work.CourierHome
 import com.rpmdelivery.courier.work.CourierRoute
-import com.rpmdelivery.courier.work.OrderItem
 import com.rpmdelivery.courier.work.Section
 import com.rpmdelivery.courier.work.Shift
 import com.rpmdelivery.courier.work.Stop
@@ -95,7 +94,9 @@ fun TutorialScreen(registration: CourierRegistration, onDone: () -> Unit) {
         scope.launch { if (motion) pager.animateScrollToPage(to) else pager.scrollToPage(to) }
     }
     BackHandler { if (page > 0) go(page - 1) else onDone() }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+    // A Surface, not a plain background: the text takes the theme's color (in dark mode too).
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+      Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Passo ${page + 1} de ${pages.size}", style = MaterialTheme.typography.labelLarge,
@@ -117,6 +118,7 @@ fun TutorialScreen(registration: CourierRegistration, onDone: () -> Unit) {
                 }
             }
         }
+      }
     }
 }
 
@@ -152,9 +154,9 @@ private fun Dots(count: Int, current: Int) {
     }
 }
 
-/** The size the app's screens are drawn at before being shrunk: a common phone. */
+/** The size the app's screens are drawn at before being shrunk: a common phone (tall enough for a whole stop). */
 private val ScreenWidth = 360.dp
-private val ScreenHeight = 640.dp
+private val ScreenHeight = 720.dp
 
 /**
  * A real screen of the app drawn small inside a phone outline, as large as the space allows. It is a picture:
@@ -258,8 +260,8 @@ internal fun tutorialPages(registration: CourierRegistration): List<TutorialPage
         ) { PhoneMiniature("Exemplo da rota liberada, com o que levar e o botão de deslizar para iniciar a rota") { SampleScreen(Samples.released) } },
         TutorialPage(
             "Uma entrega de cada vez",
-            "O app mostra um cliente por vez, com o prazo e quanto cobrar. Toque em \"Navegar\" para abrir o mapa. Na porta, " +
-                "deslize ao chegar, confira os itens e deslize para confirmar a entrega. Pedido do iFood pede o código do cliente. " +
+            "Um cliente por vez, com o prazo e quanto cobrar. \"Navegar\" abre o mapa. Na porta, deslize ao chegar, confira " +
+                "os itens e deslize para confirmar a entrega. No iFood, digite o código que o cliente falar. " +
                 "Não deu certo? Toque em \"Não consegui entregar\".",
         ) { PhoneMiniature("Exemplo de uma entrega na rota: cliente, endereço, prazo, pagamento e o botão de deslizar ao chegar") { SampleScreen(Samples.onRoute) } },
         TutorialPage(
@@ -268,10 +270,11 @@ internal fun tutorialPages(registration: CourierRegistration): List<TutorialPage
                 "Pedido que não foi entregue volta com você.",
         ) { PhoneMiniature("Exemplo da volta para a loja, com o botão Navegar até a loja") { SampleScreen(Samples.returning) } },
         TutorialPage(
-            "Ganhos, conversa e menu",
-            "No alto fica quanto você tem a receber hoje: toque para ver o resumo do dia. O balão ao lado abre a conversa com a loja. " +
-                "No menu ☰ ficam Estabelecimentos, Ganhos, Meu cadastro e Avisos e permissões. Este passo a passo fica em Ajuda.",
-        ) { PhoneMiniature("Exemplo do menu aberto, com o valor a receber hoje no alto") { MenuScreen(Samples.queue, sampleRegistration) } },
+            "Menu, ganhos e conversa",
+            "O ☰ no canto de cima abre o menu: Estabelecimentos, Ganhos, Meu cadastro, Avisos e permissões e Ajuda. " +
+                "No turno, o valor no alto mostra quanto você tem a receber hoje, e o balão abre a conversa com a loja. " +
+                "Este passo a passo fica em Ajuda.",
+        ) { PhoneMiniature("Exemplo do menu aberto, com Início, Estabelecimentos, Ganhos, Meu cadastro, Avisos e permissões e Ajuda") { MenuScreen(Samples.queue, sampleRegistration) } },
     )
 }
 
@@ -290,10 +293,9 @@ private object Samples {
     /** A deadline 25 minutes from when the picture is drawn: the countdown shows in green. */
     private fun soon(): String = OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(25).withNano(0).toString()
 
-    private fun stop(id: String, sequence: Int, status: String, name: String, address: String, payment: StopPayment?,
-        items: List<OrderItem> = emptyList()) =
+    private fun stop(id: String, sequence: Int, status: String, name: String, address: String, payment: StopPayment?) =
         Stop(id, sequence, status, false, name, address, "Casa 2", "Vila Nova", "${1040 + sequence}", null, null, null,
-            soon(), 0, payment, arrivalKnown = true, items = items)
+            soon(), 0, payment, arrivalKnown = true)
 
     private fun route(status: String, stops: List<Stop>, released: Boolean = true) = CourierRoute(
         "tutorial-route", status, 1, stops.firstOrNull { it.status == "NEXT" }?.deliveryId, released, contact, stops)
@@ -306,8 +308,7 @@ private object Samples {
         stop("tutorial-2", 2, "ASSIGNED", "Igor Nunes", "Avenida Brasil, 900", StopPayment("PAID", null, null)),
     )), today))
     val onRoute: WorkState get() = WorkState(loading = false, home = CourierHome(listOf(store), shift(null), route("ON_ROUTE", listOf(
-        stop("tutorial-1", 1, "NEXT", "Helena Prado", "Rua das Acácias, 55", StopPayment("CASH", 4590, 5000),
-            items = listOf(OrderItem(1, "Pizza grande calabresa"), OrderItem(1, "Refrigerante 2 L"))),
+        stop("tutorial-1", 1, "NEXT", "Helena Prado", "Rua das Acácias, 55", StopPayment("CASH", 4590, 5000)),
         stop("tutorial-2", 2, "ON_ROUTE", "Igor Nunes", "Avenida Brasil, 900", StopPayment("PAID", null, null)),
     )), today))
     val returning: WorkState get() = WorkState(loading = false, home = CourierHome(listOf(store), shift(null), route("RETURNING", listOf(
