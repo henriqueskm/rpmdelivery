@@ -34,7 +34,7 @@ import java.time.temporal.ChronoUnit
 
 /**
  * The courier screens shown on the public site (public/site/app-*.webp), drawn at 3x so they stay sharp there.
- * Run: gradlew :app:testDebugUnitTest --tests "*SiteScreenshotsTest"; PNGs in build/outputs/demo-screenshots/site-*.
+ * Run: gradlew :app:testDebugUnitTest --tests "*SiteScreenshotsTest"; PNGs in build/outputs/demo-screenshots/site-app-{rota,resumo,chat}.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "pt-rBR-w390dp-h844dp-xxhdpi")
@@ -82,18 +82,6 @@ class SiteScreenshotsTest {
         compose.onNodeWithContentDescription("A receber hoje: R$ 58,00, 4 entregas. Ver o resumo do dia").performClick()
         compose.waitForIdle()
         captureEvidence(compose, "site-app-resumo")
-    }
-
-    /** Android 13: "Abrir na liberação" needs no extra permission there, so every alert shows on. */
-    @Config(sdk = [33])
-    @Test fun firstInLine() {
-        fake.home = fake.home.copy(today = Today(3, 3000, 2100, 5100),
-            shift = Shift("shift-1", "r-1", "Cozinha da Vila", "AVAILABLE", 1, "2026-11-14T13:42:00+00:00"))
-        show()
-        captureEvidence(compose, "site-app-fila")
-        compose.onNodeWithText("Seu dia").performScrollTo()
-        compose.waitForIdle()
-        captureEvidence(compose, "site-app-dia")
     }
 
     @Test fun chatWithTheStore() {
