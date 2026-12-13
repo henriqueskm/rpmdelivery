@@ -40,7 +40,7 @@ export const storeFeatures: Feature[] = [
 
 export const courierScreens = [
   { src: "/site/app-rota.webp", title: "A entrega da vez", text: "Endereço, observação, quanto cobrar e como. Desliza para confirmar.", alt: "Tela Minha rota com cliente, endereço, prazo, forma de pagamento e botão de deslizar." },
-  { src: "/site/app-dia.webp", title: "O dia na palma da mão", text: "Entregas feitas, valor da encosta e quanto ele tem a receber hoje.", alt: "Tela com os avisos do app ligados e o resumo do dia: entregas, encosta e valor a receber." },
+  { src: "/site/app-resumo.webp", title: "O dia na palma da mão", text: "Entregas feitas, valor da encosta e quanto ele tem a receber hoje.", alt: "Resumo de hoje aberto sobre a rota: R$ 58,00 a receber, 4 entregas, encosta e valor das entregas." },
   { src: "/site/app-chat.webp", title: "Conversa com a loja", text: "Respostas prontas como “Estou chegando”, sem precisar ligar.", alt: "Conversa entre o motoboy e a loja, com respostas rápidas como Estou chegando." },
 ];
 

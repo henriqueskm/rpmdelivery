@@ -55,11 +55,11 @@ function Hero() {
         <div className="site-stage">
           <div className="site-browser">
             <div className="site-browser-bar" aria-hidden="true"><i /><i /><i /></div>
-            <Image src="/site/painel.webp" width={1800} height={1125} priority sizes="(max-width: 900px) 90vw, 760px"
+            <Image src="/site/painel.webp" width={1600} height={1000} priority unoptimized
               alt="Painel da loja: pedidos aguardando despacho com o prazo de cada um, rota sendo montada com três entregas e fila de motoboys disponíveis." />
           </div>
           <div className="site-phone site-hero-phone">
-            <Image src="/site/app-rota.webp" width={390} height={844} sizes="170px"
+            <Image src="/site/app-rota.webp" width={390} height={844} unoptimized
               alt="App do motoboy mostrando a entrega atual, o endereço, o valor a cobrar e o botão de deslizar para confirmar." />
           </div>
         </div>

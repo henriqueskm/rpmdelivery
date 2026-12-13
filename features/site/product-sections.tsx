@@ -7,7 +7,7 @@ export function ProductSections() {
   return (
     <>
       <section className="site-band site-store" id="loja">
-        <div className="site-wrap site-split">
+        <div className="site-wrap site-store-grid">
           <div>
             <span className="site-tag">Para a loja</span>
             <h2>Um painel que mostra o que fazer agora</h2>
@@ -19,11 +19,11 @@ export function ProductSections() {
           </div>
           <div className="site-duo">
             <div className="site-shot">
-              <Image src="/site/montagem-automatica.webp" width={1200} height={1024} sizes="(max-width: 900px) 70vw, 520px"
+              <Image src="/site/montagem-automatica.webp" width={1200} height={1085} unoptimized
                 alt="Montagem automática: duas rotas propostas com número de entregas, tempo, distância e aviso de atraso previsto." />
             </div>
             <div className="site-phone">
-              <Image src="/site/painel-celular.webp" width={700} height={1340} sizes="200px"
+              <Image src="/site/painel-celular.webp" width={600} height={1149} unoptimized
                 alt="Painel da loja aberto no celular, com abas Pedidos, Montagem e Motoboys." />
             </div>
           </div>
@@ -41,7 +41,7 @@ export function ProductSections() {
           <div className="site-phones">
             {courierScreens.map(screen => (
               <figure key={screen.src}>
-                <div className="site-phone"><Image src={screen.src} width={390} height={844} sizes="280px" alt={screen.alt} /></div>
+                <div className="site-phone"><Image src={screen.src} width={390} height={844} unoptimized alt={screen.alt} /></div>
                 <figcaption><strong>{screen.title}</strong>{screen.text}</figcaption>
               </figure>
             ))}
@@ -53,7 +53,7 @@ export function ProductSections() {
       <section className="site-band" id="cliente">
         <div className="site-wrap site-split site-split-reverse">
           <div className="site-phone site-client-phone">
-            <Image src="/site/rastreio.webp" width={700} height={778} sizes="320px"
+            <Image src="/site/rastreio.webp" width={800} height={889} unoptimized
               alt="Página de acompanhamento do cliente: Seu pedido está a caminho, com as etapas e o aviso de uma entrega antes da sua." />
           </div>
           <div>
