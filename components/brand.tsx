@@ -2,7 +2,7 @@ import Link from "next/link";
 
 /**
  * The RpmDelivery logo, a link. On the store's pages it leads back to the dispatch panel
- * (href="/dashboard"); elsewhere to the start page, which is the sign-in.
+ * (href="/dashboard"); elsewhere to the public site at "/".
  */
 export function Brand({ light = false, href = "/" }: { light?: boolean; href?: string }) {
   return (

@@ -203,7 +203,7 @@ import com.rpmdelivery.courier.work.LocationProblem
 
 /** The signed-in courier's day: ask for a shift, wait in line, run the route, come back. */
 @Composable
-fun WorkScreen(work: WorkController, registration: CourierRegistration = CourierRegistration()) {
+fun WorkScreen(work: WorkController, registration: CourierRegistration = CourierRegistration(), onTutorial: () -> Unit = {}) {
     val state by work.state.collectAsState()
     DisposableEffect(work) {
         work.setShown(true)
@@ -346,13 +346,14 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
                 onPhoto = work::savePhoto, onRemovePhoto = work::removePhoto)
         }
         Section.Alerts -> Scrolling { AlertsContent(onBack = home) }
-        Section.Help -> Scrolling { HelpContent(onBack = home) }
+        Section.Help -> Scrolling { HelpContent(onBack = home, onTutorial = onTutorial) }
         Section.Home -> HomeContent(state, route, actions)
     }
 }
 
+/** Início as the courier's moment asks: the line or the stores, or the route on the street. Also drawn small in the tutorial. */
 @Composable
-private fun HomeContent(state: WorkState, route: CourierRoute?, actions: WorkActions) {
+internal fun HomeContent(state: WorkState, route: CourierRoute?, actions: WorkActions) {
     when {
         // On the street the screen stays put; the route's stops slide up from the bottom.
         route != null && (route.status == "ON_ROUTE" || route.status == "RETURNING") -> RouteSheetScreen(state, route, actions)
@@ -467,6 +468,12 @@ private fun RouteSheetScreen(state: WorkState, route: CourierRoute, actions: Wor
 fun WorkHeader(work: WorkController, onMenu: () -> Unit, todayOpen: Boolean = false, onToday: () -> Unit = work::openHistory,
     onConversations: () -> Unit = work::openConversations) {
     val state by work.state.collectAsState()
+    WorkTopLine(state, onMenu, todayOpen, onToday, onConversations)
+}
+
+/** The top line as [state] says: also drawn small, with sample data, in the tutorial. */
+@Composable
+internal fun WorkTopLine(state: WorkState, onMenu: () -> Unit, todayOpen: Boolean, onToday: () -> Unit, onConversations: () -> Unit) {
     Row(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) {
@@ -1342,7 +1349,7 @@ private fun DeliveryCodeButton(busy: Boolean, onClick: () -> Unit) {
 
 /** False when the phone's "remove animations" setting is on: screens then change without movement. */
 @Composable
-private fun rememberMotion(): Boolean {
+internal fun rememberMotion(): Boolean {
     val context = LocalContext.current
     return remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
@@ -1807,8 +1814,10 @@ private val helpTopics = listOf(
 )
 
 @Composable
-private fun HelpContent(onBack: () -> Unit) {
+private fun HelpContent(onBack: () -> Unit, onTutorial: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // The first-access walkthrough, again: each screen of the day with its picture.
+        Primary("Ver o passo a passo do app", false, onTutorial)
         Card {
             Heading("Novidades da versão ${RELEASE_NOTES.version}")
             NotesList()
