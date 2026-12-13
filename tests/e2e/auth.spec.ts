@@ -42,7 +42,7 @@ test("login → onboarding → RPC → dashboard → sair, sem erros inesperados
   });
   const calls = await mockSupabase(page, { slow: true });
   await mockGeocoding(page);
-  await page.goto("/");
+  await page.goto("/login");
   await page.getByRole("link", { name: "Criar conta", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Entre no ritmo." }),
