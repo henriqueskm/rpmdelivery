@@ -101,7 +101,7 @@ class SiteScreenshotsTest {
         compose.onNodeWithText("Pedir turno").performScrollTo().performClick()
         fake.approve()
         // A short exchange of the shift, as it goes on a normal evening.
-        listOf(true to "Boa noite! Tem 2 pedidos saindo às 19:40", false to "Beleza, já estou indo",
+        listOf(true to "Boa tarde! Tem 2 pedidos quase prontos", false to "Beleza, já estou indo",
             false to "Cheguei na loja", true to "Pode vir buscar, estão no balcão", false to "Peguei os dois, saindo agora")
             .forEachIndexed { i, (theirs, body) ->
                 fake.messages += ChatMessage("seed-$i", "seed-$i", theirs, body, "2026-12-02T16:3$i:00Z", "2026-12-02T16:39:00Z")
