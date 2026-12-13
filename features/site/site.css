@@ -62,7 +62,11 @@
 .site-features strong { display: block; font-weight: 650; }
 .site-features span { color: var(--muted); font-size: 16px; }
 .site-store { background: var(--site-card); border-block: 1px solid var(--line); }
-.site-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .36fr); gap: 20px; align-items: end; }
+/* The montage screen at close to its real size, so its text reads on a 1x notebook screen too. */
+.site-store-grid { display: grid; gap: clamp(32px, 4vw, 56px); }
+.site-store-grid .site-features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 40px; }
+@media (max-width: 760px) { .site-store-grid .site-features { grid-template-columns: minmax(0, 1fr); } }
+.site-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .3fr); gap: clamp(16px, 3vw, 40px); align-items: end; width: 100%; max-width: 1080px; margin-inline: auto; }
 .site-shot { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 50px #1d2c2422; }
 
 .site-courier { background: var(--site-deep); color: #f0f5ee; }

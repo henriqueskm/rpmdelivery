@@ -7,7 +7,7 @@ export function ProductSections() {
   return (
     <>
       <section className="site-band site-store" id="loja">
-        <div className="site-wrap site-split">
+        <div className="site-wrap site-store-grid">
           <div>
             <span className="site-tag">Para a loja</span>
             <h2>Um painel que mostra o que fazer agora</h2>
