@@ -93,6 +93,8 @@ data class FarPrompt(val customerName: String, val meters: Int)
 data class CodePrompt(
     val deliveryId: String,
     val customerName: String,
+    /** The store's code (the customer's last 4 phone digits), checked by the database, not by iFood. */
+    val storeCode: Boolean = false,
     val sending: Boolean = false,
     val error: String? = null,
     val cleared: Int = 0,
@@ -623,7 +625,7 @@ class WorkController(
     /** "Digitar código de entrega": opens the card for the stop the courier is at. */
     fun openDeliveryCode(stop: Stop) {
         if (mutable.value.busy || !stop.codeRequired || needsCheck(stop)) return
-        mutable.update { it.copy(codePrompt = CodePrompt(stop.deliveryId, stop.customerName), message = null, notice = null) }
+        mutable.update { it.copy(codePrompt = CodePrompt(stop.deliveryId, stop.customerName, stop.storeCode), message = null, notice = null) }
     }
     /** "Cancelar": back to the route, nothing marked. Not while iFood is checking. */
     fun cancelDeliveryCode() {
@@ -646,7 +648,10 @@ class WorkController(
             var expired = false
             var done = false
             try {
-                repository.verifyDeliveryCode(requestId, prompt.deliveryId, code, position)
+                if (prompt.storeCode) {
+                    val routeId = mutable.value.home?.route?.routeId ?: throw WorkProblem.fromServer("RPM_ROUTE_NOT_FOUND")
+                    repository.completeWithStoreCode(requestId, routeId, prompt.deliveryId, code, position)
+                } else repository.verifyDeliveryCode(requestId, prompt.deliveryId, code, position)
                 requestIds.remove(key)
                 done = true
                 mutable.update { it.copy(codePrompt = null, notice = "Entrega concluída.") }

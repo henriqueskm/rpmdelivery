@@ -147,7 +147,7 @@ select core_test.check('retried stop goes after the remaining first attempts',
 -- ---------------------------------------------------------
 select core_test.check('answer carries only the public fields',
  (select array_agg(k order by k) from jsonb_object_keys(core_test.public_view('t3')) k)
-  =array['arrivedAt','chat','courier','courierArea','deliveredAt','destination','distanceMeters','issueReason','promisedAt','restaurantName','startedAt','status','stopsBefore','storeLocation']);
+  =array['arrivedAt','chat','courier','courierArea','deliveredAt','deliveryCode','destination','distanceMeters','issueReason','promisedAt','restaurantName','startedAt','status','stopsBefore','storeLocation']);
 select core_test.check('the promise is the order time plus the promised minutes',
  (select o.promised_minutes is not null
    and (core_test.public_view('t3')->>'promisedAt')::timestamptz=o.ordered_at+make_interval(mins=>o.promised_minutes)

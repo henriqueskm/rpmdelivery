@@ -9,7 +9,7 @@ import { useWorkspace } from "@/hooks/use-workspace";
 import { formatBrazilianMobilePhone, isValidBrazilianMobilePhone } from "@/lib/brazilian-mobile-phone";
 import { loadRestaurantProfile, updateRestaurantProfile, type RestaurantProfile } from "@/services/restaurant";
 import type { ResolvedAddress } from "@/services/geocoding/types";
-import { AutoDispatchCard, RouteSettingsCard } from "./route-settings";
+import { AutoDispatchCard, DeliveryCodeCard, RouteSettingsCard } from "./route-settings";
 import "@/features/invitations/invitations.css";
 import "./store.css";
 
@@ -94,5 +94,6 @@ export function StoreProfile() {
     </form>}
     {profile && <RouteSettingsCard restaurantId={profile.id} />}
     {profile && <AutoDispatchCard restaurantId={profile.id} />}
+    {profile && <DeliveryCodeCard restaurantId={profile.id} />}
   </main>;
 }

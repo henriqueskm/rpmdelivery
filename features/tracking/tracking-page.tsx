@@ -49,6 +49,9 @@ function TrackingDetails({ token, tracking, offline }: { token: string; tracking
         <TrackingTimeLine tracking={tracking} />
         {/* The count says it shorter than the sentence: one or the other, not both. */}
         {stops ? <p className="tracking-chip">{stops}</p> : <p>{view.detail}</p>}
+        {tracking.deliveryCode && <p className="tracking-code">
+          <strong>Código de entrega:</strong> os 4 últimos números do seu telefone. Diga ao entregador na porta.
+        </p>}
       </section>
       {view.showMap && <TrackingMap courier={tracking.courier} courierArea={tracking.courierArea}
         destination={tracking.destination} store={tracking.store} distanceMeters={tracking.distanceMeters} />}

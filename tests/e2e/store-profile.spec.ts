@@ -124,6 +124,37 @@ test("dados da loja: o operador não liga o despacho automático", async ({ page
   await expect(auto.getByRole("checkbox", { name: "Montar as rotas sozinho" })).toBeDisabled();
 });
 
+test("dados da loja: o dono liga o código na entrega", async ({ page }) => {
+  const saved: Record<string, unknown>[] = [];
+  await mockSupabase(page, { existing: true, rpc: {
+    set_delivery_code_required: body => {
+      saved.push(body);
+      return { json: { maxStops: 8, maxDetourMinutes: 7, neighborMeters: 1500, autoDispatch: false,
+        autoDispatchHoldMinutes: 5, deliveryCodeRequired: body.p_on, canEdit: true } };
+    },
+  } });
+  await signIn(page);
+  await page.goto("/loja");
+  const card = page.getByRole("form", { name: "Código na entrega" });
+  const toggle = card.getByRole("checkbox", { name: "Pedir código na entrega" });
+  await expect(toggle).not.toBeChecked();
+  await expect(card).toContainText("4 últimos números do telefone");
+  await toggle.check();
+  await card.screenshot({ path: test.info().outputPath("delivery-code-card.png") });
+  await card.getByRole("button", { name: "Salvar" }).click();
+  await expect(card.getByRole("status")).toContainText("Código na entrega ligado.");
+  expect(saved).toEqual([{ p_restaurant_id: testRestaurant.id, p_on: true }]);
+});
+
+test("dados da loja: o operador não liga o código na entrega", async ({ page }) => {
+  await mockSupabase(page, { existing: true, role: "OPERATOR" });
+  await signIn(page);
+  await page.goto("/loja");
+  const card = page.getByRole("form", { name: "Código na entrega" });
+  await expect(card.getByText("Somente o dono ou um gerente da loja liga ou desliga.")).toBeVisible();
+  await expect(card.getByRole("checkbox", { name: "Pedir código na entrega" })).toBeDisabled();
+});
+
 test("painel avisa a entrega confirmada longe do endereço", async ({ page }) => {
   const now = new Date().toISOString();
   const order = (id: string, customer: string, deliveryStatus: string) => ({

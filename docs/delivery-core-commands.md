@@ -572,5 +572,30 @@ Garagem, subsolo ou rua sem sinal: antes o deslize "Entregue" dava "Sem conexão
 - Ela vai sozinha, na ordem do deslize, em cada leitura do app na tela e em cada leitura do serviço do turno (15 s na rota), então vai também com o celular no bolso. O mesmo `request_id` faz o servidor nunca registrar duas vezes, mesmo quando a primeira tentativa chegou e só a resposta se perdeu.
 - Longe do endereço (mais de 300 m, a mesma regra do servidor, medida no celular com o pino da parada), o motoboy confirma na hora, como com internet.
 - Recusada pelo servidor quando vai (a loja cancelou o pedido nesse meio tempo, a rota acabou): sai da fila e o app diz "A entrega de Helena Prado não foi registrada: ...". Outros erros (servidor fora, sessão vencida) mantêm a entrega para a próxima tentativa.
-- Não vale para parada com código de entrega do iFood, que precisa do iFood na hora.
+- Não vale para parada com código de entrega (do iFood ou da loja), que precisa ser conferido na hora.
 - Limite: o horário registrado é o de quando a entrega chega ao servidor, não o do deslize.
+
+## Código na entrega fora do iFood (migration 20261228120000, app 1.0.17)
+
+A loja para de entregar a notinha ao motoboy, então ele não tem o telefone do cliente (o `get_courier_route` nunca trouxe).
+Com a opção ligada em Dados da loja ("Código na entrega"), a parada pede um código na porta quando o pedido **não é do
+iFood** e tem o **celular do cliente** (`customer_phone`; contato de app ou número de marketplace fica em
+`customer_contact` e não conta). O código são os **4 últimos números desse celular**. Desligada por padrão.
+
+| Comando | Regras |
+| --- | --- |
+| `set_delivery_code_required(restaurant, on)` | Dono ou gerente (`RPM_MANAGER_REQUIRED`). Vale na hora, também para as paradas já na rua. `get_route_settings` devolve `deliveryCodeRequired`. |
+| `complete_delivery_with_code(request, route, delivery, code, lat?, lng?, acc?)` | Só o motoboy da rota, só a parada atual (`RPM_DELIVERY_STATE`). Código de 4 números (`RPM_DELIVERY_CODE_FIELDS`). Errado: responde `{ outcome: 'WRONG_CODE', attemptsLeft }` sem erro, para a contagem ficar gravada. Depois de 10 errados: `RPM_DELIVERY_CODE_LOCKED`. Certo: roda o `complete_delivery` como o motoboy, aceitando longe do pino (o código prova a porta; a loja ainda vê a distância). Mesmo `request` depois de entregue: devolve a entrega já feita. Opção desligada ou pedido sem celular: `RPM_DELIVERY_CODE_NOT_REQUIRED`. Os números digitados nunca são gravados. |
+| `complete_delivery` | Numa parada que pede o código da loja e ainda não teve o certo: `RPM_DELIVERY_CODE_REQUIRED`. |
+| `store_complete_delivery` | Continua funcionando: a loja pode marcar "Entregue" no painel (celular descarregado, cliente sem o código). |
+
+**App:** a parada traz `codeRequired` e `codeKind` (`IFOOD` ou `STORE`). O mesmo cartão do código do iFood aparece no
+lugar do "Entregue", com "Peça ao cliente os 4 últimos números do telefone dele.", e manda para
+`complete_delivery_with_code`. Sem internet o código não fica guardado no celular: os números ficam no cartão para tentar de novo.
+
+**Cliente:** a página de acompanhamento traz `deliveryCode` enquanto o pedido está vindo e mostra "Código de entrega: os 4
+últimos números do seu telefone. Diga ao entregador na porta." Nunca os números.
+
+**Implantação:** primeiro a migration (com a opção desligada nada muda), depois o painel e o app 1.0.17. Só ligar a opção
+numa loja quando os motoboys dela estiverem no 1.0.17: no app antigo, a parada com código abre o cartão do iFood, que
+recusa, e só a loja consegue marcar "Entregue".

@@ -100,6 +100,20 @@ internal class FakeWork : CourierWorkRepository {
         if (deliveryCodes[deliveryId] != code) throw WorkProblem.refused(IFOOD_CODE_WRONG)
         update(deliveryId, "DELIVERED")
     }
+    /** The store's code (customer's last 4 phone digits) for each stop that asks; wrong ones counted up to 10. */
+    val storeCodes = mutableMapOf<String, String>()
+    var storeCodeWrong = 0
+    override suspend fun completeWithStoreCode(requestId: String, routeId: String, deliveryId: String, code: String, position: GpsPoint?) {
+        requestIds += requestId
+        positions += position
+        codesTyped += code
+        record("complete_delivery_with_code:$routeId:$deliveryId")
+        if (noSignal) throw WorkProblem.network()
+        if (storeCodes[deliveryId] == null) throw WorkProblem.fromServer("RPM_DELIVERY_CODE_NOT_REQUIRED")
+        if (storeCodeWrong >= 10) throw WorkProblem.fromServer("RPM_DELIVERY_CODE_LOCKED")
+        if (storeCodes[deliveryId] != code) { storeCodeWrong++; throw WorkProblem.refused(IFOOD_CODE_WRONG) }
+        update(deliveryId, "DELIVERED")
+    }
     override suspend fun reportFailure(requestId: String, routeId: String, deliveryId: String, reason: FailureReason, notes: String) {
         requestIds += requestId
         record("report_delivery_failure:$deliveryId:${reason.name}:$notes")

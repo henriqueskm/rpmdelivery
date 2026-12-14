@@ -72,8 +72,13 @@ data class Stop(
     val attempts: Int,
     /** How the customer pays here; null when the store did not say (older orders). */
     val payment: StopPayment? = null,
-    /** iFood asked for the customer's delivery code: "Digitar código de entrega" takes the place of "Entregue". */
+    /** A code at the door (iFood's, or the store's): "Digitar código de entrega" takes the place of "Entregue". */
     val codeRequired: Boolean = false,
+    /**
+     * The store's code, not iFood's: the last 4 digits of the customer's phone, which the app never has.
+     * The database checks it (complete_delivery_with_code).
+     */
+    val storeCode: Boolean = false,
     /** When the server saw the courier at the door (GPS within 100 m or "Cheguei"); null before. */
     val arrivedAt: String? = null,
     /** The server knows the arrival (it sends arrivedAt): only then is there a "Cheguei" to press. */
@@ -392,6 +397,8 @@ fun parseRoute(route: JsonObject): CourierRoute {
                 payment = stop.child("payment")?.let(::parsePayment),
                 // Older servers do not send it: "Entregue" as before.
                 codeRequired = stop.text("codeRequired") == "true",
+                // Older servers send no codeKind: a code is always iFood's.
+                storeCode = stop.text("codeRequired") == "true" && stop.text("codeKind") == "STORE",
                 // Older servers do not send it: no "Cheguei", as before.
                 arrivedAt = stop.text("arrivedAt"),
                 arrivalKnown = stop.containsKey("arrivedAt"),
