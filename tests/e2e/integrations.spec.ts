@@ -29,11 +29,12 @@ test("integrações: pelo menu da loja, iFood e os sistemas que vêm aí", async
   const cardapioWeb = page.getByRole("region", { name: "Cardápio Web" });
   await expect(cardapioWeb.getByText("Desligado", { exact: true })).toBeVisible();
   await expect(cardapioWeb.getByRole("button", { name: "Conectar ao Cardápio Web" })).toBeVisible();
-  for (const name of ["Suitable", "Anota AI"]) {
-    const card = page.getByRole("region", { name });
-    await expect(card.getByText("Em breve", { exact: true })).toBeVisible();
-    await expect(card.getByRole("button")).toHaveCount(0);
-  }
+  const anotaAi = page.getByRole("region", { name: "Anota AI" });
+  await expect(anotaAi.getByText("Desligado", { exact: true })).toBeVisible();
+  await expect(anotaAi.getByRole("button", { name: "Ligar o Anota AI" })).toBeVisible();
+  const suitable = page.getByRole("region", { name: "Suitable" });
+  await expect(suitable.getByText("Em breve", { exact: true })).toBeVisible();
+  await expect(suitable.getByRole("button")).toHaveCount(0);
 
   // Phone width: nothing scrolls sideways.
   await page.setViewportSize({ width: 360, height: 760 });
