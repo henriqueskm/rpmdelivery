@@ -1,0 +1,7 @@
+.anota-connect { display: grid; gap: 10px; }
+.anota-connect .field { margin-bottom: 0; }
+.anota-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; line-height: 1.5; font-size: 14px; }
+.anota-check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding-top: 4px; font-size: 14px; font-weight: 600; line-height: 1.45; cursor: pointer; }
+.anota-check input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; padding: 0; accent-color: var(--accent); }
+.anota-connect .anota-check + .integration-detail { margin-top: -8px; }
+.anota-code { font-size: 13px; overflow-wrap: anywhere; word-break: break-all; }
