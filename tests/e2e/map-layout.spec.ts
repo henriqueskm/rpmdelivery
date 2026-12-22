@@ -102,7 +102,7 @@ test("clicar numa rota deixa só ela em destaque, com as outras transparentes; E
   await expect(filter(page, "Aguardando despacho")).toHaveAttribute("aria-pressed", "true");
 });
 
-test("os filtros ficam na primeira linha em qualquer largura e nada passa da tela", async ({ page }) => {
+test("os filtros ficam numa linha só, no topo (no celular, logo abaixo dos botões), e nada passa da tela", async ({ page }) => {
   await openMapStore(page, { layout: "map" });
   await expect(pins(page)).toHaveCount(5);
   const widths = test.info().project.name === "mobile-chromium" ? [360, 412] : [1920, 1366, 1280, 1100, 1024, 800];
@@ -112,7 +112,9 @@ test("os filtros ficam na primeira linha em qualquer largura e nada passa da tel
       .evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, right: r.right, bottom: r.bottom,
         filter: !!node.closest(".ops-map-filters"), cut: node.scrollWidth > node.clientWidth + 1 }; }));
     expect(new Set(boxes.filter(box => box.filter).map(box => Math.round(box.y))).size, `${width}: uma linha`).toBe(1);
-    expect(Math.min(...boxes.map(box => box.y)), `${width}: no topo`).toBe(boxes.find(box => box.filter)!.y);
+    const filtersTop = boxes.find(box => box.filter)!.y;
+    if (width <= 760) expect(filtersTop, `${width}: abaixo dos botões`).toBeGreaterThanOrEqual(Math.max(...boxes.filter(box => !box.filter).map(box => box.bottom)));
+    else expect(filtersTop, `${width}: na linha dos botões`).toBe(Math.min(...boxes.map(box => box.y)));
     for (const [index, a] of boxes.entries()) {
       expect(a.x >= 0 && a.right <= width && !a.cut, `${width}: dentro da tela, sem corte (${index})`).toBe(true);
       for (const b of boxes.slice(index + 1))

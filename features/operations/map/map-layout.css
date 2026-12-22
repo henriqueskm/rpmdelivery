@@ -29,21 +29,18 @@
 .is-map .ops-menu-button { background: #fff; }
 
 .ops-map-filters { display: flex; gap: 8px; margin-inline: auto; }
+/* On: the full color. Off: the same color, faint and see-through. */
 .operations .ops-map-filters button {
-  --c: #277347; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 15px 0 13px; border: 2px solid #fff; border-radius: 14px;
-  box-shadow: var(--float); color: #45524a; font-size: 15px; font-weight: 600; white-space: nowrap;
+  --c: #277347; display: flex; align-items: center; gap: 9px; min-height: 54px; padding: 0 16px; border: 2px solid rgb(255 255 255 / 0.75); border-radius: 14px;
+  background: color-mix(in srgb, var(--c) 16%, rgb(255 255 255 / 0.78)); box-shadow: 0 1px 4px rgb(29 44 36 / 0.16);
+  color: color-mix(in srgb, var(--c) 80%, black); font-size: 15px; font-weight: 600; white-space: nowrap;
 }
+.operations .ops-map-filters button:not(:disabled):hover { background: color-mix(in srgb, var(--c) 28%, rgb(255 255 255 / 0.85)); }
 .operations .ops-map-filters button[data-filter="builder"] { --c: #bd401b; }
 .operations .ops-map-filters button[data-filter="routes"] { --c: #234f8c; }
-.ops-map-filters button::before { content: ""; flex: none; width: 21px; height: 21px; border: 2px solid var(--c); border-radius: 6px; background: #fff center / 15px no-repeat; }
-.ops-map-filters b { color: var(--c); font-size: 19px; font-variant-numeric: tabular-nums; }
-.operations .ops-map-filters button[aria-pressed="true"] { background: var(--c); color: #fff; }
+.ops-map-filters b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.operations .ops-map-filters button[aria-pressed="true"] { border-color: #fff; background: var(--c); box-shadow: var(--float); color: #fff; }
 .operations .ops-map-filters button[aria-pressed="true"]:not(:disabled):hover { background: color-mix(in srgb, var(--c) 88%, black); }
-.ops-map-filters button[aria-pressed="true"] b { color: inherit; }
-.ops-map-filters button[aria-pressed="true"]::before {
-  border-color: #fff;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23202c25' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.4 3.3L13 4.5'/%3E%3C/svg%3E");
-}
 .ops-map-filters .is-short { display: none; }
 
 /* ---------- Side tabs and the open one ---------- */
@@ -102,7 +99,7 @@
 .operations .ops-map-legend button { min-height: 26px; padding: 2px 10px; border-color: #e1b16b; border-radius: 8px; background: #fff1de; color: #774200; font-size: 12px; font-weight: 600; pointer-events: auto; }
 .is-map .ops-new-issue { top: 84px; left: 110px; right: 78px; max-width: 640px; }
 
-/* ---------- Smaller windows: the filters never leave the top line, first their neighbors shrink ---------- */
+/* ---------- Smaller windows: the filters never leave the top, first their neighbors shrink ---------- */
 @media (max-width: 1540px) {
   .is-map .ops-header > .brand { padding: 0 8px; }
   .is-map .ops-header > .brand > span:last-child { display: none; }
@@ -114,7 +111,7 @@
   .is-map .ops-new-order > span { display: none; }
   .operations.is-map .ops-alert-toolbar button { min-width: 46px; padding: 0 8px; }
   .is-map .ops-alert-toolbar { gap: 6px; }
-  .operations .ops-map-filters button { gap: 8px; padding: 0 11px 0 9px; font-size: 14px; }
+  .operations .ops-map-filters button { gap: 8px; padding: 0 12px; font-size: 14px; }
 }
 @media (max-width: 1120px) {
   .ops-map-filters .is-long { display: none; }
@@ -127,9 +124,10 @@
 }
 @media (max-width: 760px) {
   .is-map .ops-header { inset: 10px 10px auto; flex-wrap: wrap; }
-  .ops-map-filters { order: -1; flex: 0 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
-  .operations .ops-map-filters button { flex-wrap: wrap; justify-content: center; gap: 2px 7px; min-height: 60px; padding: 6px 2px; }
-  .ops-map-filters .is-short { order: 3; flex: 0 0 100%; }
+  /* The buttons first, the filters on a thin line below them. */
+  .ops-map-filters { order: 9; flex: 0 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+  .operations .ops-map-filters button { justify-content: center; gap: 6px; min-height: 44px; padding: 0 4px; border-radius: 12px; font-size: 13px; }
+  .ops-map-filters b { font-size: 15px; }
   .is-map .ops-header > .brand { height: 46px; padding: 0 5px; }
   .is-map .ops-header-actions { flex: 1; }
   .operations.is-map .ops-header-actions button { width: 100%; }
@@ -140,13 +138,13 @@
   .operations .ops-map-tabs button { height: 54px; }
   .operations .ops-map-drawer { inset: auto 0 calc(64px + env(safe-area-inset-bottom)); width: auto; height: 44dvh; border-radius: 16px 16px 0 0; animation-name: ops-map-sheet-in; }
   @keyframes ops-map-sheet-in { from { opacity: 0; transform: translateY(32px); } }
-  .is-map .ops-map-full .ops-map-zoom { top: 134px; right: 10px; bottom: auto; }
+  .is-map .ops-map-full .ops-map-zoom { top: 116px; right: 10px; bottom: auto; }
   /* Two fingers zoom the map: only "Mostrar tudo" is needed. */
   .is-map .ops-map-full .ops-map-zoom button:not(:first-child) { display: none; }
   .is-map .mapboxgl-ctrl-bottom-left, .is-map .mapboxgl-ctrl-bottom-right { bottom: 66px; }
   .is-map[data-drawer] .mapboxgl-ctrl-bottom-left { left: 4px; }
   .is-map[data-drawer] .mapboxgl-ctrl-bottom-left, .is-map[data-drawer] .mapboxgl-ctrl-bottom-right { bottom: calc(44dvh + 66px); }
-  .ops-map-legend { top: 134px; bottom: auto; left: 10px; right: 66px; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .ops-map-legend { top: 116px; bottom: auto; left: 10px; right: 66px; flex-direction: column; align-items: flex-start; gap: 4px; }
   .ops-map-legend p { gap: 8px; padding: 3px 8px; font-size: 11px; }
   .is-map .ops-body { left: 10px; right: 10px; bottom: 98px; }
   .is-map[data-drawer] .ops-body { left: 10px; bottom: calc(44dvh + 96px); }
@@ -154,7 +152,7 @@
   .is-map[data-drawer] :is(.ops-release-alert, .ops-free-alert, .ops-map-bar) { display: none; }
   /* One offer at a time over a small map: first the courier waiting at the counter. */
   .is-map .ops-body:has(.ops-release-alert) .ops-free-alert:not(.ops-printer-alert) { display: none; }
-  .is-map .ops-new-issue { top: 134px; left: 10px; right: 10px; }
+  .is-map .ops-new-issue { top: 116px; left: 10px; right: 10px; }
   .operations .ops-map-bar { width: 100%; gap: 8px; padding: 10px 12px; }
   .ops-map-bar strong { flex: 1 0 100%; }
   .operations .ops-map-bar select { flex: 1 1 120px; max-width: none; }

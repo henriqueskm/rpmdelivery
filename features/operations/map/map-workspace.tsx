@@ -16,7 +16,7 @@ const PHONE = 760;
 function padding(drawer: MapDrawer | null) {
   const { innerWidth: width, innerHeight: height } = window;
   const wanted = width <= PHONE
-    ? { top: 206, left: 44, right: 44, bottom: drawer ? height * 0.44 + 86 : 175 }
+    ? { top: 190, left: 44, right: 44, bottom: drawer ? height * 0.44 + 86 : 175 }
     : { top: 150, left: drawer ? 550 : 160, right: 120, bottom: 150 };
   // A small window keeps at least a strip of map, or Mapbox refuses to frame.
   return { ...wanted, left: Math.min(wanted.left, Math.max(0, width - wanted.right - 120)),
