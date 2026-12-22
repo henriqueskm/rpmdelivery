@@ -11,6 +11,8 @@ Pedido do dono em 2026-12-22, depois da prévia do layout "Mapa inteiro". Vale n
 
 Os minutos são de carro, sem trânsito ao vivo (perfil `mapbox/driving`).
 
+- **Na fila de motoboys:** "volta em ~12 min" para quem está na rua: o que falta do caminho, 3 min em cada porta que falta e a volta para a loja. Quem volta antes aparece logo depois dos livres. Sem GPS, fora do caminho previsto, com ocorrência aberta ou sem o caminho das ruas aparece "sem previsão". Com ninguém livre, a Montagem mostra quem volta primeiro.
+
 ## Quando o Mapbox é consultado
 
 A Directions API é cobrada por pedido, com até 25 pontos em cada um. As regras para gastar pouco:
@@ -19,7 +21,7 @@ A Directions API é cobrada por pedido, com até 25 pontos em cada um. As regras
 2. **Só o que falta.** O servidor lê os trechos que a loja já tem (`read_route_paths`) e pede do primeiro ao último trecho que falta. Depois guarda (`save_route_paths`). Trocar a ordem só pede os pares novos.
 3. **Só quando a loja para de clicar.** Na montagem o painel espera 1,2 s sem mudança.
 4. **Nada enquanto a rota anda.** Motoboy andando, entrega feita e painel atualizando a cada 5 s não consultam nada. Atribuir a rota montada também não: é a mesma viagem.
-5. **Só com mapa na tela.** Nas colunas, as rotas são pedidas ao abrir Acompanhar rotas.
+5. **Uma vez por rota, com ou sem mapa na tela.** A coluna Motoboys também usa o caminho, para dizer quando cada um volta. Quase sempre a viagem já foi pedida na montagem e nada novo é cobrado.
 
 Se o Mapbox falhar, a linha fica reta e o painel tenta de novo a cada 5 min, até 3 vezes.
 
@@ -33,4 +35,5 @@ Se o Mapbox falhar, a linha fica reta e o painel tenta de novo a cada 5 min, at�
 
 - `lib/routing/paths-handler.ts` e `services/routing/mapbox-directions.ts`: servidor.
 - `features/operations/map/street-legs.ts`: regras puras (linha, corte no motoboy, contas). `use-street-legs.ts`: quando pedir.
-- `tests/unit/street-legs.test.ts`, `tests/unit/route-paths.test.ts`, `tests/sql/delivery-core/route-paths-contracts.sql` e `tests/e2e/map-layout.spec.ts`.
+- `features/operations/courier-return.ts`: previsão de volta.
+- `tests/unit/street-legs.test.ts`, `tests/unit/courier-return.test.ts`, `tests/unit/route-paths.test.ts`, `tests/sql/delivery-core/route-paths-contracts.sql` e `tests/e2e/map-layout.spec.ts`.

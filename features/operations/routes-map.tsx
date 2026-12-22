@@ -37,7 +37,7 @@ export function RoutesMap({ state, now, legs, shown, onShow }: {
     <OperationsMap embedded className="ops-routes-map-canvas" padding={padding}
       label={riding ? `Mapa com a loja e ${riding === 1 ? "1 motoboy" : `${riding} motoboys`} na rua` : "Mapa com a loja e as próximas entregas"}
       unavailable="Mapa indisponível no momento."
-      store={state.restaurantLocation} orders={NONE} selected={NONE} routes={routes} view={view} now={now} peek={null} legs={legs}
+      store={state.restaurantLocation} orders={NONE} selected={NONE} routes={routes} view={view} now={now} peek={NONE} legs={legs}
       events={{ onToggle: nothing, onTap: nothing, onHover: nothing, onRoute: id => onShow(shown === id ? null : id),
         onBackground: () => onShow(null), onShowAll: () => { onShow(null); setFrame(current => current + 1); } }} />
     <figcaption>

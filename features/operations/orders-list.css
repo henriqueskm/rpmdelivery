@@ -1,0 +1,117 @@
+/*
+ * "Aguardando despacho": groups (deadline bands or bairros) of two-line rows, about 46 px each.
+ * The list measures itself: the side tab of "Mapa inteiro" is as narrow as a phone.
+ */
+.operations { --late: #d0021b; }
+.ops-list-toolbar { padding-block: 6px; }
+.ops-arrange { display: flex; padding: 3px; border-radius: 9px; background: #e9ede5; }
+.operations .ops-arrange button { min-height: 32px; padding: 3px 12px; border: 0; border-radius: 7px; background: none; color: #45534a; font-size: 13px; font-weight: 600; }
+.operations .ops-arrange button[aria-pressed="true"] { background: #fff; color: #202c25; box-shadow: 0 1px 2px rgb(32 44 37 / 0.16); }
+
+.ops-order-list { container-type: inline-size; }
+
+/* The box shows the order's place in the route; on a group, all or part of it. */
+.operations input[type="checkbox"].ops-pick {
+  appearance: none; flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 0; cursor: pointer;
+  border: 2px solid #758478; border-radius: 6px; background: #fff; color: #fff; font-size: 13px; font-weight: 750; line-height: 1;
+}
+.operations input[type="checkbox"].ops-pick:is(:checked, :indeterminate) { background: #bd401b; border-color: #bd401b; }
+.ops-pick[data-mark]::before { content: attr(data-mark); }
+
+/* ---------- Groups ---------- */
+.ops-order-group {
+  position: sticky; z-index: 2; top: 0; display: flex; align-items: center;
+  background: #f1f4ee; border-bottom: 1px solid var(--line);
+}
+.ops-order-group > label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 12px; cursor: pointer; }
+.ops-order-group strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; }
+.ops-order-group small { flex: none; font-size: 13px; color: #55635a; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ops-order-group .ops-due { margin-left: auto; }
+.operations .ops-order-group > button { flex: none; display: grid; place-items: center; width: 42px; min-height: 34px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
+.ops-order-group svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 150ms ease-out; }
+.ops-order-group > button[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.ops-order-group[data-tone="late"] { background: #fbe3e6; color: #97091f; }
+.ops-order-group[data-tone="near"] { background: #fbf1dc; color: #6b4600; }
+.ops-order-group[data-tone] small { color: inherit; }
+
+/* ---------- Rows ---------- */
+.ops-order {
+  --tone: #277347;
+  position: relative; display: flex; align-items: center; padding-right: 6px;
+  border-bottom: 1px solid #e9ece6; background: #fff;
+}
+.ops-order[data-tone="orange"], .ops-due[data-tone="orange"] { --tone: #8a5a00; }
+.ops-order:is([data-tone="red"], [data-tone="late"]), .ops-due:is([data-tone="red"], [data-tone="late"]) { --tone: var(--late); }
+.operations .ops-order > .ops-pick { position: absolute; left: 12px; }
+/* The whole row picks the order: the label reaches under the box, to the row's edges. */
+.ops-order-content {
+  flex: 1; min-width: 0; min-height: 45px; padding: 3px 8px 5px 42px; cursor: pointer;
+  display: grid; grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr) auto; align-content: center;
+}
+.ops-order-line { min-width: 0; display: flex; align-items: center; gap: 0 6px; font-size: 14px; line-height: 19px; white-space: nowrap; }
+.ops-order-line.is-second { grid-column: 1 / 4; contain: inline-size; font-size: 13px; line-height: 18px; color: #55635a; }
+.ops-order-ref { flex: none; font-size: 14px; font-weight: 450; }
+.ops-customer, .ops-destination, .ops-order-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ops-customer { font-weight: 650; }
+.ops-destination { flex: 0 1 auto; }
+.ops-order-note { flex: 1 1 0; color: #7c541d; }
+.ops-order-note b { font-weight: 750; }
+.ops-order-payment { align-self: center; margin-left: 8px; white-space: nowrap; font-size: 13px; font-weight: 600; line-height: 18px; color: #7a3a10; font-variant-numeric: tabular-nums; }
+.ops-order-payment.is-paid { font-weight: 450; color: #2f5d4b; }
+.ops-order .ops-order-origin { flex: none; line-height: 16px; }
+.ops-order .ops-order-origin.is-icon { flex: none; padding: 1px 4px; }
+.ops-order-deadline { grid-area: 1 / 4 / 3 / 5; align-self: center; margin-left: 8px; }
+.operations .ops-order-edit-promise { flex: none; }
+.ops-order > .ops-order-menu, .operations .ops-order-whatsapp { flex: none; }
+.ops-order > .ops-order-menu > summary { margin-block: 0; }
+
+.ops-due {
+  --tone: #277347;
+  flex: none; display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; line-height: 20px; white-space: nowrap;
+  font-variant-numeric: tabular-nums; color: var(--tone); background: color-mix(in srgb, var(--tone) 11%, white);
+}
+.ops-due[data-tone="late"] { background: var(--late); color: #fff; }
+.ops-due-mark { display: none; }
+
+.ops-order-track { position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; pointer-events: none; }
+.ops-order-track > span { display: block; height: 100%; border-radius: 0 2px 2px 0; background: var(--tone); opacity: 0.75; }
+.ops-order[data-tone="late"] { background: #fdecee; }
+.ops-order.is-selected { background: #fff1ea; box-shadow: inset 4px 0 #bd401b; }
+@media (hover: hover) and (pointer: fine) {
+  .ops-order:hover { background: #f4f5ef; }
+  .ops-order[data-tone="late"]:hover { background: #fbdfe2; }
+  .ops-order.is-selected:hover { background: #ffe8dd; }
+}
+.operations .ops-order-more { display: block; width: calc(100% - 24px); margin: 12px; min-height: 44px; }
+
+/* Room for how it is paid only in a wide column; the card and "Ver pedido" always have it. */
+@container (max-width: 619px) { .ops-order-payment-method { display: none; } }
+/* The side tab and phones: the amount goes to the second line, which runs under a shorter tag. */
+@container (max-width: 439px) {
+  .ops-order .ops-order-content { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .ops-order .ops-order-line:first-child { grid-column: 1 / 3; }
+  .ops-order .ops-order-deadline { grid-area: 1 / 3; }
+  .ops-order .ops-due { padding-inline: 7px; font-size: 12px; line-height: 17px; }
+  .ops-order .ops-order-payment { grid-row: 2; margin: 0 6px 0 0; }
+  .ops-order .ops-order-line.is-second { grid-row: 2; grid-column: 2 / 4; }
+  .ops-order .ops-order-origin { max-width: 9ch; }
+  .ops-order-payment-words { display: none; }
+  .ops-due-mark { display: inline; }
+  .ops-due-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* One line of tools where it is narrow: the tab "Montagem" beside it already counts what is chosen. */
+.ops-map-drawer .ops-list-toolbar > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 600px) {
+  .ops-list-toolbar { position: relative; }
+  .ops-list-toolbar > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (pointer: coarse), (max-width: 1099px) {
+  .operations .ops-arrange button, .ops-order-group > label, .operations .ops-order-group > button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .ops-order-group svg { transition: none; } }
+
+/* ---------- Couriers: who is back when ---------- */
+.operations .ops-courier-task { margin: -3px 0 2px 30px; font-size: 13px; line-height: 18px; color: #55635a; }
+.status-unknown .ops-courier-pill { background: #eceeea; color: #4c5a50; }
+.ops-builder-actions .ops-next-back { margin: 0 0 8px; padding: 9px 12px; border-radius: 8px; background: #e9f0f9; color: #1f447a; font-size: 13px; }
+.ops-builder-actions .ops-next-back strong { color: inherit; }

@@ -5,6 +5,7 @@ import { WaitingMap } from "./waiting-map";
 import { Badge, Empty, Icon, RouteBadge } from "./ui";
 
 const NO_LEGS: StreetLegs = new Map();
+const NO_PEEK: readonly string[] = [];
 
 type BuilderProps = {
   /** Absent with real data: route optimization stays off until the simulation. */
@@ -27,6 +28,10 @@ type BuilderProps = {
   legs?: StreetLegs;
   /** Real data: "~24 min · 6,1 km" of the route as it is, when every way is known. */
   estimate?: string | null;
+  /** Real data, nobody free: "Diego volta em ~4 min." */
+  nextBack?: string | null;
+  /** Real data: the orders under the mouse in the list, so their pins stand out on the map. */
+  peek?: readonly string[];
   /** Demo only: "Montagem automática" in the heading (not in the enlarged view). */
   headingAction?: ReactNode;
 };
@@ -103,6 +108,8 @@ function BuilderContent({
   mapBehind = false,
   legs = NO_LEGS,
   estimate,
+  nextBack,
+  peek = NO_PEEK,
 }: BuilderProps & {
   onExpand?: () => void;
   onClose?: () => void;
@@ -155,7 +162,7 @@ function BuilderContent({
           Sugerir sequência
         </button>}
       </div>
-      {withMap && <WaitingMap store={state.restaurantLocation} orders={editableOrders(state, editingId)} selected={selected} legs={legs}
+      {withMap && <WaitingMap store={state.restaurantLocation} orders={editableOrders(state, editingId)} selected={selected} peek={peek} legs={legs}
         onToggle={id => onSelect(selected.includes(id) ? selected.filter(other => other !== id) : [...selected, id])} />}
       <div
         className="ops-panel-scroll"
@@ -221,6 +228,7 @@ function BuilderContent({
         )}
       </div>
       <div className="ops-builder-actions">
+        {!editing && nextBack && <p className="ops-next-back"><strong>Ninguém livre agora.</strong> {nextBack}</p>}
         <label htmlFor={courierInputId}>
           Motoboy {editing ? "reservado" : "disponível"}
         </label>

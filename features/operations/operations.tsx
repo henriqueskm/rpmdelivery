@@ -43,6 +43,7 @@ import { useShiftChats } from "./live/use-shift-chats";
 import { conversations, customerConversations, totalUnread } from "./live/chat";
 import { useOperationsClock } from "./use-operations-clock";
 import { Icon } from "./ui";
+import { courierReturns, nextBack } from "./courier-return";
 import { EditingBar, SelectionBar, TappedOrder } from "./map/map-cards";
 import { MapFilters } from "./map/map-filters";
 import { MapWorkspace } from "./map/map-workspace";
@@ -57,6 +58,7 @@ import "./automatic.css";
 import "./issues.css";
 import "./chat.css";
 import "./operations-layout.css";
+import "./orders-list.css";
 import "./map/map.css";
 import "./map/map-layout.css";
 
@@ -368,16 +370,18 @@ function OperationsWorkspace({
   const [panelLayout, setPanelLayout] = usePanelLayout();
   const onMap = !!live && panelLayout === "map";
   const map = useMapLayout({ active: onMap, state, selected, editingId, onSelect: setSelected });
-  // The ways along the streets, asked once per trip: the routes while a map shows them, and the one being built.
-  const following = onMap || trackerOpen;
+  // The ways along the streets, asked once per trip: the routes not finished yet and the one being built.
+  // Without a map on screen they still say when each courier is back.
   const chosenStops = selected.map(id => state.orders.find(order => order.id === id)?.location);
   const legs = useStreetLegs({ restaurantId: live?.restaurantId, store: state.restaurantLocation, building: chosenStops,
-    routes: following ? map.routes.map(route => route.stops.map(stop => stop.at)) : [] });
+    routes: map.routes.map(route => route.stops.map(stop => stop.at)) });
   const chosenEstimate = live ? tripText(state.restaurantLocation, chosenStops, legs) : null;
-  const estimates = Object.fromEntries(!live || !following ? [] : map.routes.flatMap(route => {
+  const estimates = Object.fromEntries(!live ? [] : map.routes.flatMap(route => {
     const text = routeText(route, state.restaurantLocation, legs);
     return text ? [[route.id, text]] : [];
   }));
+  const returns = live ? courierReturns(state, map.routes, state.restaurantLocation, legs, now) : undefined;
+  const nextCourierBack = returns ? nextBack(state, returns) : null;
   const openBuilder = () => { setActiveTab("builder"); if (onMap) map.open("builder"); };
   /** Opens "Acompanhar rotas", on a given route when there is one (scrolled to and focused). */
   function followRoute(id?:string) {
@@ -429,7 +433,7 @@ function OperationsWorkspace({
       selected={selected}
       editingId={editingId}
       onSelect={onMap ? map.select : setSelected}
-      onPeek={onMap ? map.setPeek : undefined}
+      onPeek={live ? map.setPeek : undefined}
     />
   );
   const builderPanel = (
@@ -450,6 +454,8 @@ function OperationsWorkspace({
       mapBehind={onMap}
       legs={legs}
       estimate={chosenEstimate}
+      nextBack={nextCourierBack}
+      peek={map.peek}
       pending={saving}
       onCourier={setCourierId}
       onSelect={onMap ? map.select : setSelected}
@@ -458,7 +464,7 @@ function OperationsWorkspace({
     />
   );
   const couriersPanel = (
-    <CouriersPanel state={state} now={now} managementHref={courierManagementHref}
+    <CouriersPanel state={state} now={now} routes={map.routes} returns={returns} estimates={estimates} managementHref={courierManagementHref}
       onReviewShift={live ? reviewShift : undefined} onMarkArrived={live ? markArrived : undefined} onMarkRouteArrived={live ? markRouteArrived : undefined} pending={saving}
       onPay={live ? () => payMenu.current?.open() : undefined}
       onDayClose={live ? () => dayCloseMenu.current?.open() : undefined}
@@ -627,7 +633,7 @@ function OperationsWorkspace({
             : map.view.drawer !== "builder" && (editingRoute
             ? <EditingBar reference={editingRoute.reference} count={selected.length} onOpen={() => map.open("builder")} />
             : selected.length > 0 && !map.view.routeId && (map.view.drawer === null || map.view.drawer === "orders") &&
-              <SelectionBar state={state} count={selected.length} estimate={chosenEstimate} courierId={courierId} pending={saving}
+              <SelectionBar state={state} count={selected.length} estimate={chosenEstimate} courierId={courierId} pending={saving} nextBack={nextCourierBack}
                 onCourier={setCourierId} onAssign={() => void assignRoute()} onClear={cancel} />)}
         </> : <>
         <nav

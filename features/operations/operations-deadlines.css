@@ -11,14 +11,6 @@
 }
 .ops-default-promise span, .ops-default-promise strong { display: block; }
 .ops-default-promise span { color: #647068; }
-.ops-order {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 44px;
-  gap: 3px 8px;
-  padding-block: 4px;
-}
-.ops-order .ops-order-content { width: auto; cursor: pointer; align-self: center; }
-.ops-order .ops-order-identity { gap: 0 8px; line-height: 1.3; }
 .operations .ops-order-edit-promise {
   min-width: 44px;
   min-height: 44px;
@@ -26,12 +18,7 @@
   font-size: 11px;
   background: transparent;
   border-color: transparent;
-  grid-column: 3;
-  grid-row: 1 / 4;
-  align-self: center;
 }
-.ops-order .ops-order-note { grid-column: 2; grid-row: 2; margin-top: 0; }
-.ops-order-deadline { grid-column: 2; grid-row: 3; min-width: 0; }
 .ops-deadline {
   display: flex;
   flex-wrap: wrap;
@@ -61,11 +48,6 @@
 .ops-deadline-fill { display: block; height: 100%; background: var(--deadline-color); border-radius: inherit; }
 @media (max-width: 600px) {
   .ops-deadline-other-day strong { flex-basis: 100%; order: -1; }
-  .ops-order { padding-block: 1px; row-gap: 0; }
-  .ops-order .ops-order-identity { line-height: 1.25; }
-  .operations .ops-order-edit-promise { grid-row: 1; margin-block: -5px; align-self: start; }
-  .ops-order .ops-order-note,
-  .ops-order-deadline { grid-column: 2 / -1; }
 }
 .operations .ops-deadline-button {
   min-height: 44px;
@@ -120,30 +102,18 @@
 }
 
 /* The tracking link from the store's own WhatsApp (real data): one tap, beside "⋯", always in sight. */
-.ops-order.has-whatsapp { grid-template-columns: 18px minmax(0, 1fr) 44px 44px; }
-.ops-order.has-whatsapp .ops-order-menu { grid-column: 4; }
 .operations .ops-order-whatsapp {
   position: relative;
-  grid-column: 3;
-  grid-row: 1;
-  align-self: start;
-  justify-self: end;
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
-  margin-block: -6px;
   border-radius: 8px;
   color: #1d7a46;
   text-decoration: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .operations .ops-order-whatsapp:hover, .operations .ops-whatsapp-text:hover { background: #e6f3ea; }
-}
-/* Phone: the deadline line stays clear of the button (it otherwise runs under columns 3 and 4). */
-@media (max-width: 600px) {
-  .ops-order.has-whatsapp .ops-order-note,
-  .ops-order.has-whatsapp .ops-order-deadline { grid-column: 2 / 3; }
 }
 .operations .ops-order-whatsapp:focus-visible,
 .operations .ops-whatsapp-text:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }

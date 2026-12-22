@@ -19,8 +19,8 @@ const padding = (height: number) => height < 220 ? { top: 44, right: 64, bottom:
  * "Montagem de rota" with real data: the orders waiting, on the map, colored by deadline, with the
  * store. A click on a pin puts the order in the route (its number in the route shows on the pin).
  */
-export function WaitingMap({ store, orders, selected, legs, onToggle }: {
-  store?: { latitude: number; longitude: number }; orders: DemoOrder[]; selected: string[]; legs: StreetLegs; onToggle: (id: string) => void;
+export function WaitingMap({ store, orders, selected, peek, legs, onToggle }: {
+  store?: { latitude: number; longitude: number }; orders: DemoOrder[]; selected: string[]; peek: readonly string[]; legs: StreetLegs; onToggle: (id: string) => void;
 }) {
   const [view, setView] = useState(initialView);
   const [now, setNow] = useState(() => Date.now());
@@ -35,7 +35,7 @@ export function WaitingMap({ store, orders, selected, legs, onToggle }: {
     <OperationsMap embedded className="ops-waiting-map-canvas" padding={padding}
       label={`Mapa com ${orders.length === 1 ? "1 pedido aguardando" : `${orders.length} pedidos aguardando`}`}
       unavailable="Mapa indisponível no momento. Selecione os pedidos na área Pedidos."
-      store={store} orders={orders} selected={selected} routes={NO_ROUTES} view={view} now={now} peek={null} legs={legs}
+      store={store} orders={orders} selected={selected} routes={NO_ROUTES} view={view} now={now} peek={peek} legs={legs}
       events={{ onToggle, onTap: onToggle, onHover, onRoute: nothing, onBackground: nothing, onShowAll: () => setView(frameAgain) }} />
     <figcaption>
       <MapTones />

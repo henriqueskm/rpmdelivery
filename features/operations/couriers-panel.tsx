@@ -4,6 +4,8 @@ import {
   plural,
   type DemoState,
 } from "./model";
+import { couriersInOrder, courierTask, returnText, type CourierReturns } from "./courier-return";
+import type { MapRoute } from "./map/map-routes";
 import { Badge, Empty, Icon } from "./ui";
 import { courierLocationOff, locationOffLabel, locationOffReasonText } from "./location-off";
 import Link from "next/link";
@@ -14,8 +16,14 @@ const statusKey: Record<string, string> = {
   "Disponível": "available", "Reservado": "reserved", "Em rota": "on-route", "Retornando": "returning", "Turno pendente": "pending", "A caminho": "arriving",
 };
 
-export function CouriersPanel({ state, now, managementHref, onReviewShift, onMarkArrived, onMarkRouteArrived, pending, onPay, onDayClose, onOpenCourier, chat }: {
+export function CouriersPanel({ state, now, managementHref, onReviewShift, onMarkArrived, onMarkRouteArrived, pending, onPay, onDayClose, onOpenCourier, chat, routes, returns, estimates }: {
   state: DemoState; managementHref?: string;
+  /** The routes not finished yet, for the line under who has one. */
+  routes: MapRoute[];
+  /** Real data: when each courier on the street is back. Absent, the pill says only "Em rota". */
+  returns?: CourierReturns;
+  /** Real data: "~16 min · 5,9 km" of each route still at the store. */
+  estimates?: Record<string, string>;
   /** Device time, for "Sem GPS · 5 min" (real data only: the demo never has it). */
   now?: number;
   /** Real data: the name opens the courier card. */
@@ -40,9 +48,6 @@ export function CouriersPanel({ state, now, managementHref, onReviewShift, onMar
     if ((event.target as HTMLElement).closest(".ops-order-menu-list button, .ops-order-menu-list a") && menu.current)
       menu.current.open = false;
   }
-  const rest = state.couriers.filter(
-    (c) => !available.some((a) => a.id === c.id),
-  );
   return (
     <>
       <div className="ops-panel-heading">
@@ -77,13 +82,16 @@ export function CouriersPanel({ state, now, managementHref, onReviewShift, onMar
             A disponibilidade depende de vínculo ativo e aprovação do turno.
           </Empty>
         ) : (
-          [...available, ...rest].map((c) => {
+          couriersInOrder(state, returns).map((c) => {
             const position = available.findIndex((a) => a.id === c.id);
             const label = courierLabel(state, c);
+            const back = returns?.[c.id];
+            const forecast = (label === "Em rota" || label === "Retornando") && back !== undefined ? returnText(back) : null;
+            const task = courierTask(state, c, routes, estimates);
             const gpsOff = now === undefined ? null : courierLocationOff(state, c.id, now);
             return (
-              // One line per courier, so 15 of them fit without much scrolling: queue position, name and
-              // the status pill (the only colored part). Approving a shift adds a second line.
+              // Queue position, name and the status pill (the only colored part); who has a route gets
+              // a second line about it. Approving a shift adds its buttons.
               <div
                 className={`ops-courier ${position === 0 ? "is-next" : ""}`}
                 key={c.id}
@@ -100,10 +108,11 @@ export function CouriersPanel({ state, now, managementHref, onReviewShift, onMar
                     : <strong dir="auto" title={c.name}>{c.name}</strong>}
                   {/* "1º" and the highlighted row already say it; the word stays for screen readers. */}
                   {position === 0 && <span className="ops-visually-hidden">Próximo da fila</span>}
-                  <span className={`ops-courier-status status-${statusKey[label]}`}>
-                    <span className="ops-courier-pill">{label}{position >= 0 && ` · ${c.availableMinutes} min`}</span>
+                  <span className={`ops-courier-status status-${back === null ? "unknown" : statusKey[label]}`}>
+                    <span className="ops-courier-pill">{forecast ?? label}{position >= 0 && ` · ${c.availableMinutes} min`}</span>
                   </span>
                 </div>
+                {task && <small className="ops-courier-task">{task}</small>}
                 {gpsOff && now !== undefined && (
                   // On the street with the phone's location off: the store should call the courier.
                   <span className="ops-courier-gps-off" title={`${c.name}: ${locationOffReasonText(gpsOff.reason)}`}>
