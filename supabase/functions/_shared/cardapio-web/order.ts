@@ -5,6 +5,7 @@
 // Docs: docs.cardapioweb.com → Webhooks → Eventos (ORDER_CREATED, ORDER_STATUS_UPDATED: event_id,
 // event_type, merchant_id, order_id, order_status, created_at; summary only, the order is read with
 // GET /api/partner/v1/orders/{order_id}) and API de Pedidos (the order's fields).
+import type { AddressQuery } from "../geocoding/mapbox.ts";
 import type { ImportedOrder } from "../integrations/link.ts";
 
 type Json = Record<string, unknown>;
@@ -147,7 +148,9 @@ const minutesBetween = (from: string, to: string) => Math.round((Date.parse(to) 
 const isTime = (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value));
 
 export type SkipReason = "INVALID" | "NOT_DELIVERY" | "PLATFORM_DELIVERY" | "IFOOD_DIRECT";
-export type OrderPlan = { import: ImportedOrder; status: string | null; number: string | null } | { skip: SkipReason; status: string | null };
+/** place: what to search on the map when the order came without its point (null when it has one). */
+export type OrderPlan = { import: ImportedOrder; status: string | null; number: string | null; place: AddressQuery | null }
+  | { skip: SkipReason; status: string | null };
 
 /**
  * GET /orders/{id} → import_order's arguments. Only delivery orders the store's own couriers take
@@ -192,8 +195,12 @@ export function orderToImport(payload: unknown, options: { ifoodDirect: boolean 
   const payment = paymentFor(o.payments);
   const items = itemsFor(o.items);
   const displayId = clip(o.display_id, 40);
+  // A counter order typed by the store has no point: the webhook looks the address up (geocoding/mapbox).
+  const city = clip(address.city, 120);
+  const place = !hasPoint && number && city ? { street, number, city, neighborhood: clip(address.neighborhood, 120),
+    state: clip(address.state, 2), postalCode: clip(address.postal_code, 9) } : null;
 
-  return { status, number: displayId, import: {
+  return { status, number: displayId, place, import: {
     ...(items ? { p_items: items } : {}),
     p_external_id: id,
     p_source_app: marketplace,

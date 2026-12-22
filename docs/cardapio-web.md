@@ -20,6 +20,7 @@ Referência: docs.cardapioweb.com (Autenticação → OAuth; CW App Store → In
 
 - **Quais pedidos entram:** `order_type = delivery`, `delivered_by` da loja (ou vazio), quando a loja **aceita** (`confirmed`) ou marca pronto (`ready`). Retirada, consumo no local e entrega da plataforma (iFood, 99, Keeta…) ficam de fora. Agendado entra quando o Cardápio Web avisar que começou o preparo.
 - **iFood pelo Cardápio Web:** entra com origem "iFood (CW)", sem o celular do cliente (regra do iFood). Se a loja já recebe o iFood direto pelo RpmDelivery (`IFOOD_MERCHANTS`), o pedido iFood que chega pelo Cardápio Web é ignorado, para não entrar duas vezes.
+- **Ponto no mapa:** vem do Cardápio Web quando ele manda `latitude`/`longitude` (pedido do cardápio digital). Pedido lançado no balcão do Cardápio Web chega sem ponto: o webhook procura o endereço no Mapbox (Geocoding v6, rua, número, bairro, cidade, UF e CEP cada um no seu campo) e só guarda o ponto quando o Mapbox acha **aquele número** (`match_code.address_number = matched`, não estimado entre dois), na mesma rua e cidade, com confiança que não seja `low`. Sem certeza, sem `MAPBOX_ACCESS_TOKEN`, ou com o Mapbox lento (a busca tem até 1,5 s e nunca passa de 4 s desde a chegada do evento), o pedido entra sem ponto e a loja marca no mapa, como antes. Código em `supabase/functions/_shared/geocoding/mapbox.ts`.
 - **Número do pedido:** `reference` = `display_id` (o número que a loja vê no Cardápio Web); `external_id` = id interno do Cardápio Web.
 - **Pagamento na porta:** pago online ou já pago → pago; o que falta com uma forma só → dinheiro (com troco), maquininha ou Pix; misto ou desconhecido → não informado.
 - **Cancelado lá:** pedido ainda aguardando é cancelado aqui. Se já saiu, nada muda e a loja vê o aviso "cancelou um pedido que já está em rota".
@@ -31,14 +32,14 @@ Referência: docs.cardapioweb.com (Autenticação → OAuth; CW App Store → In
 
 ## Ligar (feito pelo Henrique, depois do cadastro)
 
-O cadastro do app é por e-mail (rascunho em `/mnt/project-files/integracoes/cardapio-web-cadastro.md`). O Cardápio Web responde com o `client_id` e o `webhook_token`. Esses valores **não** vão para o chat nem para arquivos.
+O cadastro do app é pelo portal CW Devs (https://cwdevs.onrender.com/apps, "Solicitar publicação"). O app RpmDelivery foi pedido em 08/12/2026 (privado, Logística, escopos `auth`, `orders` e `drivers`); a CW libera primeiro o Sandbox e mostra o `client_id` e o `webhook_token` no cartão do app. Depois do teste no Sandbox, o botão "Publicação Pronta para Produção" pede a produção, que tem credenciais próprias. Esses valores **não** vão para o chat nem para arquivos.
 
 1. Aplicar a migration `20261226130000_cardapio_web.sql` (depois da `20261225120000` da base e da `20261226120000_open_delivery` da Saipos, se ela já estiver na main).
 2. Guardar os segredos, digitando no terminal do PC:
    ```
    npx supabase secrets set CARDAPIO_WEB_CLIENT_ID=<client_id> CARDAPIO_WEB_WEBHOOK_TOKEN=<webhook_token> --workdir .
    ```
-   Para testar no sandbox do Cardápio Web antes, inclua `CARDAPIO_WEB_ENV=sandbox` (e tire depois). `PUBLIC_SITE_URL` (já usado pelo WhatsApp) é para onde o dono volta depois de conectar; sem ele, `https://www.rpmdelivery.com.br`.
+   Para testar no sandbox do Cardápio Web antes, inclua `CARDAPIO_WEB_ENV=sandbox` (e tire depois). `PUBLIC_SITE_URL` (já usado pelo WhatsApp) é para onde o dono volta depois de conectar; sem ele, `https://www.rpmdelivery.com.br`. `MAPBOX_ACCESS_TOKEN` (o mesmo da Vercel) liga a busca do ponto no mapa para pedido sem localização.
 3. Publicar as funções:
    ```
    npx supabase functions deploy cardapio-web-oauth --no-verify-jwt --workdir .

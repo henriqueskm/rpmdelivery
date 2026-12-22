@@ -7,6 +7,7 @@
 // told on the Integrações page) and 500 only for what may work on the next try (Cardápio Web or our
 // database briefly unreachable). Each event is recorded once by its event_id; a redelivered event
 // that was already handled is answered at once.
+import type { AddressQuery, FoundPoint } from "../geocoding/mapbox.ts";
 import { alreadyHandled, cancelOrder, findLink, importOrder, logEvent, type EventStatus } from "../integrations/link.ts";
 import type { ServiceCall } from "../integrations/outbox.ts";
 import { CwAuthLost, reportAuthLost, type CwSession } from "./client.ts";
@@ -19,6 +20,12 @@ export type WebhookDeps = {
   /** True when the store gets its iFood orders straight from iFood (IFOOD_MERCHANTS). */
   ifoodDirect: (restaurantId: string) => boolean;
   today: () => string;
+  /**
+   * The map point of an address, for an order that came without one (findPoint, within what is left
+   * of the 5 s). Null when not sure: the order comes in without it and the store places it. Left out
+   * when the map search is not set up (no MAPBOX_ACCESS_TOKEN).
+   */
+  locate?: (place: AddressQuery) => Promise<FoundPoint | null>;
 };
 
 export type WebhookAnswer = { status: 200 | 500; body: Record<string, unknown> };
@@ -80,7 +87,10 @@ export async function handleEvent(event: CwEvent, deps: WebhookDeps): Promise<We
   if (now !== "IMPORT") { await record("IGNORED", { error: planned.status ?? "STATUS" }); return ok(now); }
   if ("skip" in planned) { await record("IGNORED", { error: planned.skip }); return ok(planned.skip); }
 
-  const imported = await importOrder(service, link.integrationId, planned.import).catch(() => null);
+  const point = planned.place && deps.locate ? await deps.locate(planned.place).catch(() => null) : null;
+  const toImport = point ? { ...planned.import, p_latitude: point.latitude, p_longitude: point.longitude,
+    p_address_provider: "mapbox", p_address_provider_id: point.providerId } : planned.import;
+  const imported = await importOrder(service, link.integrationId, toImport).catch(() => null);
   if (!imported) { await record("FAILED", { error: "IMPORT_UNREACHABLE" }); return again("IMPORT_UNREACHABLE"); }
   if (imported.ok) {
     await record("PROCESSED", { orderId: imported.orderId });
