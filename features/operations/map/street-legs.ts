@@ -128,6 +128,20 @@ export function tripText(store: Point | undefined, stops: (Point | undefined)[],
   return estimateText(seconds, meters);
 }
 
+/** How long until the courier is back at the store: what is left of the ride, each door still to knock and the way back. */
+export function returnSeconds(route: MapRoute, store: Point | undefined, legs: StreetLegs): number | null {
+  // Stopped on an issue, or going to an address nobody has on the map: nothing sure to say.
+  if (route.status === "PREPARING" || route.failed || !store) return null;
+  const pending = route.stops.filter(stop => stop.state !== "done");
+  if (route.status === "ON_ROUTE" && pending.some(stop => !stop.at)) return null;
+  // Everything delivered and the route still open: from here on it is the way back.
+  const returning = route.status === "RETURNING" || !pending.length;
+  const { left } = routeAhead(returning ? { ...route, status: "RETURNING" } : route, store, legs);
+  if (!left || returning) return left?.seconds ?? null;
+  const back = legs.get(legKey(pending.at(-1)!.at!, store));
+  return back ? left.seconds + pending.length * DOOR_SECONDS + back.seconds : null;
+}
+
 /** What the route's card says besides how many deliveries it has; null when there is nothing sure to say. */
 export function routeText(route: MapRoute, store: Point | undefined, legs: StreetLegs): string | null {
   if (route.status === "PREPARING") return tripText(store, route.stops.map(stop => stop.at), legs);

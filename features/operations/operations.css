@@ -321,69 +321,6 @@
   color: #647068;
   font-size: 12px;
 }
-.ops-order {
-  display: flex;
-  gap: 10px;
-  padding: 7px 12px;
-  min-height: 44px;
-  border-bottom: 1px solid #e9ece6;
-  cursor: pointer;
-}
-.ops-order > input {
-  margin-top: 3px;
-}
-.ops-order.is-selected {
-  background: #f9f1e9;
-  box-shadow: inset 3px 0 #bd401b;
-}
-.ops-order-content {
-  display: block;
-  min-width: 0;
-  width: 100%;
-}
-.ops-order-top {
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
-  align-items: start;
-}
-.ops-order-ref {
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.ops-order time {
-  font-size: 11px;
-  color: #647068;
-  white-space: nowrap;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-.ops-customer {
-  display: block;
-  font-weight: 600;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.ops-destination {
-  display: block;
-  font-size: 12px;
-  color: #647068;
-  overflow-wrap: anywhere;
-}
-.ops-order-note {
-  margin-top: 3px;
-  display: flex;
-  align-items: start;
-  gap: 5px;
-  font-size: 12px;
-  line-height: 1.4;
-  color: #7c541d;
-  overflow-wrap: anywhere;
-}
-.ops-order-note > span {
-  flex-shrink: 0;
-  font-weight: 700;
-}
 .ops-panel-footer {
   padding: 4px 12px;
   border-top: 1px solid var(--line);
@@ -394,14 +331,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-.ops-pagination {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.operations .ops-pagination button {
-  padding: 5px 9px;
 }
 .ops-empty {
   display: flex;
@@ -889,12 +818,6 @@
   .operations .ops-primary:not(:disabled):hover {
     background: #a23413;
   }
-  .ops-order:hover {
-    background: #f4f5ef;
-  }
-  .ops-order.is-selected:hover {
-    background: #f6eadc;
-  }
 }
 @container (min-width: 330px) {
   .ops-sequence li {
@@ -1088,13 +1011,6 @@
   }
 }
 
-.ops-order-identity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 9px;
-  min-width: 0;
-}
 @media (max-width: 360px) {
   .ops-panel {
     height: clamp(440px, calc(100dvh - 344px), 720px);
@@ -1734,7 +1650,7 @@
 }
 
 /* Order row actions (real data): one "⋯" button, a small menu with edit, copy link, cancel. */
-.ops-order-menu { position: relative; grid-column: 3; grid-row: 1; align-self: start; justify-self: end; }
+.ops-order-menu { position: relative; }
 .ops-order-menu > summary {
   list-style: none;
   display: grid;
@@ -1882,12 +1798,6 @@
 .ops-payment-amounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ops-payment-help { margin: 0; font-size: 12px; color: #647068; }
 @media (max-width: 600px) { .ops-payment-amounts { grid-template-columns: minmax(0, 1fr); } }
-
-.ops-order-payment {
-  align-self: center; white-space: nowrap; border-radius: 4px; padding: 1px 6px;
-  font-size: 11px; font-weight: 600; line-height: 1.5; background: #fdf1ea; color: #8a3a16;
-}
-.ops-order-payment.is-paid { background: #e5efe9; color: #2f5d4b; }
 
 /* The whole order: beside its row after a rest of the mouse (desktop), or in "Ver pedido". */
 .ops-order-card {

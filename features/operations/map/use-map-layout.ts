@@ -4,12 +4,14 @@ import { mapRoutes } from "./map-routes";
 import { useMapHover } from "./use-map-hover";
 import { focusRoute, frameAgain, initialView, openDrawer, showFilter, toggleFilter, type MapDrawer, type MapFilter } from "./view-state";
 
+const NO_PEEK: string[] = [];
+
 /** The screen state of the "Mapa inteiro" layout, kept while the store goes from one tab to another. */
 export function useMapLayout({ active, state, selected, editingId, onSelect }: {
   active: boolean; state: DemoState; selected: string[]; editingId?: string; onSelect: (ids: string[]) => void;
 }) {
   const [view, setView] = useState(initialView);
-  const [peek, setPeek] = useState<string | null>(null);
+  const [peek, setPeek] = useState<string[]>(NO_PEEK);
   const [hover, onHover] = useMapHover();
   const [tapped, setTapped] = useState<string | null>(null);
   const orders = useMemo(() => editableOrders(state, editingId), [state, editingId]);
@@ -17,7 +19,7 @@ export function useMapLayout({ active, state, selected, editingId, onSelect }: {
   // The route finished while it was alone on the map: back to all of them.
   const shown = view.routeId && !routes.some(route => route.id === view.routeId) ? { ...view, routeId: null } : view;
 
-  const open = (drawer: MapDrawer | null) => { setTapped(null); onHover(null); setPeek(null); setView(current => openDrawer(current, drawer)); };
+  const open = (drawer: MapDrawer | null) => { setTapped(null); onHover(null); setPeek(NO_PEEK); setView(current => openDrawer(current, drawer)); };
   function select(ids: string[]) {
     if (ids.length > selected.length) setView(current => showFilter(current, "builder"));
     onSelect(ids);

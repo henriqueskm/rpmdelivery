@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openMapStore } from "./support/map-board";
+import { mapBoard, openMapStore } from "./support/map-board";
+import { groupBox } from "./support/orders";
 
 test.use({ timezoneId: "America/Sao_Paulo" });
 
@@ -171,16 +172,79 @@ test("sem o caminho das ruas o mapa segue com a linha reta e nenhum tempo invent
   await expect(page.getByRole("article", { name: "Rota R-1", exact: true })).not.toContainText("última entrega em");
 });
 
-test("nas colunas, a Montagem também mostra tempo e km, e as rotas só são pedidas ao abrir Acompanhar rotas", async ({ page }) => {
+test("nas colunas, a Montagem mostra tempo e km e a fila diz quem volta antes; cada rota é pedida uma vez", async ({ page }) => {
   const { trips } = await openMapStore(page);
-  if (test.info().project.name === "mobile-chromium") await page.getByRole("tab", { name: "Montagem" }).click();
+  const phone = test.info().project.name === "mobile-chromium";
+  await expect.poll(() => trips.map(trip => trip.length)).toEqual([5, 4]);
+  if (phone) await page.getByRole("tab", { name: "Montagem" }).click();
   await page.locator(".ops-waiting-map").getByRole("button", { name: /^Pedido 203,/ }).click();
   await expect(page.locator(".ops-builder-summary")).toContainText("1 entrega · ~7 min · 1,2 km, ida e volta");
-  expect(trips.map(trip => trip.length)).toEqual([3]);
+  await expect(page.getByText("Ninguém livre agora.")).toHaveCount(0);
+  if (phone) await page.getByRole("tab", { name: /^Motoboys/ }).click();
+  const line = page.locator(".ops-courier");
+  await expect(line.nth(2)).toContainText(/volta em ~\d+ min/);
+  await expect(line.filter({ hasText: "Rafael Souza" })).toContainText("Em rota · faltam 2 de 3 entregas");
   await page.getByRole("button", { name: "Acompanhar rotas" }).click();
-  const tracker = page.getByRole("dialog", { name: "Acompanhar rotas" });
-  await expect.poll(() => trips.length).toBe(3);
-  await expect(tracker.getByText("A linha é o caminho sugerido pelas ruas")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Acompanhar rotas" }).getByText("A linha é o caminho sugerido pelas ruas")).toBeVisible();
+  expect(trips.map(trip => trip.length)).toEqual([5, 4, 3]);
+});
+
+test("ninguém livre: a Montagem diz quem volta primeiro; sem GPS não há previsão", async ({ page }) => {
+  const board = mapBoard();
+  board.couriers = board.couriers.filter(courier => courier.status !== "AVAILABLE");
+  board.routePositions = board.routePositions.filter(position => position.routeId === "r-2");
+  await openMapStore(page, { board, layout: "map" });
+  await tab(page, "Montagem").click();
+  await expect(page.locator(".ops-next-back")).toHaveText(/^Ninguém livre agora\. Diego volta em ~\d+ min\.$/);
+  await tab(page, "Motoboys").click();
+  const line = page.locator(".ops-courier");
+  await expect(line.nth(0)).toContainText("Diego Ramos");
+  await expect(line.filter({ hasText: "Rafael Souza" })).toContainText("sem previsão");
+});
+
+test("por bairro: um clique põe o bairro na rota do mais perto ao mais longe; a escolha fica neste computador", async ({ page }) => {
+  const board = mapBoard();
+  const at = (reference: string) => board.orders.find(order => order.reference === reference)!;
+  // Centro: 201 (546 m), 205 (1.4 km) and 206, without a point on the map.
+  at("205").neighborhood = "centro"; at("206").neighborhood = "Centro ";
+  await openMapStore(page, { board, layout: "map" });
+  await tab(page, "Pedidos").click();
+  await expect(page.locator(".ops-order-ref")).toHaveText(["#203", "#204", "#205", "#202", "#201", "#206"]);
+  await page.getByRole("button", { name: "Por bairro" }).click();
+  await expect(page.locator(".ops-order-group strong")).toHaveText(["centro", "Sozinhos no bairro"]);
+  await groupBox(page, "centro").check();
+  const pick = (reference: string) => page.getByRole("checkbox", { name: `Selecionar pedido ${reference}`, exact: true });
+  for (const [reference, place] of [["201", "1"], ["205", "2"], ["206", "3"]]) await expect(pick(reference)).toHaveAttribute("data-mark", place);
+  await pick("205").uncheck();
+  await expect(groupBox(page, "centro")).toBeChecked({ indeterminate: true });
+  await page.reload();
+  await tab(page, "Pedidos").click();
+  await expect(page.getByRole("button", { name: "Por bairro" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("linhas de duas linhas: nada passa da lista nem se sobrepõe, no computador, na aba do mapa e no celular", async ({ page }) => {
+  const board = mapBoard();
+  Object.assign(board.orders.find(order => order.reference === "203")!, { customer: "Maria Aparecida de Albuquerque e Vasconcelos",
+    neighborhood: "Loteamento Residencial Terras de São Sebastião", notes: "Sem cebola. Conferir a embalagem antes de sair.", reference: "WHATSAPP-203-ALMOCO" });
+  Object.assign(board, { orderPayments: [{ deliveryId: "d-203", method: "CASH", amountDueCents: 123490, changeForCents: 200000 }],
+    trackingTokens: [{ deliveryId: "d-203", token: "11111111-1111-4111-8111-111111111111" }] });
+  await openMapStore(page, { board });
+  const widths = test.info().project.name === "mobile-chromium" ? [320, 360, 412] : [1100, 1280, 1920];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 780 });
+    const row = page.locator(".ops-order").filter({ hasText: "#WHATSAPP-203" });
+    await expect(row).toBeVisible();
+    const boxes = await row.locator(".ops-order-ref, .ops-customer, .ops-order-payment, .ops-destination, .ops-order-note, .ops-due, .ops-order-whatsapp, .ops-order-menu > summary")
+      .evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { name: node.className, x: r.left, y: r.top, right: r.right, bottom: r.bottom }; }));
+    expect(boxes).toHaveLength(8);
+    const list = (await page.locator(".ops-order-list").boundingBox())!;
+    for (const [index, a] of boxes.entries()) {
+      expect(a.right - a.x > 20 && a.x >= list.x && a.right <= list.x + list.width + 0.5, `${width}: ${a.name} dentro`).toBe(true);
+      for (const b of boxes.slice(index + 1))
+        expect(a.right <= b.x + 0.5 || b.right <= a.x + 0.5 || a.bottom <= b.y + 1 || b.bottom <= a.y + 1, `${width}: ${a.name} x ${b.name}`).toBe(true);
+    }
+    expect((await row.boundingBox())!.height).toBeLessThanOrEqual(50);
+  }
 });
 
 for (const layout of ["map", undefined] as const)

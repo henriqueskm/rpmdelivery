@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { groupBox, selectAll } from "./support/orders";
 
 async function area(page: Page, name: string) {
   // "Acompanhar rotas" is a modal: close it before using the columns.
@@ -20,8 +21,8 @@ test("observações integrais e conferência ampliada preservam foco e montagem 
   for (const width of [320, 375, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/preview/operacao?scenario=worst");
-    const originalNote = await page.locator(".ops-order-note").first().innerText();
-    await page.getByRole("checkbox", { name: "Selecionar visíveis", exact: true }).check();
+    const originalNote = await page.locator(".ops-order").filter({ hasText: "#1048" }).locator(".ops-order-note").innerText();
+    await selectAll(page, "1048");
     await page.getByRole("tab", { name: /^Montagem/ }).click();
     await expect(page.locator(".ops-stop-note").first()).toContainText(originalNote.replace(/^!\s*/, ""));
     const expand = page.getByRole("button", { name: "Ampliar conferência da rota" });
@@ -48,7 +49,7 @@ test("observações integrais e conferência ampliada preservam foco e montagem 
 test("conferência de pico amplia sequência e atribui somente PREPARING", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/preview/operacao?scenario=busy");
-  await page.getByRole("checkbox", { name: "Selecionar visíveis", exact: true }).check();
+  await groupBox(page, "Atrasados").click();
   await page.getByRole("tab", { name: /^Montagem/ }).click();
   await page.evaluate(() => document.fonts.ready);
   const measure = async () => page.locator(".ops-sequence li").evaluateAll(rows => {
@@ -90,7 +91,7 @@ test("pico preserva área útil no desktop e atribuição acessível no mobile",
     await page.goto("/preview/operacao?scenario=busy");
     // Fontes locais precisam estar prontas antes de medir a geometria das linhas.
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await page.getByRole("checkbox", { name: "Selecionar visíveis", exact: true }).check();
+    await groupBox(page, "Atrasados").click();
     const completeRows = async (selector: string) => page.locator(selector).evaluateAll((rows) => {
       const list = rows[0].closest(".ops-panel-scroll")!.getBoundingClientRect();
       return rows.filter(row => {
@@ -98,10 +99,8 @@ test("pico preserva área útil no desktop e atribuição acessível no mobile",
         return rect.top >= Math.max(0, list.top) && rect.bottom <= Math.min(innerHeight, list.bottom);
       }).length;
     });
-    // Three columns side by side: on a touch screen (bigger rows) the orders column fits 5 at 1280.
     // On a phone the "Rota esperando liberação" banner (R-42 waits here) takes one row's height.
-    const touch = test.info().project.name.startsWith("mobile");
-    expect(await completeRows(".ops-order")).toBeGreaterThanOrEqual(width === 390 ? 3 : touch ? 5 : 6);
+    expect(await completeRows(".ops-order")).toBeGreaterThanOrEqual(width === 390 ? 5 : 8);
     const builderTab = page.getByRole("tab", { name: /^Montagem/ });
     if (await builderTab.isVisible()) await builderTab.click();
     // Same banner on a phone: the column gives up its height so "Atribuir rota" stays on screen (checked below).
@@ -119,7 +118,7 @@ test("montagem com textos extremos mantém controles e fallback de toque em 320/
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/preview/operacao?scenario=worst");
     await expect(page.locator("#ops-panel-orders .ops-panel-footer")).toHaveCount(0);
-    await page.getByRole("checkbox", { name: "Selecionar visíveis", exact: true }).check();
+    await selectAll(page, "1048");
     await page.getByRole("tab", { name: /^Montagem/ }).click();
     const buttons = page.locator(".ops-sequence-controls button");
     expect(await buttons.evaluateAll(elements => elements.every(el => {
@@ -309,28 +308,30 @@ test("PREPARING pode ajustar composição; ocorrência em ON_ROUTE exige decisã
   ).not.toBeChecked();
 });
 
-test("busca, filtros e seleção em pico ficam limitados à página visível", async ({
+test("busca, filtros e seleção em pico: grupos, limite de uma rota e lista cortada", async ({
   page,
 }) => {
   await page.goto("/preview/operacao?scenario=busy");
   const orders = page.locator("#ops-panel-orders");
-  await expect(orders.locator(".ops-order")).toHaveCount(20);
-  await page.getByRole("checkbox", { name: "Selecionar visíveis" }).check();
-  await expect(orders).toContainText("20 selecionados");
-  await page.getByRole("button", { name: "Próxima página" }).click();
-  await expect(
-    page.getByRole("checkbox", { name: "Selecionar visíveis" }),
-  ).not.toBeChecked();
-  await page.getByRole("checkbox", { name: "Selecionar visíveis" }).check();
-  await expect(orders).toContainText("40 selecionados");
+  await expect(orders.locator(".ops-order")).toHaveCount(60);
+  await page.getByRole("button", { name: /^Mostrar mais \(\d+\)$/ }).click();
+  await expect(orders.locator(".ops-order")).toHaveCount(120);
+  // One click never puts more in the route than a route takes; the next one takes the group out.
+  await groupBox(page, "Atrasados").click();
+  await expect(orders).toContainText("30 selecionados");
+  await expect(groupBox(page, "Atrasados")).toBeChecked({ indeterminate: true });
+  await groupBox(page, "Atrasados").click();
+  await expect(orders).toContainText("0 selecionados");
+  await page.getByRole("button", { name: "Pedidos de Atrasados" }).click();
+  await expect(page.getByRole("region", { name: "Atrasados", exact: true }).locator(".ops-order")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Vencem em até 10 min" })).toBeVisible();
   await page.getByLabel("Buscar pedidos").fill("não existe esse cliente");
   await expect(
     page.getByText("Nenhum resultado", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("checkbox", { name: "Selecionar visíveis" }),
-  ).toBeDisabled();
+  await expect(orders.locator(".ops-order-group")).toHaveCount(0);
   await page.getByLabel("Buscar pedidos").fill("Centro");
+  await expect(page.getByRole("region", { name: "Encontrados" })).toBeVisible();
   await page.getByLabel("Com observação").check();
   await expect(orders.locator(".ops-order").first()).toContainText(
     "Conferir referência",

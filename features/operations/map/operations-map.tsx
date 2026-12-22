@@ -16,7 +16,7 @@ type Scene = {
   /** The ways along the streets already known; the other lines are straight and dashed. */
   legs: StreetLegs;
   /** Order under the mouse in the open list: its pin stands out. */
-  peek: string | null;
+  peek: readonly string[];
 };
 type Placed = { marker: Marker; node: HTMLElement; key: string };
 type Live = { map: MapboxMap; placed: Map<string, Placed>; create: (options: MarkerOptions) => Marker; styled: boolean; framed: boolean;
@@ -86,7 +86,7 @@ function draw(live: Live, scene: Scene, events: Omit<MapEvents, "onBackground" |
     const tone = orderTone(order, now);
     const node = place(`order:${order.id}`, `${position}:${tone}:${order.reference}`, order.location, () => orderPin(order, now, position, events),
       position >= 0 ? 6 : tone === "late" ? 4 : 2, !!view.routeId, { anchor: "bottom", offset: [0, -7] });
-    node.classList.toggle("is-peeked", peek === order.id);
+    node.classList.toggle("is-peeked", peek.includes(order.id));
   }
   if (view.filters.routes) for (const route of routes) {
     const faded = !!view.routeId && view.routeId !== route.id;

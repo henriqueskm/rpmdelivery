@@ -1,14 +1,18 @@
 import { useId, useState } from "react";
 import { OrderActions } from "./order-actions";
 import { SendTrackingWhatsApp } from "./send-tracking-whatsapp";
-import { editableOrders, normalized, plural, type DemoState } from "./model";
+import { editableOrders, normalized, type DemoState } from "./model";
 import { Badge, Empty, Icon } from "./ui";
-import { DeadlineText } from "./deadline-view";
-import { deadlineInfo } from "./deadlines";
-import { originLabel, originTitle } from "./order-origin";
-import { formatMoney, paymentText } from "./payment";
 import { OrderCardDialog, OrderHoverCard } from "./order-card";
+import { cutGroups, groupOrders, toggleGroup, type OrderArrangement } from "./order-groups";
+import { OrderGroupHeading } from "./order-group-heading";
+import { OrderRow } from "./order-row";
+import { useOrderArrangement } from "./use-order-arrangement";
 import { useOrderHover } from "./use-order-hover";
+
+/** Rows drawn at first; the rest comes with "Mostrar mais". A store at its peak has fewer than this. */
+const ROWS = 60;
+const ARRANGEMENTS: [OrderArrangement, string][] = [["deadline", "Por prazo"], ["neighborhood", "Por bairro"]];
 
 export function OrdersPanel({
   state,
@@ -43,8 +47,8 @@ export function OrdersPanel({
   now: number;
   /** Real data: the store's name, for the tracking link sent from its own WhatsApp. */
   restaurantName?: string;
-  /** "Mapa inteiro": the row under the mouse, so its pin stands out on the map. */
-  onPeek?: (id: string | null) => void;
+  /** Real data: the orders of the row or group under the mouse, so their pins stand out on the map. */
+  onPeek?: (ids: string[]) => void;
 }) {
   // Brought back to the store: they wait for the store's choice, out of the dispatch list.
   const returned = state.orders.filter(o => o.delivery === "RETURN_TO_STORE" && o.status !== "CANCELLED");
@@ -52,7 +56,9 @@ export function OrdersPanel({
   const checkboxPrefix = useId();
   const [search, setSearch] = useState("");
   const [notesOnly, setNotesOnly] = useState(false);
-  const [page, setPage] = useState(0);
+  const [arrangement, setArrangement] = useOrderArrangement();
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [limit, setLimit] = useState(ROWS);
   /** The whole order: resting the mouse on its row (desktop) or "Ver pedido" in its "⋯" menu. */
   const hover = useOrderHover();
   const [viewing, setViewing] = useState<string | null>(null);
@@ -65,11 +71,13 @@ export function OrdersPanel({
       ) &&
       (!notesOnly || o.notes),
   );
-  const lastPage = Math.max(0, Math.ceil(filtered.length / 20) - 1);
-  const currentPage = Math.min(page, lastPage);
-  const visible = filtered.slice(currentPage * 20, currentPage * 20 + 20);
-  const allSelected =
-    visible.length > 0 && visible.every((o) => selected.includes(o.id));
+  const filteredAs = search.trim() ? "Encontrados" : notesOnly ? "Com observação" : undefined;
+  const { shown, hidden } = cutGroups(groupOrders(filtered, { arrangement, now, filteredAs }), limit, folded);
+  function fold(id: string) {
+    const next = new Set(folded);
+    if (!next.delete(id)) next.add(id);
+    setFolded(next);
+  }
   function toggle(id: string) {
     onSelect(
       selected.includes(id)
@@ -97,10 +105,7 @@ export function OrdersPanel({
             aria-label="Buscar pedidos"
             placeholder="Pedido, cliente ou bairro"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
+            onChange={(e) => setSearch(e.target.value)}
           />
         </label>
         {onDeadline || onDefaultPromise ? <button className="ops-default-promise" aria-label={`Padrão ${state.defaultPromiseMinutes} min, mudar prazo padrão`}
@@ -109,33 +114,19 @@ export function OrdersPanel({
         </button> : <span className="ops-default-promise"><span>Padrão</span><strong>{state.defaultPromiseMinutes} min</strong></span>}
       </div>
       <div className="ops-list-toolbar">
-        <label>
-          <input
-            type="checkbox"
-            checked={allSelected}
-            disabled={!visible.length}
-            onChange={() =>
-              onSelect(
-                allSelected
-                  ? selected.filter((id) => !visible.some((o) => o.id === id))
-                  : [...new Set([...selected, ...visible.map((o) => o.id)])],
-              )
-            }
-          />{" "}
-          Selecionar visíveis
-        </label>
+        <div className="ops-arrange" role="group" aria-label="Organizar a lista">
+          {ARRANGEMENTS.map(([value, label]) => <button key={value} type="button" aria-pressed={arrangement === value}
+            onClick={() => setArrangement(value)}>{label}</button>)}
+        </div>
         <label className="ops-filter-check">
           <input
             type="checkbox"
             checked={notesOnly}
-            onChange={(e) => {
-              setNotesOnly(e.target.checked);
-              setPage(0);
-            }}
+            onChange={(e) => setNotesOnly(e.target.checked)}
           />{" "}
           Com observação
         </label>
-        <span>{selected.length} selecionados</span>
+        <span>{selected.length} {selected.length === 1 ? "selecionado" : "selecionados"}</span>
       </div>
       {editingId && <p className="ops-editing-hint">Inclui a rota em edição</p>}
       <div
@@ -143,7 +134,7 @@ export function OrdersPanel({
         tabIndex={0}
         aria-label="Lista de pedidos"
       >
-        {!visible.length ? (
+        {!filtered.length ? (
           <Empty
             title={
               orders.length ? "Nenhum resultado" : "Nenhum pedido aguardando"
@@ -155,68 +146,32 @@ export function OrdersPanel({
                 : "Cadastre um pedido para montar a primeira rota."}
           </Empty>
         ) : (
-          visible.map((o) => (
-            <div
-              className={`ops-order ${selected.includes(o.id) ? "is-selected" : ""} ${restaurantName ? "has-whatsapp" : ""}`}
-              // Late or about to be: a red edge on the row, so it stands out in a long list (not only its text).
-              data-urgency={urgency(deadlineInfo(o, now))}
-              key={o.id}
-              onPointerEnter={event => { hover.enter(o.id, event); onPeek?.(o.id); }}
-              onPointerLeave={() => { hover.leave(); onPeek?.(null); }}
-            >
-              <input
-                id={`${checkboxPrefix}-${o.id}`}
-                type="checkbox"
-                aria-label={`Selecionar pedido ${o.reference}`}
-                checked={selected.includes(o.id)}
-                onChange={() => toggle(o.id)}
-              />
-              <label htmlFor={`${checkboxPrefix}-${o.id}`} className="ops-order-content">
-                <span className="ops-order-top">
-                  <span className="ops-order-identity">
-                    <strong className="ops-order-ref">#{o.reference}</strong>
-                    {/* Printed orders show only the printer symbol; delivery apps show their name. */}
-                    {o.origin && (o.origin.source === "PRINTER" ? (
-                      <span className="ops-order-origin is-icon" title={originTitle(o.origin)}>
-                        <Icon name="printer" />
-                        <span className="ops-visually-hidden">{originTitle(o.origin)}</span>
-                      </span>
-                    ) : (
-                      <span className="ops-order-origin" title={originTitle(o.origin)}>
-                        <span className="ops-visually-hidden">Origem: </span>{originLabel(o.origin)}
-                      </span>
-                    ))}
-                    <span className="ops-destination">{o.neighborhood}</span>
-                    <span className="ops-customer" dir="auto">
-                      {o.customer}
-                    </span>
-                    {o.payment && (
-                      <span className={`ops-order-payment ${o.payment.method === "PAID" ? "is-paid" : ""}`}
-                        title={paymentText(o.payment)}>
-                        <span className="ops-visually-hidden">{paymentText(o.payment)}</span>
-                        <span aria-hidden="true">{o.payment.method === "PAID" ? "Pago"
-                          : `Cobrar ${formatMoney(o.payment.amountDueCents ?? 0)} · ${o.payment.method === "CASH" ? "dinheiro" : o.payment.method === "CARD" ? "cartão" : "Pix"}`}</span>
-                      </span>
-                    )}
-                  </span>
-                </span>
-              </label>
-              {onDeadline && <button className="ops-order-edit-promise" aria-label={`Editar prazo do pedido ${o.reference}`} title="Editar horário original e prazo prometido" onClick={() => onDeadline(o.id)}><Icon name="clock" /></button>}
-              {/* Real data: see the whole order, edit, the customer's tracking link, cancel. The demo keeps
-                  "Prazo" in this place (its card still opens with the mouse). */}
-              {/* Real data: the tracking link from the store's own WhatsApp, one tap, always in sight. */}
-              {restaurantName && <SendTrackingWhatsApp order={o} restaurantName={restaurantName} />}
-              {(onCancelOrder || onEditOrder || o.trackingToken) &&
-                <OrderActions order={o} pending={pending} onView={setViewing} onEdit={onEditOrder} onCancel={onCancelOrder} />}
-              {o.notes && (
-                  <label htmlFor={`${checkboxPrefix}-${o.id}`} className="ops-order-note">
-                    <span aria-hidden="true">!</span>
-                    {o.notes}
-                  </label>
-                )}
-              <div className="ops-order-deadline"><DeadlineText order={o} now={now} /></div>
-            </div>
-          ))
+          <div className="ops-order-list">
+            {shown.map(({ group, rows }) => (
+              <section key={group.id} aria-label={group.name}>
+                <OrderGroupHeading group={group} now={now} selected={selected} folded={folded.has(group.id)}
+                  onToggle={() => onSelect(toggleGroup(group, selected, orders, state.restaurantLocation))}
+                  onFold={() => fold(group.id)}
+                  onPeek={onPeek && (on => onPeek(on ? group.orders.map(o => o.id) : []))} />
+                {rows.map(o => (
+                  <OrderRow key={o.id} order={o} now={now} inputId={`${checkboxPrefix}-${o.id}`} position={selected.indexOf(o.id)}
+                    showStreet={!!group.sameNeighborhood} onToggle={() => toggle(o.id)}
+                    onEnter={event => { hover.enter(o.id, event); if (event.pointerType === "mouse") onPeek?.([o.id]); }}
+                    onLeave={() => { hover.leave(); onPeek?.([]); }}>
+                    {onDeadline && <button className="ops-order-edit-promise" aria-label={`Editar prazo do pedido ${o.reference}`} title="Editar horário original e prazo prometido" onClick={() => onDeadline(o.id)}><Icon name="clock" /></button>}
+                    {/* Real data: the tracking link from the store's own WhatsApp, one tap, always in sight. */}
+                    {restaurantName && <SendTrackingWhatsApp order={o} restaurantName={restaurantName} />}
+                    {/* Real data: see the whole order, edit, the customer's tracking link, cancel. The demo keeps
+                        "Prazo" in this place (its card still opens with the mouse). */}
+                    {(onCancelOrder || onEditOrder || o.trackingToken) &&
+                      <OrderActions order={o} pending={pending} onView={setViewing} onEdit={onEditOrder} onCancel={onCancelOrder} />}
+                  </OrderRow>
+                ))}
+              </section>
+            ))}
+            {hidden > 0 && <button type="button" className="ops-order-more" onClick={() => setLimit(limit + ROWS)}>
+              Mostrar mais ({hidden})</button>}
+          </div>
         )}
       </div>
       {hovered && !viewing && <OrderHoverCard order={hovered} anchor={hover.preview!.anchor} instant={hover.preview!.instant}
@@ -237,35 +192,6 @@ export function OrdersPanel({
           ))}
         </section>
       )}
-      {lastPage > 0 && (
-        <div className="ops-panel-footer">
-          <span>{plural(filtered.length, "pedido", "pedidos")}</span>
-          <div className="ops-pagination">
-            <button
-              aria-label="Página anterior"
-              disabled={!currentPage}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              ←
-            </button>
-            <span>
-              {currentPage + 1}/{lastPage + 1}
-            </span>
-            <button
-              aria-label="Próxima página"
-              disabled={currentPage === lastPage}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              →
-            </button>
-          </div>
-        </div>
-      )}
     </>
   );
-}
-
-/** "late" past the deadline, "critical" in its last minutes; nothing otherwise. */
-function urgency(info: ReturnType<typeof deadlineInfo>) {
-  return info.status === "overdue" ? "late" : info.tone === "red" ? "critical" : undefined;
 }

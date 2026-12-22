@@ -183,7 +183,7 @@ for(const width of [320,375,390,1280,1440])test(`alerta, foco, textos longos, to
   expect(await driver(page).evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
 });
 test("pico de 1.000 pedidos permanece navegável; cenário vazio sem aviso ou pendência",async({page})=>{
-  await open(page,"issues-busy");await expect(page.locator(".ops-order")).toHaveCount(20);
+  await open(page,"issues-busy");await expect(page.locator(".ops-order")).toHaveCount(60);
   await page.getByRole("button",{name:"Simular nova ocorrência"}).click();await expect(page.getByRole("heading",{name:"Nova ocorrência de entrega"})).toBeVisible();
   await page.getByRole("button",{name:/ocorrências? para decidir$/}).click();await expect(center(page)).toContainText("Cliente não localizado");await page.keyboard.press("Escape");
   await open(page,"empty");await expect(page.getByRole("button",{name:"Sem ocorrências"})).toBeVisible();await expect(page.locator(".ops-new-issue")).toHaveCount(0);

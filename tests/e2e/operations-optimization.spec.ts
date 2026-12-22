@@ -1,12 +1,12 @@
 import {test,expect,type Page} from "@playwright/test";
 test.use({timezoneId:"America/Sao_Paulo"});
+/** The eight most urgent of the busy scenario. */
+const BUSY=["2089","2179","2269","2359","2449","2539","2629","2719"];
 const epoch=Date.parse("2026-10-12T18:00:00Z");
-async function open(page:Page,scenario="opt-urgent",count=3){
+async function open(page:Page,scenario="opt-urgent",references=["1048","1047","1046"]){
   await page.clock.install({time:new Date(epoch-600000)});await page.clock.pauseAt(new Date(epoch));
   await page.goto(`/preview/operacao?scenario=${scenario}`);
-  const boxes=page.getByRole("checkbox",{name:/^Selecionar pedido /});
-  await expect(boxes.first()).toBeVisible();
-  for(let i=0;i<count;i++)await boxes.nth(i).check();
+  for(const reference of references)await page.getByRole("checkbox",{name:`Selecionar pedido ${reference}`,exact:true}).check();
   const tab=page.getByRole("tab",{name:/^Montagem/});if(await tab.isVisible())await tab.click();
   // Let the lazily loaded dialog/Suspense settle before pausing timers for the simulated calculation.
   await page.clock.resume();
@@ -82,11 +82,11 @@ test("decisão rápida e detalhes progressivos em 320/375/390/1280/1440 com core
   }
 });
 test("oito paradas preservam IDs, mudanças de posição e todos os detalhes sem comparação aberta por padrão",async({page})=>{
-  await open(page,"busy",8);await calculate(page);
+  await open(page,"busy",BUSY);await calculate(page);
   const sequence=dialog(page).getByRole("region",{name:"Nova sequência"});
   await expect(sequence.locator("li")).toHaveCount(8);
   const codes=await sequence.locator(".ops-opt-stop strong").allTextContents();
-  expect(new Set(codes).size).toBe(8);expect([...codes].sort()).toEqual(Array.from({length:8},(_,i)=>`#${2000+i}`));
+  expect(new Set(codes).size).toBe(8);expect([...codes].sort()).toEqual(BUSY.map(reference=>`#${reference}`));
   expect(await sequence.locator('[data-moved="true"]').count()).toBeGreaterThan(0);
   await expect(dialog(page).getByRole("region",{name:"Ordem manual"})).toHaveCount(0);
   for(const width of [320,375,390,1280,1440]) {
@@ -172,13 +172,13 @@ for(const [scenario,message] of [
 });
 test("pico acima de oito é explicado sem truncar; textos longos e controles cabem em 320/375/390",async({page})=>{
   await page.goto("/preview/operacao?scenario=busy");
-  await page.getByRole("checkbox",{name:"Selecionar visíveis",exact:true}).check();
+  await page.locator(".ops-order-group input").first().click();
   const tab=page.getByRole("tab",{name:/^Montagem/});if(await tab.isVisible())await tab.click();
   await page.getByRole("button",{name:"Sugerir sequência",exact:true}).click();
   await expect(dialog(page)).toContainText("Selecione até 8 pedidos");
   await expect(dialog(page).getByRole("button",{name:"Calcular sugestão (demo)"})).toBeDisabled();
   await page.keyboard.press("Escape");
-  expect(await page.locator(".ops-sequence li").count()).toBe(20);
+  expect(await page.locator(".ops-sequence li").count()).toBe(30);
   await page.getByLabel("Cenário").selectOption("worst");
   for(const reference of ["1048","WHATSAPP-20261011-PEDIDO-ALMOCO-1284","1046"])await page.getByRole("checkbox",{name:`Selecionar pedido ${reference}`,exact:true}).check();
   const nextTab=page.getByRole("tab",{name:/^Montagem/});if(await nextTab.isVisible())await nextTab.click();

@@ -33,24 +33,6 @@
 }
 .ops-printer-alert-icon svg { width: 20px; height: 20px; }
 
-/* ---------- Deadline: the time as a colored tag; late rows marked at the edge ---------- */
-.ops-order-deadline .ops-deadline strong {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--deadline-color, #647068) 11%, white);
-  white-space: nowrap;
-}
-.ops-order-deadline .ops-deadline-track { height: 4px; }
-.ops-order[data-urgency="late"] {
-  background: #fdf0ec;
-  box-shadow: inset 4px 0 #b43524;
-}
-.ops-order[data-urgency="critical"] { box-shadow: inset 4px 0 #d9705a; }
-.ops-order[data-urgency="late"] .ops-deadline strong { background: #b43524; color: #fff; }
-.ops-order.is-selected[data-urgency] { background: #f9f1e9; }
-@media (hover: hover) and (pointer: fine) {
-  .ops-order[data-urgency="late"]:hover { background: #fae6df; }
-}
 /* Demo only: the deadline editor is a clock beside the row, not a loose word "Prazo". */
 .operations .ops-order-edit-promise { color: #647068; }
 .operations .ops-order-edit-promise svg { width: 19px; height: 19px; }

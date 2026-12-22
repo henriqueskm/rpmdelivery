@@ -3,15 +3,18 @@ import { availableCouriers, plural, type DemoOrder, type DemoState } from "../mo
 import { OrderDetails } from "../order-card";
 
 /** The route being built, one click from leaving, without opening "Montagem". */
-export function SelectionBar({ state, count, estimate, courierId, pending, onCourier, onAssign, onClear }: {
+export function SelectionBar({ state, count, estimate, courierId, pending, nextBack, onCourier, onAssign, onClear }: {
   state: DemoState; count: number; estimate: string | null; courierId: string; pending: boolean;
+  /** Nobody free: "Diego volta em ~4 min." */
+  nextBack: string | null;
   onCourier: (id: string) => void; onAssign: () => void; onClear: () => void;
 }) {
   const selectId = useId();
   const couriers = availableCouriers(state);
   const chosen = couriers.some(c => c.id === courierId) ? courierId : (couriers[0]?.id ?? "");
   return <div className="ops-map-bar" role="region" aria-label="Rota em montagem">
-    <p><strong>{plural(count, "pedido na rota", "pedidos na rota")}</strong>{estimate && <span>{estimate}, ida e volta</span>}</p>
+    <p><strong>{plural(count, "pedido na rota", "pedidos na rota")}</strong>{estimate && <span>{estimate}, ida e volta</span>}
+      {nextBack && <span>Ninguém livre. {nextBack}</span>}</p>
     <label htmlFor={selectId} className="ops-visually-hidden">Motoboy disponível</label>
     <select id={selectId} value={chosen} disabled={!couriers.length} onChange={event => onCourier(event.target.value)}>
       {!couriers.length && <option value="">Nenhum disponível</option>}

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { groupBox } from "./support/orders";
 
 test.use({ timezoneId: "America/Sao_Paulo" });
 const minute = 60_000;
@@ -82,37 +83,41 @@ test("loja revoga retirada sem mudar rota; motoboy bloqueado até nova liberaç�
   expect(errors).toEqual([]);
 });
 
-test("prazo original, override, contagem compartilhada e padrão para novos pedidos sem reordenação", async ({ page }) => {
+test("prazo original, override, contagem compartilhada e padrão para novos pedidos; o que vence antes em cima", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await frozen(page);
-  const references = await page.locator(".ops-order-ref").allTextContents();
-  await expect(counter(page, "1048")).toContainText("Restam 54m");
-  await expect(counter(page, "1047")).toContainText("Próximo · 8m");
-  await expect(counter(page, "1046")).toContainText("Vencido · 8m");
+  const references = () => page.locator(".ops-order-ref").allTextContents();
+  expect((await references()).slice(0, 2)).toEqual(["#1046", "#1047"]);
+  await expect(page.locator(".ops-order-group strong")).toHaveText(["Atrasados", "Vencem em até 10 min", "No prazo"]);
+  await expect(counter(page, "1048")).toContainText(/^54 min$/);
+  await expect(counter(page, "1047")).toHaveText("Vence em 8 min");
+  await expect(counter(page, "1046")).toHaveText("! Atrasado 8 min");
   const bar = page.getByRole("progressbar", { name: "Tempo restante do pedido 1047", exact: true });
   await expect(bar).toHaveAttribute("aria-valuenow", "13");
-  await expect(counter(page, "1048").locator(".ops-deadline")).toHaveClass(/green/);
-  await expect(counter(page, "1047").locator(".ops-deadline")).toHaveClass(/orange/);
-  await expect(counter(page, "1046").locator(".ops-deadline")).toHaveClass(/red/);
+  await expect(counter(page, "1048").locator(".ops-due")).toHaveAttribute("data-tone", "green");
+  await expect(counter(page, "1047").locator(".ops-due")).toHaveAttribute("data-tone", "orange");
+  await expect(counter(page, "1046").locator(".ops-due")).toHaveAttribute("data-tone", "late");
   await deadline(page, "1048").click();
   const editor = page.getByRole("dialog", { name: "Editar prazo", exact: true });
   await editor.getByLabel("Pedido feito em").fill("2026-10-12T14:30");
   await editor.getByLabel("Prazo prometido (minutos)").fill("15");
   await editor.getByRole("button", { name: "Salvar prazo (demo)" }).click();
-  await expect(counter(page, "1048")).toContainText("Vencido · 15m");
-  await expect(counter(page, "1048")).toContainText("Até 14:45");
+  await expect(counter(page, "1048")).toHaveText("! Atrasado 15 min");
+  await expect(counter(page, "1048").locator(".ops-due")).toHaveAttribute("title", /14:45$/);
+  // The change of deadline moves the order at once.
+  expect((await references()).slice(0, 3)).toEqual(["#1048", "#1046", "#1047"]);
   await deadline(page, "1048").click();
   await editor.getByLabel("Prazo prometido (minutos)").fill("45");
   await editor.getByRole("button", { name: "Salvar prazo (demo)" }).click();
   await page.clock.runFor(6 * minute + 1_000);
-  await expect(counter(page, "1048")).toContainText("Próximo · 9m");
-  await expect(counter(page, "1047")).toContainText("Crítico · 2m");
+  await expect(counter(page, "1048")).toHaveText("Vence em 9 min");
+  await expect(counter(page, "1047")).toHaveText("Vence em 2 min");
   await expect(bar).toHaveAttribute("aria-valuenow", "3");
-  await expect(counter(page, "1047").locator(".ops-deadline")).toHaveClass(/red/);
+  await expect(counter(page, "1047").locator(".ops-due")).toHaveAttribute("data-tone", "red");
   await page.clock.runFor(4 * minute);
-  await expect(counter(page, "1047")).toContainText("Vencido · 2m");
-  expect(await page.locator(".ops-order-ref").allTextContents()).toEqual(references);
+  await expect(counter(page, "1047")).toHaveText("! Atrasado 2 min");
+  expect((await references()).slice(0, 3)).toEqual(["#1046", "#1047", "#1048"]);
   await page.getByRole("button", { name: /mudar prazo padrão/ }).click();
   const settings = page.getByRole("dialog", { name: "Prazo padrão", exact: true });
   await settings.getByLabel("Prazo padrão (minutos)").fill("90");
@@ -130,8 +135,8 @@ test("prazo original, override, contagem compartilhada e padrão para novos pedi
   await form.getByLabel("Endereço", { exact: true }).fill("Rua demonstrativa, 12");
   await form.getByLabel("Bairro", { exact: true }).fill("Centro");
   await form.getByRole("button", { name: "Cadastrar pedido (demo)" }).click();
-  await expect(counter(page, "1049")).toContainText("Restam 1h 10m");
-  await expect(counter(page, "1049")).toContainText("Até 16:20");
+  await expect(counter(page, "1049")).toHaveText("1 h 10 min");
+  await expect(counter(page, "1049").locator(".ops-due")).toHaveAttribute("title", /16:20$/);
   expect(errors).toEqual([]);
 });
 
@@ -217,13 +222,13 @@ test("prazo em 320/375/390 mantém toque, teclado, textos longos e rejeita data 
   }
 });
 
-test("rota com vinte pedidos mantém prazo urgente e início bloqueado acessíveis em 320/375/390", async ({ page }) => {
+test("rota com trinta pedidos mantém prazo urgente e início bloqueado acessíveis em 320/375/390", async ({ page }) => {
   await frozen(page);
   await page.getByLabel("Cenário").selectOption("busy");
   for (const width of [320, 375, 390]) {
     await page.setViewportSize({ width, height: 844 });
     if (width === 320) {
-      await page.getByRole("checkbox", { name: "Selecionar visíveis", exact: true }).check();
+      await groupBox(page, "Atrasados").click();
       await page.getByRole("tab", { name: /^Montagem/ }).click();
       await page.getByRole("button", { name: "Atribuir rota (demo)" }).click();
       await area(page, "Rotas");
@@ -232,14 +237,14 @@ test("rota com vinte pedidos mantém prazo urgente e início bloqueado acessíve
     const driver = page.getByRole("dialog", { name: "Aplicativo do motoboy" });
     const start = driver.getByRole("button", { name: "Recolhi os pedidos · Iniciar rota" });
     await expect(start).toBeDisabled();
-    await expect(driver.locator(".ops-urgent-deadline")).toContainText("#2019");
+    await expect(driver.locator(".ops-urgent-deadline")).toContainText("#2089");
     expect(await driver.locator(".ops-courier-deliveries").evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(150);
     for (const control of [start, driver.locator(".ops-urgent-deadline")]) {
       const box = await control.boundingBox();
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.y + box!.height).toBeLessThanOrEqual(844);
     }
-    expect(await driver.locator(".ops-courier-deliveries li").count()).toBe(20);
+    expect(await driver.locator(".ops-courier-deliveries li").count()).toBe(30);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.keyboard.press("Escape");
   }
