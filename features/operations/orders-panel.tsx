@@ -23,6 +23,7 @@ export function OrdersPanel({
   pending = false,
   now,
   restaurantName,
+  onPeek,
 }: {
   state: DemoState;
   selected: string[];
@@ -42,6 +43,8 @@ export function OrdersPanel({
   now: number;
   /** Real data: the store's name, for the tracking link sent from its own WhatsApp. */
   restaurantName?: string;
+  /** "Mapa inteiro": the row under the mouse, so its pin stands out on the map. */
+  onPeek?: (id: string | null) => void;
 }) {
   // Brought back to the store: they wait for the store's choice, out of the dispatch list.
   const returned = state.orders.filter(o => o.delivery === "RETURN_TO_STORE" && o.status !== "CANCELLED");
@@ -158,8 +161,8 @@ export function OrdersPanel({
               // Late or about to be: a red edge on the row, so it stands out in a long list (not only its text).
               data-urgency={urgency(deadlineInfo(o, now))}
               key={o.id}
-              onPointerEnter={event => hover.enter(o.id, event)}
-              onPointerLeave={hover.leave}
+              onPointerEnter={event => { hover.enter(o.id, event); onPeek?.(o.id); }}
+              onPointerLeave={() => { hover.leave(); onPeek?.(null); }}
             >
               <input
                 id={`${checkboxPrefix}-${o.id}`}

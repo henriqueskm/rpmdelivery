@@ -1,0 +1,66 @@
+/* The store's maps: "Mapa inteiro", "Montagem de rota" and "Acompanhar rotas" (operations-map.tsx). */
+.ops-map { position: relative; min-width: 0; }
+.ops-map-canvas { position: absolute !important; inset: 0; }
+.ops-map-off { margin: 0; padding: 18px; border: 1px dashed var(--line); border-radius: 10px; color: #536258; font-size: 13px; }
+.ops-map-zoom { position: absolute; z-index: 1; top: 8px; right: 8px; display: grid; gap: 4px; }
+.operations .ops-map-zoom button {
+  display: grid; place-items: center; width: 36px; min-height: 36px; padding: 0; border-color: transparent; border-radius: 8px;
+  font-size: 20px; font-weight: 500; line-height: 1; box-shadow: 0 1px 5px rgb(29 44 36 / 0.3);
+}
+@media (pointer: coarse) {
+  .operations .ops-map-zoom button { width: 44px; min-height: 44px; }
+  /* A short map on the phone: two fingers zoom, the one button left is "Mostrar tudo". */
+  .ops-waiting-map .ops-map-zoom button:not(:first-child) { display: none; }
+}
+
+/* Deadline tones, the same words as in the orders list. */
+.ops-map-tone, .ops-pin { --tone: #277347; }
+.ops-map-tone[data-tone="orange"], .ops-pin[data-tone="orange"] { --tone: #8a5a00; }
+.ops-map-tone[data-tone="late"], .ops-pin[data-tone="late"] { --tone: #d0021b; }
+.ops-map-tone::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 3px; vertical-align: -1px; background: var(--tone); }
+
+.ops-map-marker-store {
+  padding: 6px 9px; border: 2px solid #fff; border-radius: 8px; background: #1d2c24; color: #fff;
+  font: 700 12px/1 system-ui, sans-serif; box-shadow: 0 2px 6px rgb(29 44 36 / 0.4);
+}
+/* A waiting order: a button whose tip stands on the address. */
+.operations .ops-pin {
+  display: flex; align-items: center; gap: 4px; min-height: 0; padding: 5px 8px; border: 2px solid #fff; border-radius: 7px;
+  background: var(--tone); color: #fff; font: 700 12px/1.1 system-ui, sans-serif; white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(29 44 36 / 0.38);
+}
+.ops-pin::after {
+  content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -5px;
+  border: 5px solid transparent; border-bottom: 0; border-top-color: var(--tone);
+}
+.ops-pin i { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #fff; color: #d0021b; font: 800 11px/1 system-ui, sans-serif; }
+/* In the route being built: the orange of the panel's buttons, its number, a rounded shape and a halo. */
+.operations .ops-pin[data-selected] {
+  --tone: #bd401b; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; font-size: 14px; outline: 5px solid rgb(189 64 27 / 0.3); outline-offset: 0;
+}
+.ops-pin b { display: grid; place-items: center; min-width: 26px; height: 26px; border-radius: 999px; background: #fff; color: #bd401b; font-size: 15px; }
+.ops-pin[data-selected] i { position: absolute; top: -9px; right: -3px; width: 19px; height: 19px; border: 2px solid #fff; background: #d0021b; color: #fff; }
+.operations .ops-pin.is-peeked { outline: 4px solid rgb(32 44 37 / 0.6); outline-offset: 0; }
+.operations .ops-pin:focus-visible, .operations .ops-stop-pin:focus-visible, .operations .ops-courier-pin:focus-visible { outline: 3px solid #15261c; outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .operations .ops-pin:not(:disabled):hover { background: var(--tone); filter: brightness(1.1); }
+  .operations .ops-stop-pin:not(:disabled):hover { background: var(--route); }
+  .operations .ops-stop-pin[data-state="done"]:not(:disabled):hover { background: #6c7a70; }
+  .operations .ops-stop-pin[data-state="failed"]:not(:disabled):hover { background: #b56a00; }
+  .operations .ops-courier-pin:not(:disabled):hover { background: none; }
+}
+
+/* The routes: numbered stops and the courier, in the route's color. */
+.operations .ops-stop-pin {
+  display: grid; place-items: center; width: 26px; min-height: 0; height: 26px; padding: 0; border: 2px solid #fff; border-radius: 50%;
+  background: var(--route); color: #fff; font: 700 13px/1 system-ui, sans-serif; box-shadow: 0 2px 5px rgb(29 44 36 / 0.4);
+}
+.operations .ops-stop-pin[data-state="done"] { width: 20px; height: 20px; background: #6c7a70; font-size: 11px; }
+.operations .ops-stop-pin[data-state="failed"] { width: 30px; height: 30px; background: #b56a00; font-size: 17px; outline: 4px solid rgb(181 106 0 / 0.35); outline-offset: 0; }
+.operations .ops-courier-pin { min-height: 0; padding: 0; border: 0; background: none; }
+.ops-courier-pin .courier-marker-tag, .ops-courier-pin .courier-marker-point { background: var(--route); }
+.ops-courier-pin[data-failed] .courier-marker-tag { background: #b56a00; }
+/* One route in evidence: everything else steps back, still clickable. Mapbox sets the marker's own opacity inline. */
+.operations .is-faded { opacity: 0.28 !important; }
+.ops-pin, .ops-stop-pin, .ops-courier-pin { transition: opacity 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .ops-pin, .ops-stop-pin, .ops-courier-pin { transition: none; } }

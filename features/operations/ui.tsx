@@ -4,7 +4,7 @@ import type { RouteStatus } from "./model";
 export function Icon({
   name,
 }: {
-  name: "orders" | "route" | "courier" | "activity" | "search" | "plus" | "printer" | "chat" | "clock";
+  name: "orders" | "route" | "courier" | "activity" | "search" | "plus" | "printer" | "chat" | "clock" | "map" | "fit";
 }) {
   const paths = {
     orders: (
@@ -44,6 +44,8 @@ export function Icon({
         <path d="M12 7.5V12l3 2" />
       </>
     ),
+    map: <path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20" />,
+    fit: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
     printer: (
       <>
         <path d="M7 9V3h10v6" />

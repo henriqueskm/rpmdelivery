@@ -4,6 +4,7 @@ import { useRef, type MouseEvent, type ReactNode } from "react";
 import { Brand } from "@/components/brand";
 import type { PrinterStatus } from "./live/use-printer-inbox";
 import type { IfoodStatus } from "@/lib/ifood/sync";
+import type { PanelLayout } from "./map/use-panel-layout";
 
 /**
  * The store's side menu, where "Sair" used to be: who is signed in, the other pages of the store and
@@ -25,7 +26,7 @@ function ifoodText(status: Exclude<IfoodStatus, "off">, lastAt: number | null) {
   return `Recebendo os pedidos de entrega própria do iFood${time ? ` · última leitura às ${time}` : ""}.`;
 }
 
-export function StoreMenu({ restaurantName, email, storeHref, reportsHref, integrationsHref, courierManagementHref, onPay, onDayClose, signOut, printer, ifood }: {
+export function StoreMenu({ restaurantName, email, storeHref, reportsHref, integrationsHref, courierManagementHref, onPay, onDayClose, signOut, printer, ifood, layout }: {
   restaurantName: string;
   email?: string;
   storeHref?: string;
@@ -46,6 +47,8 @@ export function StoreMenu({ restaurantName, email, storeHref, reportsHref, integ
     auto: boolean; onAuto: (auto: boolean) => void };
   /** Real data: orders brought from iFood (only stores linked by the platform). */
   ifood?: { status: IfoodStatus; lastAt: number | null };
+  /** Real data: columns or the map over the whole screen (a per-computer choice). */
+  layout?: { value: PanelLayout; onChange: (layout: PanelLayout) => void };
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
@@ -80,6 +83,13 @@ export function StoreMenu({ restaurantName, email, storeHref, reportsHref, integ
             {storeHref && <li><Link href={storeHref}>Dados da loja</Link></li>}
           </ul>
         </nav>
+        {layout && <fieldset className="ops-drawer-layout">
+          <legend>Layout do painel neste computador</legend>
+          {([["columns", "Colunas"], ["map", "Mapa inteiro"]] as const).map(([value, label]) => <label key={value}>
+            <input type="radio" name="panel-layout" checked={layout.value === value} onChange={() => { layout.onChange(value); close(); }} />
+            {label}
+          </label>)}
+        </fieldset>}
         {printer && <div className="ops-drawer-printer">
           <label>
             <input type="checkbox" checked={printer.enabled} aria-describedby="ops-printer-status"
