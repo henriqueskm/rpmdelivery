@@ -55,8 +55,8 @@ test("acompanhar rotas: mini mapa com loja, motoboy e próxima entrega; horário
   const map = tracker.getByRole("region", { name: "Mapa com a loja e 1 motoboy na rua" });
   await expect(map).toBeVisible();
   await expect(map.locator(".ops-map-marker-store")).toHaveText("Loja");
-  await expect(map.locator(".ops-map-marker-courier")).toHaveText("R-1");
-  await expect(map.locator(".ops-map-marker-stop")).toHaveText("#2002");
+  await expect(map.locator(".ops-courier-pin")).toHaveText("Ana · R-1");
+  await expect(map.getByRole("button", { name: "Rota R-1, pedido 2002, 2ª entrega" })).toHaveText("2");
   const route = tracker.getByRole("article", { name: "Rota R-1", exact: true });
   await expect(route).toContainText("Saiu há 25 min · 1 de 2 entregues");
   await expect(route.locator(".ops-tracker-stop").nth(0)).toContainText("Entregue às 10:25");
@@ -78,7 +78,7 @@ test("montagem de rota: pedidos aguardando no mapa, clique no pino põe e tira d
   await pin.click();
   await expect(page.locator(".ops-sequence")).toContainText("#2003 · Júlia Reis");
   const chosen = map.getByRole("button", { name: /^Pedido 2003, .*1ª entrega da rota\. Tirar da rota$/ });
-  await expect(chosen).toHaveText("1 · #2003");
+  await expect(chosen).toHaveText("1#2003");
   await chosen.click();
   await expect(page.locator(".ops-sequence")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Atribuir rota" })).toBeDisabled();

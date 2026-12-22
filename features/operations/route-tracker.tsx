@@ -1,8 +1,8 @@
-import { useMemo, type RefObject } from "react";
+import { useMemo, useState, type ReactNode, type RefObject } from "react";
 import { plural, type Command, type DemoOrder, type DemoRoute, type DemoState } from "./model";
 import { CopyTrackingLink } from "./copy-tracking-link";
 import { SendTrackingWhatsApp } from "./send-tracking-whatsapp";
-import { RoutesMap, type MapCourier, type MapStop } from "./routes-map";
+import { RoutesMap, streetRoutes } from "./routes-map";
 import { clockTime } from "./deadlines";
 import { DeadlineButton } from "./deadline-view";
 import { IfoodProgressLine } from "./order-card";
@@ -42,6 +42,9 @@ export type RouteActions = {
   restaurantName?: string;
 };
 
+/** The map beside the cards: which route is alone on it, and which ones it can show. */
+export type RoutesOnMap = { shown: string | null; onShow: (id: string | null) => void; has: (id: string) => boolean };
+
 /**
  * "Acompanhar rotas": the store's one place for routes. First the ones waiting for the store (release
  * the pickup), then the map and the routes on the street, stop by stop, then the day's finished ones,
@@ -58,68 +61,84 @@ export function RouteTracker({ dialogRef, state, now, open, onClose, highlighted
   /** Real data only: the demo has no store pin or GPS, and loads nothing from Mapbox. */
   showMap: boolean;
 }) {
-  const street = state.routes.filter(r => r.status === "ON_ROUTE" || r.status === "RETURNING")
-    .sort((a, b) => (a.status === b.status ? 0 : a.status === "ON_ROUTE" ? -1 : 1));
-  // Waiting for the store's release first, then already released.
-  const waiting = state.routes.filter(r => r.status === "PREPARING")
-    .sort((a, b) => Number(a.pickupReleasedAt !== null) - Number(b.pickupReleasedAt !== null));
-  const done = state.routes.filter(r => r.status === "COMPLETED");
-  const issues = pendingIssues(state);
-  const far = farDeliveries(state);
   const close = () => dialogRef.current?.close();
   const leaving = { ...actions,
     onIssues: () => { close(); actions.onIssues(); },
     onEdit: (id: string) => { close(); actions.onEdit(id); } };
-  // The courier of each route on the street (recent GPS only) and each route's next stop.
-  const couriers = useMemo<MapCourier[]>(() => street.flatMap(route => {
-    const at = state.routePositions?.[route.id];
-    return at ? [{ routeId: route.id, reference: route.reference, ...at }] : [];
-  }), [street, state.routePositions]);
-  const stops = useMemo<MapStop[]>(() => street.flatMap(route => {
-    const next = route.orderIds.map(id => state.orders.find(o => o.id === id)).find(o => o?.delivery === "NEXT");
-    return next?.location ? [{ id: next.id, reference: next.reference, latitude: next.location.latitude, longitude: next.location.longitude }] : [];
-  }), [street, state.orders]);
-  const card = (route: DemoRoute) => <RouteCard key={route.id} route={route} state={state} now={now}
-    highlighted={highlightedRoute === route.id} {...leaving} />;
+  const [shown, setShown] = useState<string | null>(null);
+  const mapped = useMemo(() => showMap ? streetRoutes(state).map(route => route.id) : [], [showMap, state]);
+  const onMap = mapped.length > 0 ? { shown: mapped.includes(shown ?? "") ? shown : null, has: (id: string) => mapped.includes(id),
+    onShow: setShown } : undefined;
   return (
-    <dialog ref={dialogRef} className="ops-dialog ops-tracker" aria-labelledby="ops-tracker-title" onClose={onClose}>
+    <dialog ref={dialogRef} className="ops-dialog ops-tracker" aria-labelledby="ops-tracker-title" onClose={() => { setShown(null); onClose(); }}>
       <div className="ops-tracker-head">
         <div>
           <h2 id="ops-tracker-title">Acompanhar rotas</h2>
-          <p>{street.length ? plural(street.length, "rota na rua", "rotas na rua") : "Nenhuma rota na rua agora."}
-            {waiting.length > 0 && ` · ${plural(waiting.length, "aguardando retirada", "aguardando retirada")}`}</p>
+          <RoutesSummary state={state} />
         </div>
         <button type="button" className="ops-tracker-close" onClick={close} aria-label="Fechar acompanhamento">×</button>
       </div>
-      {issues.length > 0 && <div className="ops-route-pending">
-        <strong>! {plural(issues.length, "ocorrência aguardando decisão", "ocorrências aguardando decisão")}</strong>
-        <button type="button" onClick={leaving.onIssues}>Abrir Central de ocorrências</button>
-      </div>}
-      {far.length > 0 && <p className="ops-route-far-summary" role="note">
-        <strong>{plural(far.length, "entrega confirmada longe do endereço", "entregas confirmadas longe do endereço")}</strong>
-        {" "}· confira com o motoboy e o cliente.</p>}
-      {!state.routes.length && <Empty title="Nenhuma rota neste momento">
-        Atribua pedidos a um motoboy disponível para criar uma rota em preparação.
-      </Empty>}
-      {waiting.length > 0 && <section className="ops-tracker-section" aria-labelledby="ops-tracker-waiting">
-        <h3 id="ops-tracker-waiting">Aguardando retirada</h3>
-        <div className="ops-tracker-grid">{waiting.map(card)}</div>
-      </section>}
-      {street.length > 0 && <section className="ops-tracker-section" aria-labelledby="ops-tracker-street">
-        <h3 id="ops-tracker-street">Na rua</h3>
-        {showMap && open && (couriers.length > 0 || stops.length > 0) &&
-          <RoutesMap store={state.restaurantLocation} couriers={couriers} stops={stops} />}
-        <div className="ops-tracker-grid">{street.map(card)}</div>
-      </section>}
-      {state.routes.length > 0 && !waiting.length && !street.length &&
-        <p className="ops-routes-quiet">Nenhuma rota em andamento.</p>}
-      {/* Finished routes stay for the day, folded: they no longer need the store. */}
-      {done.length > 0 && <details className="ops-routes-done">
-        <summary>Concluídas hoje · {done.length}</summary>
-        <div className="ops-tracker-grid">{done.map(card)}</div>
-      </details>}
+      <RouteList state={state} now={now} highlightedRoute={highlightedRoute} {...leaving}
+        onMap={onMap} map={open && onMap && <RoutesMap state={state} now={now} shown={onMap.shown} onShow={onMap.onShow} />} />
     </dialog>
   );
+}
+
+function routeGroups(state: DemoState) {
+  return {
+    street: state.routes.filter(r => r.status === "ON_ROUTE" || r.status === "RETURNING")
+      .sort((a, b) => (a.status === b.status ? 0 : a.status === "ON_ROUTE" ? -1 : 1)),
+    // Waiting for the store's release first, then already released.
+    waiting: state.routes.filter(r => r.status === "PREPARING")
+      .sort((a, b) => Number(a.pickupReleasedAt !== null) - Number(b.pickupReleasedAt !== null)),
+    done: state.routes.filter(r => r.status === "COMPLETED"),
+  };
+}
+
+/** "2 rotas na rua · 1 aguardando retirada". */
+export function RoutesSummary({ state }: { state: DemoState }) {
+  const { street, waiting } = routeGroups(state);
+  return <p>{street.length ? plural(street.length, "rota na rua", "rotas na rua") : "Nenhuma rota na rua agora."}
+    {waiting.length > 0 && ` · ${plural(waiting.length, "aguardando retirada", "aguardando retirada")}`}</p>;
+}
+
+/** Every route of the day, in the "Acompanhar rotas" screen or in the "Rotas" tab of the full-screen map. */
+export function RouteList({ state, now, highlightedRoute, map, onMap, ...actions }: RouteActions & {
+  state: DemoState; now: number; highlightedRoute?: string; map?: ReactNode; onMap?: RoutesOnMap;
+}) {
+  const { street, waiting, done } = routeGroups(state);
+  const issues = pendingIssues(state);
+  const far = farDeliveries(state);
+  const card = (route: DemoRoute) => <RouteCard key={route.id} route={route} state={state} now={now}
+    highlighted={highlightedRoute === route.id || onMap?.shown === route.id} onMap={onMap} {...actions} />;
+  return <>
+    {issues.length > 0 && <div className="ops-route-pending">
+      <strong>! {plural(issues.length, "ocorrência aguardando decisão", "ocorrências aguardando decisão")}</strong>
+      <button type="button" onClick={actions.onIssues}>Abrir Central de ocorrências</button>
+    </div>}
+    {far.length > 0 && <p className="ops-route-far-summary" role="note">
+      <strong>{plural(far.length, "entrega confirmada longe do endereço", "entregas confirmadas longe do endereço")}</strong>
+      {" "}· confira com o motoboy e o cliente.</p>}
+    {!state.routes.length && <Empty title="Nenhuma rota neste momento">
+      Atribua pedidos a um motoboy disponível para criar uma rota em preparação.
+    </Empty>}
+    {waiting.length > 0 && <section className="ops-tracker-section" aria-labelledby="ops-tracker-waiting">
+      <h3 id="ops-tracker-waiting">Aguardando retirada</h3>
+      <div className="ops-tracker-grid">{waiting.map(card)}</div>
+    </section>}
+    {street.length > 0 && <section className="ops-tracker-section" aria-labelledby="ops-tracker-street">
+      <h3 id="ops-tracker-street">Na rua</h3>
+      {map}
+      <div className="ops-tracker-grid">{street.map(card)}</div>
+    </section>}
+    {state.routes.length > 0 && !waiting.length && !street.length &&
+      <p className="ops-routes-quiet">Nenhuma rota em andamento.</p>}
+    {/* Finished routes stay for the day, folded: they no longer need the store. */}
+    {done.length > 0 && <details className="ops-routes-done">
+      <summary>Concluídas hoje · {done.length}</summary>
+      <div className="ops-tracker-grid">{done.map(card)}</div>
+    </details>}
+  </>;
 }
 
 function minutesAgo(since: number, now: number) {
@@ -136,8 +155,8 @@ const hints = {
 };
 
 function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelease, onEdit, onCancelRoute, onStoreStart,
-  onStoreDeliver, onMarkReturned, onCourierView, onDeadline, onCommand, onIssues, onChat, restaurantName }: RouteActions & {
-  route: DemoRoute; state: DemoState; now: number; highlighted: boolean }) {
+  onStoreDeliver, onMarkReturned, onCourierView, onDeadline, onCommand, onIssues, onChat, restaurantName, onMap }: RouteActions & {
+  onMap?: RoutesOnMap; route: DemoRoute; state: DemoState; now: number; highlighted: boolean }) {
   const courier = state.couriers.find(c => c.id === r.courierId);
   const stops = r.orderIds.map(id => state.orders.find(o => o.id === id)!).filter(Boolean);
   const views = stops.map(o => ({ o, view: stopView(state, r.id, o) }));
@@ -154,6 +173,9 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
       <div className="ops-tracker-route-top">
         <strong>{r.reference}</strong>
         <RouteBadge status={r.status} />
+        {onMap?.has(r.id) && <button type="button" className="ops-link-button ops-tracker-on-map" aria-pressed={onMap.shown === r.id}
+          aria-label={`Ver só a rota ${r.reference} no mapa`}
+          onClick={() => onMap.onShow(onMap.shown === r.id ? null : r.id)}>{onMap.shown === r.id ? "Ver todas" : "Ver só esta"}</button>}
       </div>
       <div className="ops-tracker-courier">
         <h4 dir="auto">{courier?.name ?? "Motoboy"}</h4>

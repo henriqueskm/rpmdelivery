@@ -36,13 +36,18 @@ import { sortPrinted } from "./live/printed-ifood";
 import { useAutoPrinted } from "./live/use-auto-printed";
 import { printedSummary, printedToIncoming, type IncomingOrder } from "./live/printed-order";
 import { StoreMenu } from "./store-menu";
-import { RouteTracker, routesToRelease } from "./route-tracker";
+import { RouteTracker, routesToRelease, type RouteActions } from "./route-tracker";
 import { ConfirmDialog, type Confirmation } from "./live/confirm-dialog";
 import { ChatDialog } from "./live/chat-dialog";
 import { useShiftChats } from "./live/use-shift-chats";
 import { conversations, customerConversations, totalUnread } from "./live/chat";
 import { useOperationsClock } from "./use-operations-clock";
 import { Icon } from "./ui";
+import { EditingBar, SelectionBar, TappedOrder } from "./map/map-cards";
+import { MapFilters } from "./map/map-filters";
+import { MapWorkspace } from "./map/map-workspace";
+import { useMapLayout } from "./map/use-map-layout";
+import { usePanelLayout } from "./map/use-panel-layout";
 import { availableCouriers, courierLabel, plural } from "./model";
 import "./operations.css";
 import "./operations-deadlines.css";
@@ -50,6 +55,8 @@ import "./automatic.css";
 import "./issues.css";
 import "./chat.css";
 import "./operations-layout.css";
+import "./map/map.css";
+import "./map/map-layout.css";
 
 /** The demo has no board to refresh (and never asks iFood). */
 const noRefresh = () => {};
@@ -222,7 +229,7 @@ function OperationsWorkspace({
 }) {
   const {
     state, selected, setSelected, editingId, courierId, setCourierId, activeTab, setActiveTab,
-    notice, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
+    notice, noticeCount, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending: saving,
     assign, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
     reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, cancelOrder, editOrder, requeue,
@@ -355,8 +362,14 @@ function OperationsWorkspace({
     setIncoming(printedToIncoming(item, autoOn ? printedAuto.reviews[id] : undefined));
     newDialog.current?.showModal();
   }
+  /** Real data, store's choice on this computer: columns, or the map over the whole screen. */
+  const [panelLayout, setPanelLayout] = usePanelLayout();
+  const onMap = !!live && panelLayout === "map";
+  const map = useMapLayout({ active: onMap, state, selected, editingId, onSelect: setSelected });
+  const openBuilder = () => { setActiveTab("builder"); if (onMap) map.open("builder"); };
   /** Opens "Acompanhar rotas", on a given route when there is one (scrolled to and focused). */
   function followRoute(id?:string) {
+    if (onMap) { if (id) map.focus(id); else map.open("routes"); return; }
     setHighlightedRoute(id);setTrackerOpen(true);
     const tracker=trackerDialog.current;
     if(tracker&&!tracker.open)tracker.showModal();
@@ -375,18 +388,85 @@ function OperationsWorkspace({
   const payMenu = useRef<CourierPayHandle>(null);
   const dayCloseMenu = useRef<DayCloseHandle>(null);
   const automaticTriggerCompact = useRef<HTMLButtonElement>(null);
+  async function assignRoute() {
+    if (!(await assign())) return;
+    if (onMap) { if (map.view.drawer === "builder") map.open(null); map.show("routes"); }
+    focusRelease();
+  }
+  const routeActions: RouteActions = {
+    onIssues: openIssues, onCommand: issueCommand, onDeadline: live ? undefined : setDeadlineTarget,
+    onRelease: release, onRevokeRelease: revokeRelease, onCancelRoute: live ? askCancelRoute : undefined,
+    onEdit: id => { edit(id); if (onMap) map.open("builder"); },
+    onStoreStart: live ? askStoreStart : undefined, onStoreDeliver: live ? askStoreDeliver : undefined,
+    onMarkReturned: live ? markRouteArrived : undefined,
+    onCourierView: live ? undefined : (id) => { setCourierRouteId(id); courierDialog.current?.showModal(); },
+    onChat: live ? chat.open : undefined, restaurantName: live ? restaurantName : undefined,
+  };
+  // The three panels are the same in both layouts: columns, or side tabs over the map.
+  const ordersPanel = (
+    <OrdersPanel
+      state={state}
+      now={now}
+      onDeadline={live ? undefined : setDeadlineTarget}
+      onCancelOrder={live ? askCancelOrder : undefined}
+      onEditOrder={live ? openEditOrder : undefined}
+      onRequeue={live ? (id) => void requeue(id) : undefined}
+      restaurantName={live ? restaurantName : undefined}
+      onDefaultPromise={live ? () => setDeadlineTarget("default") : undefined}
+      pending={saving}
+      selected={selected}
+      editingId={editingId}
+      onSelect={onMap ? map.select : setSelected}
+      onPeek={onMap ? map.setPeek : undefined}
+    />
+  );
+  const builderPanel = (
+    <BuilderPanel
+      state={state}
+      selected={selected}
+      editingId={editingId}
+      courierId={courierId}
+      onSuggest={live ? undefined : () => setSuggesting(true)}
+      headingAction={live
+        ? <button className="ops-automatic-trigger" disabled={!!editingId}
+            title={editingId ? "Conclua ou cancele a edição da rota atual antes de pedir sugestões." : undefined}
+            onClick={() => setSuggestionsOpen(Date.now())}>Sugerir rotas</button>
+        : <button ref={automaticTrigger} className="ops-automatic-trigger" disabled={!!editingId}
+            title={editingId?"Conclua ou cancele a edição da rota atual antes de usar a montagem automática.":undefined}
+            onClick={()=>setAutomatic(true)}>Montagem automática</button>}
+      live={!!live}
+      mapBehind={onMap}
+      pending={saving}
+      onCourier={setCourierId}
+      onSelect={onMap ? map.select : setSelected}
+      onAssign={() => void assignRoute()}
+      onCancel={cancel}
+    />
+  );
+  const couriersPanel = (
+    <CouriersPanel state={state} now={now} managementHref={courierManagementHref}
+      onReviewShift={live ? reviewShift : undefined} onMarkArrived={live ? markArrived : undefined} onMarkRouteArrived={live ? markRouteArrived : undefined} pending={saving}
+      onPay={live ? () => payMenu.current?.open() : undefined}
+      onDayClose={live ? () => dayCloseMenu.current?.open() : undefined}
+      onOpenCourier={live ? (id, name) => setOpenCourier({ id, name }) : undefined}
+      chat={live ? { unread: chatUnread, onOpen: chat.openList } : undefined} />
+  );
+  const editingRoute = state.routes.find(route => route.id === editingId);
+  const tappedOrder = map.orders.find(order => order.id === map.tapped);
   return (
-    <main className="operations">
+    <main className={`operations ${onMap ? "is-map" : ""}`} data-drawer={(onMap && map.view.drawer) || undefined}>
       <header className="ops-header">
         {/* The real store goes back to its panel; the public demo to the start page. */}
         <Brand href={storeHref ? "/dashboard" : "/"} />
         <span className="ops-header-section">Central de despacho</span>
         {/* Desktop: the page's actions sit on the top line, reachable from every column. */}
         <div className="ops-header-actions">
-          <button className="ops-primary ops-new-order" onClick={openNewOrder}>
-            <Icon name="plus" /> Novo pedido
+          <button className="ops-primary ops-new-order" onClick={openNewOrder} aria-label="Novo pedido">
+            <Icon name="plus" /> <span>Novo pedido</span>
           </button></div>
-        <AlertsToolbar count={pending.length + openMissing.length} onOpen={openIssues} onFollow={()=>followRoute()} toRelease={toRelease.length}
+        {onMap && <MapFilters filters={map.view.filters} onToggle={map.toggleFilter} counts={{
+          waiting: state.orders.filter(order => order.delivery === "WAITING").length, builder: selected.length, routes: map.routes.length }} />}
+        <AlertsToolbar compact={onMap} count={pending.length + openMissing.length} onOpen={openIssues} onFollow={()=>followRoute()} toRelease={toRelease.length}
           enabled={alerts.enabled} activating={alerts.activating} onSound={alerts.toggleSound} message={alerts.message}
           chats={live ? { unread: chatUnread, onOpen: chat.openList } : undefined}/>
         <div className="ops-account">
@@ -398,7 +478,8 @@ function OperationsWorkspace({
               onDayClose={live ? () => dayCloseMenu.current?.open() : undefined}
               printer={live ? { enabled: printer.enabled, status: printer.status, onToggle: printer.setEnabled,
                 auto: printer.auto, onAuto: printer.setAuto } : undefined}
-              ifood={live ? { status: ifood.status, lastAt: ifood.lastAt } : undefined} />
+              ifood={live ? { status: ifood.status, lastAt: ifood.lastAt } : undefined}
+              layout={live ? { value: panelLayout, onChange: setPanelLayout } : undefined} />
           </> : <>
             <div>
               <strong>{restaurantName}</strong>
@@ -413,14 +494,17 @@ function OperationsWorkspace({
         {live && <DayClose restaurantId={live.restaurantId} ref={dayCloseMenu} trigger={false} onClosed={() => void live.refresh()} />}
         {live && <ChatDialog chat={chat} list={chatList} customers={customerChatList} />}
       </header>
+      {onMap && <MapWorkspace layout={map} state={state} now={now} selected={selected} toRelease={toRelease.length}
+        pendingShifts={pendingShifts} routeActions={routeActions}
+        panels={{ orders: ordersPanel, builder: builderPanel, couriers: couriersPanel }} />}
       <div className="ops-body">
         {/* The top line already says "Central de despacho": the page title stays for screen readers only. */}
         <h1 className="ops-visually-hidden">Central de operações</h1>
-        <div className="ops-page-actions-compact">{live
+        {!onMap && <div className="ops-page-actions-compact">{live
           ? <button disabled={!!editingId} onClick={() => setSuggestionsOpen(Date.now())}>Sugerir rotas</button>
           : <button ref={automaticTriggerCompact} disabled={!!editingId}
               onClick={()=>setAutomatic(true)}>Montagem automática</button>}
-          <button className="ops-primary" onClick={openNewOrder}><Icon name="plus" /> Novo pedido</button></div>
+          <button className="ops-primary" onClick={openNewOrder}><Icon name="plus" /> Novo pedido</button></div>}
         {live ? offline && (
           <div className="ops-demo-banner ops-offline-banner" role="status">
             <span><strong>Sem conexão.</strong> Mostrando os últimos dados; o painel tenta atualizar sozinho.</span>
@@ -471,7 +555,10 @@ function OperationsWorkspace({
             <strong>{toRelease.length===1?"Rota esperando liberação":`${toRelease.length} rotas esperando liberação`}</strong>
             <span dir="auto">{toRelease.map(r=>`${r.reference} · ${state.couriers.find(c=>c.id===r.courierId)?.name??"motoboy"}`).join(" · ")}</span>
           </p>
-          <button className="ops-release-alert-open" onClick={()=>followRoute(toRelease[0].id)}>Abrir e liberar</button>
+          {onMap ? <>
+            <button className="ops-link-button" onClick={() => map.focus(toRelease[0].id)}>Ver rota</button>
+            <button className="ops-release-alert-open" disabled={saving} onClick={() => void release(toRelease[0].id)}>Liberar {toRelease[0].reference}</button>
+          </> : <button className="ops-release-alert-open" onClick={()=>followRoute(toRelease[0].id)}>Abrir e liberar</button>}
         </div>}
         {/* A courier is free and orders are waiting: one click to the suggestions, never an automatic route. */}
         {/* Despacho automático on: the same notice says when the route will be built by itself. */}
@@ -482,7 +569,7 @@ function OperationsWorkspace({
           </p>
           <button className="ops-free-alert-open" onClick={() => setSuggestionsOpen(Date.now())}>Sugerir rotas</button>
         </div>}
-        {freeNotice && <div className="ops-free-alert" role="region" aria-label="Motoboy livre">
+        {freeNotice && !(onMap && selected.length > 0) && <div className="ops-free-alert" role="region" aria-label="Motoboy livre">
           <p>
             <strong dir="auto">{freeNotice.name} está livre</strong>
             <span>{freeNotice.waiting === 1 ? "1 pedido esperando com endereço no mapa" : `${freeNotice.waiting} pedidos esperando com endereço no mapa`}</span>
@@ -516,9 +603,19 @@ function OperationsWorkspace({
           role="status"
           aria-live="polite"
         >
-          {notice ||
+          {/* Over the map each notice leaves by itself (the key starts its time again). */}
+          {(onMap ? notice && <span key={noticeCount}>{notice}</span> : notice) ||
             "Selecione pedidos para montar uma rota. A loja libera a retirada; só o motoboy inicia."}
         </div>
+        {onMap ? <>
+          {tappedOrder ? <TappedOrder order={tappedOrder} selected={selected.includes(tappedOrder.id)}
+            onToggle={() => map.toggleOrder(tappedOrder.id)} onClose={() => map.setTapped(null)} />
+            : map.view.drawer !== "builder" && (editingRoute
+            ? <EditingBar reference={editingRoute.reference} count={selected.length} onOpen={() => map.open("builder")} />
+            : selected.length > 0 && !map.view.routeId && (map.view.drawer === null || map.view.drawer === "orders") &&
+              <SelectionBar state={state} count={selected.length} courierId={courierId} pending={saving}
+                onCourier={setCourierId} onAssign={() => void assignRoute()} onClear={cancel} />)}
+        </> : <>
         <nav
           className="ops-mobile-tabs"
           role="tablist"
@@ -558,20 +655,7 @@ function OperationsWorkspace({
             className={`ops-panel ${activeTab === "orders" ? "is-active" : ""}`}
             aria-labelledby="ops-tab-orders"
           >
-            <OrdersPanel
-              state={state}
-              now={now}
-              onDeadline={live ? undefined : setDeadlineTarget}
-              onCancelOrder={live ? askCancelOrder : undefined}
-              onEditOrder={live ? openEditOrder : undefined}
-              onRequeue={live ? (id) => void requeue(id) : undefined}
-              restaurantName={live ? restaurantName : undefined}
-              onDefaultPromise={live ? () => setDeadlineTarget("default") : undefined}
-              pending={saving}
-              selected={selected}
-              editingId={editingId}
-              onSelect={setSelected}
-            />
+            {ordersPanel}
           </section>
           <section
             id="ops-panel-builder"
@@ -579,26 +663,7 @@ function OperationsWorkspace({
             className={`ops-panel ${activeTab === "builder" ? "is-active" : ""}`}
             aria-labelledby="ops-tab-builder"
           >
-            <BuilderPanel
-              state={state}
-              selected={selected}
-              editingId={editingId}
-              courierId={courierId}
-              onSuggest={live ? undefined : () => setSuggesting(true)}
-              headingAction={live
-                ? <button className="ops-automatic-trigger" disabled={!!editingId}
-                    title={editingId ? "Conclua ou cancele a edição da rota atual antes de pedir sugestões." : undefined}
-                    onClick={() => setSuggestionsOpen(Date.now())}>Sugerir rotas</button>
-                : <button ref={automaticTrigger} className="ops-automatic-trigger" disabled={!!editingId}
-                    title={editingId?"Conclua ou cancele a edição da rota atual antes de usar a montagem automática.":undefined}
-                    onClick={()=>setAutomatic(true)}>Montagem automática</button>}
-              live={!!live}
-              pending={saving}
-              onCourier={setCourierId}
-              onSelect={setSelected}
-              onAssign={async()=>{if(await assign())focusRelease();}}
-              onCancel={cancel}
-            />
+            {builderPanel}
           </section>
           <section
             id="ops-panel-couriers"
@@ -606,25 +671,22 @@ function OperationsWorkspace({
             className={`ops-panel ${activeTab === "couriers" ? "is-active" : ""}`}
             aria-labelledby="ops-tab-couriers"
           >
-            <CouriersPanel state={state} now={now} managementHref={courierManagementHref}
-              onReviewShift={live ? reviewShift : undefined} onMarkArrived={live ? markArrived : undefined} onMarkRouteArrived={live ? markRouteArrived : undefined} pending={saving}
-              onPay={live ? () => payMenu.current?.open() : undefined}
-              onDayClose={live ? () => dayCloseMenu.current?.open() : undefined}
-              onOpenCourier={live ? (id, name) => setOpenCourier({ id, name }) : undefined}
-              chat={live ? { unread: chatUnread, onOpen: chat.openList } : undefined} />
+            {couriersPanel}
           </section>
         </div>
         <footer className="ops-footer">
           <span>RpmDelivery · Operação em movimento.</span>
           <span>{live ? "Atualiza sozinho a cada 5 segundos" : "Protótipo de despacho • sem conexão operacional ao banco"}</span>
         </footer>
+        </>}
       </div>
-      <NewOrderDialog dialogRef={newDialog} now={now} defaultPromiseMinutes={state.defaultPromiseMinutes} onAdd={add} live={!!live}
+      <NewOrderDialog dialogRef={newDialog} now={now} defaultPromiseMinutes={state.defaultPromiseMinutes} live={!!live}
+        onAdd={async order => { const saved = await add(order); if (saved && onMap) map.show("waiting"); return saved; }}
         restaurantId={live?.restaurantId} incoming={live ? incoming : null}
         onIncomingSaved={id => { setIncoming(null); void printer.take(id); }} />
       {live && <ConfirmDialog request={confirmation} onClose={() => setConfirmation(null)} />}
       {live && <RouteSuggestions open={suggestionsOpen} restaurantId={live.restaurantId} state={state} now={now} onClose={() => setSuggestionsOpen(null)}
-        onUse={(ids, courier) => { setSelected(ids); if (courier) setCourierId(courier); setActiveTab("builder"); }} />}
+        onUse={(ids, courier) => { setSelected(ids); if (courier) setCourierId(courier); openBuilder(); }} />}
       {live && <CourierCardDialog shiftId={openCourier?.id ?? null} name={openCourier?.name ?? ""}
         onClose={() => setOpenCourier(null)}
         chat={openCourier ? { unread: chatUnreadBy[openCourier.id] ?? 0, onOpen: chat.open } : undefined} />}
@@ -646,14 +708,9 @@ function OperationsWorkspace({
         onCommand={courierCommand}
         onCompletedClose={followRoute}
       />}
-      <RouteTracker dialogRef={trackerDialog} state={state} now={now} open={trackerOpen}
-        onClose={() => {setTrackerOpen(false);setHighlightedRoute(undefined);}} highlightedRoute={highlightedRoute} showMap={!!live}
-        onIssues={openIssues} onCommand={issueCommand} onDeadline={live ? undefined : setDeadlineTarget}
-        onRelease={release} onRevokeRelease={revokeRelease} onCancelRoute={live ? askCancelRoute : undefined} onEdit={edit}
-        onStoreStart={live ? askStoreStart : undefined} onStoreDeliver={live ? askStoreDeliver : undefined}
-        onMarkReturned={live ? markRouteArrived : undefined}
-        onCourierView={live ? undefined : (id) => { setCourierRouteId(id); courierDialog.current?.showModal(); }}
-        onChat={live ? chat.open : undefined} restaurantName={live ? restaurantName : undefined} />
+      {/* The map layout has the routes in a side tab instead. */}
+      {!onMap && <RouteTracker dialogRef={trackerDialog} state={state} now={now} open={trackerOpen}
+        onClose={() => {setTrackerOpen(false);setHighlightedRoute(undefined);}} highlightedRoute={highlightedRoute} showMap={!!live} {...routeActions} />}
       <IssueCenter dialogRef={issueDialog} state={state} now={now} onCommand={issueCommand} onFollow={followRoute} live={!!live}
         missing={live ? { reports: missingReports ?? [], actions: missingActions } : undefined}/>
     </main>

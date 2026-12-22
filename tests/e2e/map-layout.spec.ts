@@ -1,0 +1,137 @@
+import { test, expect, type Page } from "@playwright/test";
+import { openMapStore } from "./support/map-board";
+
+test.use({ timezoneId: "America/Sao_Paulo" });
+
+const map = (page: Page) => page.getByRole("region", { name: /^Mapa da operação/ });
+const filter = (page: Page, name: string) => page.getByRole("group", { name: "O que aparece no mapa" }).getByRole("button", { name });
+const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Abas da operação" }).getByRole("button", { name });
+const pins = (page: Page) => map(page).locator(".ops-pin");
+const couriers = (page: Page) => map(page).locator(".ops-courier-pin");
+/** Puts an order in the route: a click with the mouse; with a finger, the order opens first. */
+async function pick(page: Page, reference: string) {
+  const pin = map(page).getByRole("button", { name: new RegExp(`^Pedido ${reference},`) });
+  if (test.info().project.name === "mobile-chromium") {
+    await pin.tap();
+    await page.getByRole("region", { name: `Pedido ${reference}` }).getByRole("button", { name: "Pôr na rota" }).tap();
+  } else await pin.click();
+  await expect(map(page).getByRole("button", { name: new RegExp(`^Pedido ${reference},.*Tirar da rota$`) })).toBeVisible();
+}
+
+test("colunas é o padrão; o menu da loja troca para o mapa inteiro, neste computador, e volta", async ({ page }) => {
+  await openMapStore(page);
+  await expect(page.getByRole("heading", { name: /^Montagem de rota/, includeHidden: true })).toBeAttached();
+  await expect(map(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Cozinha da Vila, abrir menu" }).click();
+  await page.getByRole("radio", { name: "Mapa inteiro" }).check();
+  await expect(map(page)).toBeVisible();
+  await expect(page.locator(".ops-workspace, .ops-mobile-tabs")).toHaveCount(0);
+  await page.reload();
+  await expect(map(page)).toBeVisible();
+  await page.getByRole("button", { name: "Cozinha da Vila, abrir menu" }).click();
+  await page.getByRole("radio", { name: "Colunas" }).check();
+  await expect(map(page)).toHaveCount(0);
+  await expect(page.locator(".ops-workspace")).toBeVisible();
+});
+
+test("filtros combinam; abrir uma aba aplica só o dela e fechar devolve, sempre no mesmo mapa", async ({ page }) => {
+  const { maps } = await openMapStore(page, { layout: "map" });
+  await expect(pins(page)).toHaveCount(5);
+  await expect(couriers(page)).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "1 pedido sem endereço no mapa" })).toBeVisible();
+  await filter(page, "Acompanhar rotas").click();
+  await expect(couriers(page)).toHaveCount(0);
+  await expect(filter(page, "Acompanhar rotas")).toHaveAttribute("aria-pressed", "false");
+
+  await tab(page, "Rotas").click();
+  await expect(page.getByRole("region", { name: "Rotas", exact: true })).toContainText("2 rotas na rua");
+  await expect(couriers(page)).toHaveCount(2);
+  await expect(pins(page)).toHaveCount(0);
+  await tab(page, "Motoboys").click();
+  await expect(page.getByRole("region", { name: "Rotas", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Motoboys", exact: true })).toContainText("Marcos Pereira");
+  await tab(page, "Pedidos").click();
+  await expect(pins(page)).toHaveCount(5);
+  await expect(couriers(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Fechar Pedidos" }).click();
+  await expect(tab(page, "Pedidos")).toBeFocused();
+  await expect(filter(page, "Aguardando despacho")).toHaveAttribute("aria-pressed", "true");
+  await expect(filter(page, "Montagem de rota")).toHaveAttribute("aria-pressed", "true");
+  await expect(filter(page, "Acompanhar rotas")).toHaveAttribute("aria-pressed", "false");
+  // Mapbox bills each map created: everything above happened on one.
+  expect(maps.count).toBe(1);
+});
+
+test("montar, atribuir e liberar uma rota sem sair do mapa", async ({ page }) => {
+  const { calls, maps } = await openMapStore(page, { layout: "map" });
+  await pick(page, "203");
+  await pick(page, "201");
+  const chosen = map(page).locator(".ops-pin[data-selected]");
+  await expect(chosen).toHaveCount(2);
+  // Late is told by more than its red: the "!" stays when the order enters the route.
+  await expect(map(page).locator('.ops-pin[data-order="d-203"]')).toHaveText("1!#203");
+  const bar = page.getByRole("region", { name: "Rota em montagem" });
+  await expect(bar).toContainText("2 pedidos na rota");
+  await bar.getByRole("combobox").selectOption({ label: "João Martins" });
+  await bar.getByRole("button", { name: "Atribuir rota" }).click();
+  await expect(page.getByRole("region", { name: "Retiradas para liberar" })).toContainText("R-3 · João Martins");
+  await expect(bar).toHaveCount(0);
+  await expect(pins(page)).toHaveCount(3);
+  await page.getByRole("button", { name: "Liberar R-3" }).click();
+  await expect(page.getByRole("region", { name: "Retiradas para liberar" })).toHaveCount(0);
+  expect(calls.map(call => call.fn)).toEqual(["create_route", "release_route_pickup"]);
+  expect(calls[0].body.p_delivery_ids).toEqual(["d-203", "d-201"]);
+  expect(calls[0].body.p_shift_id).toBe("s-4");
+  expect(maps.count).toBe(1);
+});
+
+test("clicar numa rota deixa só ela em destaque, com as outras transparentes; Esc volta", async ({ page }) => {
+  await openMapStore(page, { layout: "map" });
+  await couriers(page).filter({ hasText: "Diego" }).click();
+  const drawer = page.getByRole("region", { name: "Rotas", exact: true });
+  await expect(drawer.getByRole("article", { name: "Rota R-2", exact: true })).toHaveClass(/is-highlighted/);
+  await expect(couriers(page).filter({ hasText: "Rafael" })).toHaveClass(/is-faded/);
+  await expect(couriers(page).filter({ hasText: "Diego" })).not.toHaveClass(/is-faded/);
+  await drawer.getByRole("button", { name: "Ver só a rota R-1 no mapa" }).click();
+  await expect(couriers(page).filter({ hasText: "Diego" })).toHaveClass(/is-faded/);
+  await page.keyboard.press("Escape");
+  await expect(map(page).locator(".is-faded")).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(filter(page, "Aguardando despacho")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("os filtros ficam numa linha só, no topo (no celular, logo abaixo dos botões), e nada passa da tela", async ({ page }) => {
+  await openMapStore(page, { layout: "map" });
+  await expect(pins(page)).toHaveCount(5);
+  const widths = test.info().project.name === "mobile-chromium" ? [360, 412] : [1920, 1366, 1280, 1100, 1024, 800];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 780 });
+    const boxes = await page.locator(".ops-map-filters button, .ops-header > .brand, .ops-new-order, .ops-alert-toolbar button, .ops-menu-button")
+      .evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, right: r.right, bottom: r.bottom,
+        filter: !!node.closest(".ops-map-filters"), cut: node.scrollWidth > node.clientWidth + 1 }; }));
+    expect(new Set(boxes.filter(box => box.filter).map(box => Math.round(box.y))).size, `${width}: uma linha`).toBe(1);
+    const filtersTop = boxes.find(box => box.filter)!.y;
+    if (width <= 760) expect(filtersTop, `${width}: abaixo dos botões`).toBeGreaterThanOrEqual(Math.max(...boxes.filter(box => !box.filter).map(box => box.bottom)));
+    else expect(filtersTop, `${width}: na linha dos botões`).toBe(Math.min(...boxes.map(box => box.y)));
+    for (const [index, a] of boxes.entries()) {
+      expect(a.x >= 0 && a.right <= width && !a.cut, `${width}: dentro da tela, sem corte (${index})`).toBe(true);
+      for (const b of boxes.slice(index + 1))
+        expect(a.right <= b.x + 0.5 || b.right <= a.x + 0.5 || a.bottom <= b.y + 0.5 || b.bottom <= a.y + 0.5, `${width}: sem sobrepor`).toBe(true);
+    }
+  }
+});
+
+test("nas colunas, Acompanhar rotas tem o mesmo destaque: uma rota acesa, as outras transparentes", async ({ page }) => {
+  await openMapStore(page);
+  await page.getByRole("button", { name: "Acompanhar rotas" }).click();
+  const tracker = page.getByRole("dialog", { name: "Acompanhar rotas" });
+  const riders = tracker.locator(".ops-courier-pin");
+  await expect(riders).toHaveCount(2);
+  await tracker.getByRole("button", { name: "Ver só a rota R-1 no mapa" }).click();
+  await expect(riders.filter({ hasText: "R-2" })).toHaveClass(/is-faded/);
+  await expect(tracker.getByRole("article", { name: "Rota R-1", exact: true })).toHaveClass(/is-highlighted/);
+  await tracker.getByRole("button", { name: "Mostrar tudo no mapa" }).click();
+  await expect(tracker.locator(".is-faded")).toHaveCount(0);
+});

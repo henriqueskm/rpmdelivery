@@ -1,0 +1,160 @@
+/*
+ * "Mapa inteiro": the map fills the window and everything else floats over it. Layers: map 0, legend 3,
+ * side tabs 5, notices 7, header 20 (issues.css), dialogs in the top layer.
+ */
+.operations.is-map { --float: 0 4px 18px rgb(29 44 36 / 0.18), 0 1px 3px rgb(29 44 36 / 0.16); height: 100dvh; min-height: 0; overflow: hidden; background: #eef0ea; }
+.is-map .ops-map-full { position: fixed; inset: 0; z-index: 0; }
+.is-map > .ops-map-off { position: fixed; inset: 0; display: grid; place-items: center; border: 0; font-size: 15px; }
+.is-map .ops-map-full .ops-map-zoom { top: auto; right: 14px; bottom: 42px; z-index: 3; gap: 6px; }
+.operations.is-map .ops-map-full .ops-map-zoom button { width: 46px; min-height: 46px; border-radius: 12px; font-size: 24px; box-shadow: var(--float); }
+/* Mapbox's credits stay in sight beside the open tab. */
+.is-map .mapboxgl-ctrl-bottom-left { left: 4px; }
+.is-map[data-drawer] .mapboxgl-ctrl-bottom-left { left: 492px; }
+
+/* ---------- Top line ---------- */
+.is-map .ops-header { position: fixed; inset: 14px 14px auto; display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 8px; min-height: 0; padding: 0; border: 0; background: none; pointer-events: none; }
+.is-map .ops-header > * { pointer-events: auto; }
+.is-map .ops-header-section { display: none; }
+.is-map .ops-header > .brand { height: 54px; padding: 0 14px 0 8px; border-radius: 14px; background: #fff; box-shadow: var(--float); }
+.is-map .ops-header-actions { display: flex; }
+.operations.is-map .ops-header-actions button,
+.operations.is-map .ops-alert-toolbar button,
+.operations.is-map .ops-menu-button { min-height: 54px; border-color: transparent; border-radius: 14px; box-shadow: var(--float); }
+.operations.is-map .ops-header-actions button { padding: 0 18px; font-size: 14px; }
+.is-map .ops-alert-toolbar { order: 0; position: relative; flex: none; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; }
+.operations.is-map .ops-alert-toolbar button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 54px; padding: 0 12px; font-size: 15px; overflow: visible; }
+.is-map .ops-alert-sound > span { font-size: 20px; }
+.is-map .ops-alert-toolbar small { position: absolute; top: 62px; right: 0; width: max-content; max-width: 280px; padding: 6px 12px; border-radius: 10px; background: #fff; box-shadow: var(--float); }
+.is-map .ops-account { margin: 0; }
+.is-map .ops-menu-button { background: #fff; }
+
+.ops-map-filters { display: flex; gap: 8px; margin-inline: auto; }
+/* On: the full color. Off: the same color, faint and see-through. */
+.operations .ops-map-filters button {
+  --c: #277347; display: flex; align-items: center; gap: 9px; min-height: 54px; padding: 0 16px; border: 2px solid rgb(255 255 255 / 0.75); border-radius: 14px;
+  background: color-mix(in srgb, var(--c) 16%, rgb(255 255 255 / 0.78)); box-shadow: 0 1px 4px rgb(29 44 36 / 0.16);
+  color: color-mix(in srgb, var(--c) 80%, black); font-size: 15px; font-weight: 600; white-space: nowrap;
+}
+.operations .ops-map-filters button:not(:disabled):hover { background: color-mix(in srgb, var(--c) 28%, rgb(255 255 255 / 0.85)); }
+.operations .ops-map-filters button[data-filter="builder"] { --c: #bd401b; }
+.operations .ops-map-filters button[data-filter="routes"] { --c: #234f8c; }
+.ops-map-filters b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.operations .ops-map-filters button[aria-pressed="true"] { border-color: #fff; background: var(--c); box-shadow: var(--float); color: #fff; }
+.operations .ops-map-filters button[aria-pressed="true"]:not(:disabled):hover { background: color-mix(in srgb, var(--c) 88%, black); }
+.ops-map-filters .is-short { display: none; }
+
+/* ---------- Side tabs and the open one ---------- */
+.ops-map-tabs { position: fixed; z-index: 5; left: 14px; top: 84px; width: 80px; display: grid; gap: 4px; padding: 5px; border-radius: 14px; background: #fff; box-shadow: var(--float); }
+.operations .ops-map-tabs button { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; height: 66px; padding: 0; border: 0; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.ops-map-tabs svg { width: 22px; height: 22px; }
+.operations .ops-map-tabs button[aria-expanded="true"],
+.operations .ops-map-tabs button[aria-expanded="true"]:not(:disabled):hover { background: #1d2c24; color: #fff; }
+.ops-map-tabs .ops-tab-count {
+  position: absolute; top: 5px; left: calc(50% + 6px); min-width: 20px; padding: 0 5px; border-radius: 10px;
+  background: #bd401b; color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center;
+}
+.operations .ops-map-drawer {
+  position: fixed; z-index: 5; left: 102px; top: 84px; bottom: 14px; width: 390px; height: auto; border: 0; border-radius: 14px; box-shadow: var(--float);
+  animation: ops-map-drawer-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ops-map-drawer[data-tab="builder"] { container-type: inline-size; }
+@keyframes ops-map-drawer-in { from { opacity: 0; transform: translateX(-24px); } }
+.ops-map-drawer > .ops-panel-heading { min-height: 54px; padding-right: 58px; }
+.operations .ops-map-close { position: absolute; top: 5px; right: 6px; width: 44px; min-height: 44px; padding: 0; border: 0; background: none; font-size: 24px; line-height: 1; }
+.ops-map-drawer .ops-stop-number { background: #bd401b; color: #fff; }
+.operations .ops-map-drawer .ops-automatic-trigger { display: inline-flex; align-items: center; }
+.ops-map-routes { padding: 12px 14px 18px; }
+.ops-map-routes > p:first-child { margin: 0 0 12px; color: #536258; font-size: 13px; }
+.ops-map-routes .ops-tracker-grid { grid-template-columns: minmax(0, 1fr); }
+.ops-map-routes .ops-deadline-button { justify-self: start; }
+.ops-map-routes .ops-route-cancel { margin-top: 2px; }
+.ops-map-routes .ops-tracker-route { scroll-margin-top: 12px; }
+
+/* ---------- Bottom: notices, the route being built, legend ---------- */
+.is-map .ops-body {
+  position: fixed; z-index: 7; left: 110px; right: 78px; bottom: 40px; width: auto; max-width: none; max-height: 46dvh; margin: 0; padding: 0; overflow: visible;
+  display: flex; flex: none; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; pointer-events: none;
+}
+.is-map[data-drawer] .ops-body { left: 508px; }
+.is-map .ops-body > * { pointer-events: auto; max-width: min(100%, 720px); margin: 0; }
+.is-map .ops-body > .ops-release-alert, .is-map .ops-body > .ops-free-alert, .is-map .ops-body > .ops-demo-banner { border-radius: 14px; box-shadow: var(--float); }
+.is-map .ops-release-alert p { flex: 0 1 auto; }
+.is-map .ops-free-alert p { flex: 0 1 auto; }
+/* The store is building a route already: the offer to suggest one waits. */
+.is-map .ops-body:has(.ops-map-bar, .ops-map-tapped) .ops-free-alert:not(.ops-printer-alert) { display: none; }
+.is-map .ops-release-alert .ops-link-button { white-space: nowrap; }
+.is-map .ops-notice { order: -1; min-height: 0; padding: 0; pointer-events: none; }
+.is-map .ops-notice > span { display: block; padding: 10px 18px; border-radius: 16px; background: #1d2c24; color: #fff; font-size: 14px; animation: ops-map-notice 9s forwards; }
+@keyframes ops-map-notice { 0% { opacity: 0; } 2%, 96% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+.ops-map-bar { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px; border-radius: 16px; background: #fff; box-shadow: var(--float); }
+.ops-map-bar strong { white-space: nowrap; font-size: 15px; }
+.operations .ops-map-bar select { width: auto; max-width: 240px; min-height: 46px; font-size: 14px; }
+.operations .ops-map-bar .ops-primary { min-height: 46px; padding-inline: 20px; white-space: nowrap; }
+.ops-map-tapped { position: relative; width: min(100%, 420px); max-height: 46dvh; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fff; box-shadow: var(--float); }
+.ops-map-tapped .ops-order-card-body { min-height: 0; overflow-y: auto; }
+.operations .ops-map-tapped > button:last-child { flex: none; min-height: 48px; }
+.ops-map-legend { position: fixed; z-index: 3; left: 110px; bottom: 8px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.is-map[data-drawer] .ops-map-legend { left: 600px; }
+.ops-map-legend p { display: flex; gap: 12px; margin: 0; padding: 3px 10px; border-radius: 8px; background: rgb(255 255 255 / 0.9); color: #39463d; font-size: 12px; white-space: nowrap; }
+.operations .ops-map-legend button { min-height: 26px; padding: 2px 10px; border-color: #e1b16b; border-radius: 8px; background: #fff1de; color: #774200; font-size: 12px; font-weight: 600; pointer-events: auto; }
+.is-map .ops-new-issue { top: 84px; left: 110px; right: 78px; max-width: 640px; }
+
+/* ---------- Smaller windows: the filters never leave the top, first their neighbors shrink ---------- */
+@media (max-width: 1540px) {
+  .is-map .ops-header > .brand { padding: 0 8px; }
+  .is-map .ops-header > .brand > span:last-child { display: none; }
+  .is-map .ops-menu-store { display: none; }
+}
+@media (max-width: 1300px) {
+  .is-map .ops-header, .ops-map-filters { gap: 6px; }
+  .operations.is-map .ops-header-actions button { width: 54px; padding: 0; }
+  .is-map .ops-new-order > span { display: none; }
+  .operations.is-map .ops-alert-toolbar button { min-width: 46px; padding: 0 8px; }
+  .is-map .ops-alert-toolbar { gap: 6px; }
+  .operations .ops-map-filters button { gap: 8px; padding: 0 12px; font-size: 14px; }
+}
+@media (max-width: 1120px) {
+  .ops-map-filters .is-long { display: none; }
+  .ops-map-filters .is-short { display: inline; }
+  .operations .ops-map-drawer { width: 350px; }
+  .is-map[data-drawer] .ops-body { left: 466px; }
+  .is-map[data-drawer] .mapboxgl-ctrl-bottom-left { left: 452px; }
+  .is-map[data-drawer] .ops-map-legend { display: none; }
+  .ops-map-bar { flex-wrap: wrap; justify-content: center; }
+}
+@media (max-width: 760px) {
+  .is-map .ops-header { inset: 10px 10px auto; flex-wrap: wrap; }
+  /* The buttons first, the filters on a thin line below them. */
+  .ops-map-filters { order: 9; flex: 0 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+  .operations .ops-map-filters button { justify-content: center; gap: 6px; min-height: 44px; padding: 0 4px; border-radius: 12px; font-size: 13px; }
+  .ops-map-filters b { font-size: 15px; }
+  .is-map .ops-header > .brand { height: 46px; padding: 0 5px; }
+  .is-map .ops-header-actions { flex: 1; }
+  .operations.is-map .ops-header-actions button { width: 100%; }
+  .is-map .ops-new-order > span { display: inline; font-size: 0; }
+  .is-map .ops-new-order > span::before { content: "Novo"; font-size: 14px; }
+  .operations.is-map .ops-header-actions button, .operations.is-map .ops-alert-toolbar button, .operations.is-map .ops-menu-button { min-height: 46px; border-radius: 12px; }
+  .ops-map-tabs { inset: auto 0 0; width: auto; grid-template-columns: repeat(4, 1fr); padding: 5px 6px calc(5px + env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; }
+  .operations .ops-map-tabs button { height: 54px; }
+  .operations .ops-map-drawer { inset: auto 0 calc(64px + env(safe-area-inset-bottom)); width: auto; height: 44dvh; border-radius: 16px 16px 0 0; animation-name: ops-map-sheet-in; }
+  @keyframes ops-map-sheet-in { from { opacity: 0; transform: translateY(32px); } }
+  .is-map .ops-map-full .ops-map-zoom { top: 116px; right: 10px; bottom: auto; }
+  /* Two fingers zoom the map: only "Mostrar tudo" is needed. */
+  .is-map .ops-map-full .ops-map-zoom button:not(:first-child) { display: none; }
+  .is-map .mapboxgl-ctrl-bottom-left, .is-map .mapboxgl-ctrl-bottom-right { bottom: 66px; }
+  .is-map[data-drawer] .mapboxgl-ctrl-bottom-left { left: 4px; }
+  .is-map[data-drawer] .mapboxgl-ctrl-bottom-left, .is-map[data-drawer] .mapboxgl-ctrl-bottom-right { bottom: calc(44dvh + 66px); }
+  .ops-map-legend { top: 116px; bottom: auto; left: 10px; right: 66px; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .ops-map-legend p { gap: 8px; padding: 3px 8px; font-size: 11px; }
+  .is-map .ops-body { left: 10px; right: 10px; bottom: 98px; }
+  .is-map[data-drawer] .ops-body { left: 10px; bottom: calc(44dvh + 96px); }
+  /* A tab is open: what can wait steps aside, the map is small already. Warnings stay. */
+  .is-map[data-drawer] :is(.ops-release-alert, .ops-free-alert, .ops-map-bar) { display: none; }
+  /* One offer at a time over a small map: first the courier waiting at the counter. */
+  .is-map .ops-body:has(.ops-release-alert) .ops-free-alert:not(.ops-printer-alert) { display: none; }
+  .is-map .ops-new-issue { top: 116px; left: 10px; right: 10px; }
+  .operations .ops-map-bar { width: 100%; gap: 8px; padding: 10px 12px; }
+  .ops-map-bar strong { flex: 1 0 100%; }
+  .operations .ops-map-bar select { flex: 1 1 120px; max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .operations .ops-map-drawer { animation: none; } }

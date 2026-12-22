@@ -18,6 +18,8 @@ type BuilderProps = {
   live?: boolean;
   /** A command is being saved. */
   pending?: boolean;
+  /** "Mapa inteiro": the waiting orders are already on the map behind; this column draws no second one. */
+  mapBehind?: boolean;
   /** Demo only: "Montagem automática" in the heading (not in the enlarged view). */
   headingAction?: ReactNode;
 };
@@ -91,6 +93,7 @@ function BuilderContent({
   live,
   pending,
   headingAction,
+  mapBehind = false,
 }: BuilderProps & {
   onExpand?: () => void;
   onClose?: () => void;
@@ -98,7 +101,7 @@ function BuilderContent({
 }) {
   const courierInputId = useId();
   // Real data, in the column (not in "Conferir"): the waiting orders on a map, a click puts one in the route.
-  const withMap = !!live && !onClose;
+  const withMap = !!live && !onClose && !mapBehind;
   const editing = state.routes.find((r) => r.id === editingId);
   const couriers = editing
     ? state.couriers.filter((c) => c.id === editing.courierId)
@@ -153,8 +156,8 @@ function BuilderContent({
       >
         {!selected.length ? withMap ? null : (
           <Empty title="Monte a próxima saída">
-            Selecione pedidos na área Pedidos. A sequência pode ser ajustada
-            antes do início.
+            {mapBehind ? "Clique nos pedidos do mapa. Eles entram aqui na ordem do clique."
+              : "Selecione pedidos na área Pedidos. A sequência pode ser ajustada antes do início."}
           </Empty>
         ) : (
           <ol className="ops-sequence">

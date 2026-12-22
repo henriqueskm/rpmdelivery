@@ -41,8 +41,8 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
   const [editingId, setEditingId] = useState<string>();
   const [courierId, setCourierId] = useState("");
   const [activeTab, setActiveTab] = useState<Tab>("orders");
-  const [feedback, setFeedback] = useState({text:"",cursor:0});
-  const setNotice = (text: string) => setFeedback({text,cursor:state.events.length});
+  const [feedback, setFeedback] = useState({text:"",cursor:0,count:0});
+  const setNotice = (text: string) => setFeedback(last => ({text,cursor:state.events.length,count:last.count+1}));
   const lastAutomatic = state.events.findLastIndex(e => e.type === "ISSUE_AUTO_RETURNED");
   const automaticEvent = state.events[lastAutomatic];
   const notice = lastAutomatic >= feedback.cursor && automaticEvent
@@ -352,7 +352,7 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     setActiveTab(tabs[next].id); tabRefs.current[next]?.focus();
   }
   return { state, selected, setSelected, editingId, courierId, setCourierId, activeTab, setActiveTab,
-    notice, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
+    notice, noticeCount: feedback.count, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending,
     assign, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
     reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, cancelOrder, editOrder, requeue,
