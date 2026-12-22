@@ -128,6 +128,9 @@ select core_test.check('suspended: the panel closes and the owner sees why it is
  and position('Mensalidade' in core_test.as_actor(402,'select public.get_my_access()')::text)=0
  and core_test.raised(402,format('select public.get_operations_board(%L)',core_test.s('new_store')))='RPM_MEMBER_REQUIRED'
  and core_test.as_actor(402,format('select to_jsonb(count(*)) from public.couriers where id=%L',core_test.id(1494)))='0'::jsonb);
+select core_test.check('suspended: the courier''s app still shows the route and the shift',
+ core_test.as_actor(404,'select public.get_courier_home()')->'route'->>'routeId'=core_test.s('adm_route')::text
+ and core_test.as_actor(404,'select public.get_courier_home()')->'shift'->>'shiftId'=core_test.s('adm_shift')::text);
 select core_test.as_actor(404,format('select public.start_route(%L,1)',core_test.s('adm_route')));
 select core_test.as_actor(404,format('select public.complete_delivery(core_test.id(9403),%L,%L)',core_test.s('adm_route'),core_test.s('adm_order')));
 select core_test.as_actor(404,format('select public.arrive_at_store(%L,-23.0,-46.8,10)',core_test.s('adm_route')));
