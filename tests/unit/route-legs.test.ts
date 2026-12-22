@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { blockRequest, missingBlocks, MAX_BLOCKS } from "../../lib/routing/leg-blocks.ts";
 import { handleRouteLegs } from "../../lib/routing/legs-handler.ts";
 import { MatrixError } from "../../services/routing/mapbox-matrix.ts";
+import { withSupabase } from "./support/supabase-rpc.ts";
 
 const elements = (blocks: { sources: number[]; destinations: number[] }[]) =>
   blocks.reduce((total, block) => total + block.sources.length * block.destinations.length, 0);
@@ -62,24 +63,6 @@ const points = [{ latitude: -23, longitude: -46.8 }, { latitude: -23.005, longit
 const legsRequest = (body: unknown, headers: Record<string, string> = { authorization: "Bearer fake.test.signature" }) =>
   new Request("http://localhost/api/routing/legs", { method: "POST",
     headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
-
-/** Fakes the store's RPCs at the Supabase URL; anything else fails the test. */
-async function withSupabase(rpc: (name: string, body: unknown) => Response, run: () => Promise<void>) {
-  const originalFetch = globalThis.fetch;
-  const keys = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"];
-  const previous = keys.map(key => process.env[key]);
-  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://supabase.invalid";
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "public-test-placeholder";
-  globalThis.fetch = async (url, init) => {
-    const path = new URL(String(url)).pathname;
-    assert.ok(path.startsWith("/rest/v1/rpc/"), `only the store's RPCs are called directly: ${path}`);
-    return rpc(path.slice("/rest/v1/rpc/".length), JSON.parse(String(init?.body ?? "null")));
-  };
-  try { await run(); } finally {
-    globalThis.fetch = originalFetch;
-    keys.forEach((key, i) => { if (previous[i] === undefined) delete process.env[key]; else process.env[key] = previous[i]; });
-  }
-}
 
 test("rota de trechos: valida entrada, origem e login", async () => {
   assert.equal((await handleRouteLegs(legsRequest({ restaurantId: "x", points }))).status, 400);

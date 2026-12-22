@@ -7,6 +7,7 @@ import { Icon } from "../ui";
 import { MapTabs } from "./map-tabs";
 import { MapTones } from "./map-tones";
 import { OperationsMap } from "./operations-map";
+import type { StreetLegs } from "./street-legs";
 import type { MapLayout } from "./use-map-layout";
 import type { MapDrawer } from "./view-state";
 
@@ -27,8 +28,8 @@ function padding(drawer: MapDrawer | null) {
  * "Mapa inteiro": the map over the whole screen, with the panel's columns as side tabs that open one at
  * a time. The panels themselves are the same ones of the columns layout.
  */
-export function MapWorkspace({ layout, state, now, selected, toRelease, pendingShifts, panels, routeActions }: {
-  layout: MapLayout; state: DemoState; now: number; selected: string[];
+export function MapWorkspace({ layout, state, now, selected, toRelease, pendingShifts, panels, routeActions, legs }: {
+  legs: StreetLegs; layout: MapLayout; state: DemoState; now: number; selected: string[];
   toRelease: number; pendingShifts: number;
   panels: Record<Exclude<MapDrawer, "routes">, ReactNode>; routeActions: RouteActions;
 }) {
@@ -40,7 +41,7 @@ export function MapWorkspace({ layout, state, now, selected, toRelease, pendingS
     <OperationsMap className="ops-map-full" padding={() => padding(view.drawer)}
       label={`Mapa da operação com ${plural(orders.length, "pedido aguardando", "pedidos aguardando")} e ${plural(routes.length, "rota", "rotas")}`}
       unavailable="Mapa indisponível no momento. As abas continuam funcionando."
-      store={state.restaurantLocation} orders={orders} selected={selected} routes={routes} view={view} now={now} peek={layout.peek}
+      store={state.restaurantLocation} orders={orders} selected={selected} routes={routes} view={view} now={now} peek={layout.peek} legs={legs}
       events={{ onToggle: layout.toggleOrder, onTap: layout.setTapped, onHover: layout.onHover, onRoute,
         onBackground: layout.onBackground, onShowAll: layout.showAll }} />
     <div className="ops-map-legend">

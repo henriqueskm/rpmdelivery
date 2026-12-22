@@ -87,7 +87,9 @@
 .is-map .ops-notice > span { display: block; padding: 10px 18px; border-radius: 16px; background: #1d2c24; color: #fff; font-size: 14px; animation: ops-map-notice 9s forwards; }
 @keyframes ops-map-notice { 0% { opacity: 0; } 2%, 96% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 .ops-map-bar { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px; border-radius: 16px; background: #fff; box-shadow: var(--float); }
+.ops-map-bar p { display: grid; gap: 1px; margin: 0; white-space: nowrap; }
 .ops-map-bar strong { white-space: nowrap; font-size: 15px; }
+.ops-map-bar p span { color: #536258; font-size: 13px; }
 .operations .ops-map-bar select { width: auto; max-width: 240px; min-height: 46px; font-size: 14px; }
 .operations .ops-map-bar .ops-primary { min-height: 46px; padding-inline: 20px; white-space: nowrap; }
 .ops-map-tapped { position: relative; width: min(100%, 420px); max-height: 46dvh; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fff; box-shadow: var(--float); }
@@ -154,7 +156,8 @@
   .is-map .ops-body:has(.ops-release-alert) .ops-free-alert:not(.ops-printer-alert) { display: none; }
   .is-map .ops-new-issue { top: 116px; left: 10px; right: 10px; }
   .operations .ops-map-bar { width: 100%; gap: 8px; padding: 10px 12px; }
-  .ops-map-bar strong { flex: 1 0 100%; }
+  .ops-map-bar > :is(strong, p) { flex: 1 0 100%; }
+  .ops-map-bar p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .operations .ops-map-bar select { flex: 1 1 120px; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { .operations .ops-map-drawer { animation: none; } }

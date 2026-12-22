@@ -82,6 +82,9 @@ export async function mockSupabase(page: Page, options: Options = {}) {
     expires_in: 3600,
     user: testUser,
   };
+  // The routes' ways along the streets: none known unless the test answers (its own route comes later and wins).
+  await page.route("**/api/routing/paths", route => route.fulfill({ json: { fetched: 0, partial: true,
+    legs: Array((route.request().postDataJSON() as { points: unknown[] }).points.length - 1).fill(null) } }));
   await page.route("http://127.0.0.1:54321/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;

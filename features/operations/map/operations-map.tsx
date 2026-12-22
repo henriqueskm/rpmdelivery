@@ -1,17 +1,20 @@
 "use client";
 import "mapbox-gl/dist/mapbox-gl.css";
-import type { GeoJSONSource, Map as MapboxMap, Marker, MarkerOptions, PaddingOptions } from "mapbox-gl";
+import type { GeoJSONSource, LineLayerSpecification, Map as MapboxMap, Marker, MarkerOptions, PaddingOptions } from "mapbox-gl";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { pointsBounds, publicMapToken } from "@/lib/tracking/motion";
 import type { DemoOrder } from "../model";
 import { Icon } from "../ui";
 import { courierPin, orderPin, orderTone, stopPin, storeElement, type OrderPinEvents } from "./map-markers";
-import { BUILDER_COLOR, framePoints, routeLine, type MapLine, type MapRoute } from "./map-routes";
+import { BUILDER_COLOR, framePoints, type MapRoute } from "./map-routes";
+import { routeAhead, tripSegments, type Segment, type StreetLegs } from "./street-legs";
 import type { MapView } from "./view-state";
 
 type Point = { latitude: number; longitude: number };
 type Scene = {
   store?: Point; orders: DemoOrder[]; selected: string[]; routes: MapRoute[]; view: MapView; now: number;
+  /** The ways along the streets already known; the other lines are straight and dashed. */
+  legs: StreetLegs;
   /** Order under the mouse in the open list: its pin stands out. */
   peek: string | null;
 };
@@ -23,6 +26,7 @@ type Live = { map: MapboxMap; placed: Map<string, Placed>; create: (options: Mar
 export type MapEvents = OrderPinEvents & { onRoute: (id: string) => void; onBackground: () => void; onShowAll: () => void };
 
 
+type LinePaint = NonNullable<LineLayerSpecification["paint"]>;
 const LINES = "ops-lines";
 const MAP_LOCALE = {
   "Map.Title": "Mapa",
@@ -33,19 +37,21 @@ const MAP_LOCALE = {
   "TouchPanBlocker.Message": "Use dois dedos para mover o mapa",
 };
 
-function lines({ store, orders, selected, routes, view }: Scene): MapLine[] {
+type Line = Segment & { color: string; dim: boolean };
+
+function lines({ store, orders, selected, routes, view, legs }: Scene): Line[] {
   const chosen = selected.flatMap(id => orders.find(order => order.id === id)?.location ?? []);
   return [
-    ...(view.filters.routes ? routes.map(route => ({ points: routeLine(route, store), color: route.color,
-      dim: !!view.routeId && view.routeId !== route.id })) : []),
+    ...(view.filters.routes ? routes.flatMap(route => routeAhead(route, store, legs).segments.map(segment => ({ ...segment,
+      color: route.color, dim: !!view.routeId && view.routeId !== route.id }))) : []),
     ...(view.filters.builder && chosen.length
-      ? [{ points: [...(store ? [store] : []), ...chosen], color: BUILDER_COLOR, dim: !!view.routeId }] : []),
-  ].filter(line => line.points.length > 1);
+      ? tripSegments([...(store ? [store] : []), ...chosen], legs).map(segment => ({ ...segment, color: BUILDER_COLOR, dim: !!view.routeId })) : []),
+  ];
 }
 const lineData = (scene: Scene) => ({
   type: "FeatureCollection" as const,
   features: lines(scene).map(line => ({
-    type: "Feature" as const, properties: { color: line.color, opacity: line.dim ? 0.2 : 1 },
+    type: "Feature" as const, properties: { color: line.color, opacity: line.dim ? 0.2 : 1, street: line.street },
     geometry: { type: "LineString" as const, coordinates: line.points.map(at => [at.longitude, at.latitude]) },
   })),
 });
@@ -166,8 +172,10 @@ export function OperationsMap({ events, className, label, unavailable, padding, 
       map.on("load", () => {
         const line = { type: "line" as const, source: LINES, layout: { "line-cap": "round" as const, "line-join": "round" as const } };
         map.addSource(LINES, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        map.addLayer({ ...line, id: "ops-lines-edge", paint: { "line-color": "#fff", "line-width": 6, "line-opacity": ["*", 0.8, ["get", "opacity"]] } });
-        map.addLayer({ ...line, id: "ops-lines", paint: { "line-color": ["get", "color"], "line-width": 3.5, "line-opacity": ["get", "opacity"], "line-dasharray": [1.4, 1.8] } });
+        map.addLayer({ ...line, id: "ops-lines-edge", paint: { "line-color": "#fff", "line-width": 7.5, "line-opacity": ["*", 0.8, ["get", "opacity"]] } });
+        const paint = { "line-color": ["get", "color"], "line-opacity": ["get", "opacity"] } satisfies LinePaint;
+        map.addLayer({ ...line, id: "ops-lines", filter: ["get", "street"], paint: { ...paint, "line-width": 4.5 } });
+        map.addLayer({ ...line, id: "ops-lines-straight", filter: ["!", ["get", "street"]], paint: { ...paint, "line-width": 3.5, "line-dasharray": [1.4, 1.8] } });
         current.styled = true;
         redraw();
       });
@@ -189,8 +197,8 @@ export function OperationsMap({ events, className, label, unavailable, padding, 
     };
   }, [token]);
 
-  const { store, orders, selected, routes, view, now, peek } = scene;
-  useEffect(() => { redraw(); }, [store, orders, selected, routes, view, now, peek]);
+  const { store, orders, selected, routes, view, now, peek, legs } = scene;
+  useEffect(() => { redraw(); }, [store, orders, selected, routes, view, now, peek, legs]);
   // A tab opened or closed, one route alone or "Mostrar tudo": frame what is on the map now.
   useEffect(() => { if (view.frame) reframe(true); }, [view.frame]);
 
