@@ -9,6 +9,8 @@
 .operations .ops-arrange button[aria-pressed="true"] { background: #fff; color: #202c25; box-shadow: 0 1px 2px rgb(32 44 37 / 0.16); }
 
 .ops-order-list { container-type: inline-size; }
+/* The keyboard going back up never stops under a group's heading. */
+.ops-panel-scroll:has(> .ops-order-list) { scroll-padding-top: 52px; }
 
 /* The box shows the order's place in the route; on a group, all or part of it. */
 .operations input[type="checkbox"].ops-pick {
@@ -50,11 +52,12 @@
 }
 .ops-order-line { min-width: 0; display: flex; align-items: center; gap: 0 6px; font-size: 14px; line-height: 19px; white-space: nowrap; }
 .ops-order-line.is-second { grid-column: 1 / 4; contain: inline-size; font-size: 13px; line-height: 18px; color: #55635a; }
-.ops-order-ref { flex: none; font-size: 14px; font-weight: 450; }
-.ops-customer, .ops-destination, .ops-order-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ops-order-ref, .ops-customer, .ops-destination, .ops-order-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ops-order-ref { flex: none; max-width: min(12ch, 17cqi); font-size: 14px; font-weight: 450; }
 .ops-customer { font-weight: 650; }
 .ops-destination { flex: 0 1 auto; }
-.ops-order-note { flex: 1 1 0; color: #7c541d; }
+/* A long bairro gives way first: the note is where an allergy or the change is. */
+.ops-order-note { flex: 1 1 0; min-width: min(104px, 45%); color: #7c541d; }
 .ops-order-note b { font-weight: 750; }
 .ops-order-payment { align-self: center; margin-left: 8px; white-space: nowrap; font-size: 13px; font-weight: 600; line-height: 18px; color: #7a3a10; font-variant-numeric: tabular-nums; }
 .ops-order-payment.is-paid { font-weight: 450; color: #2f5d4b; }
@@ -86,16 +89,21 @@
 
 /* Room for how it is paid only in a wide column; the card and "Ver pedido" always have it. */
 @container (max-width: 619px) { .ops-order-payment-method { display: none; } }
-/* The side tab and phones: the amount goes to the second line, which runs under a shorter tag. */
-@container (max-width: 439px) {
+/* A notebook's column: the amount goes to the second line and the name keeps the first. */
+@container (max-width: 519px) {
   .ops-order .ops-order-content { grid-template-columns: auto minmax(0, 1fr) auto; }
   .ops-order .ops-order-line:first-child { grid-column: 1 / 3; }
+  .ops-order .ops-order-deadline { grid-area: 1 / 3 / 3 / 4; }
+  .ops-order .ops-order-payment { grid-row: 2; margin: 0 6px 0 0; }
+  .ops-order .ops-order-line.is-second { grid-row: 2; grid-column: 2; }
+  .ops-order-payment-words { display: none; }
+}
+/* The side tab and phones: the second line also runs under the tag, which loses its words. */
+@container (max-width: 439px) {
   .ops-order .ops-order-deadline { grid-area: 1 / 3; }
   .ops-order .ops-due { padding-inline: 7px; font-size: 12px; line-height: 17px; }
-  .ops-order .ops-order-payment { grid-row: 2; margin: 0 6px 0 0; }
-  .ops-order .ops-order-line.is-second { grid-row: 2; grid-column: 2 / 4; }
+  .ops-order .ops-order-line.is-second { grid-column: 2 / 4; }
   .ops-order .ops-order-origin { max-width: 9ch; }
-  .ops-order-payment-words { display: none; }
   .ops-due-mark { display: inline; }
   .ops-due-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
@@ -105,7 +113,9 @@
   .ops-list-toolbar { position: relative; }
   .ops-list-toolbar > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+@container (max-width: 339px) { .ops-order-group small { display: none; } }
 @media (pointer: coarse), (max-width: 1099px) {
+  .operations .ops-order-group > button { width: 44px; }
   .operations .ops-arrange button, .ops-order-group > label, .operations .ops-order-group > button { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .ops-order-group svg { transition: none; } }

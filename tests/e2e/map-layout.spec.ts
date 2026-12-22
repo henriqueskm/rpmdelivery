@@ -225,21 +225,21 @@ test("por bairro: um clique põe o bairro na rota do mais perto ao mais longe; a
 test("linhas de duas linhas: nada passa da lista nem se sobrepõe, no computador, na aba do mapa e no celular", async ({ page }) => {
   const board = mapBoard();
   Object.assign(board.orders.find(order => order.reference === "203")!, { customer: "Maria Aparecida de Albuquerque e Vasconcelos",
-    neighborhood: "Loteamento Residencial Terras de São Sebastião", notes: "Sem cebola. Conferir a embalagem antes de sair." });
+    neighborhood: "Loteamento Residencial Terras de São Sebastião", notes: "Sem cebola. Conferir a embalagem antes de sair.", reference: "WHATSAPP-203-ALMOCO" });
   Object.assign(board, { orderPayments: [{ deliveryId: "d-203", method: "CASH", amountDueCents: 123490, changeForCents: 200000 }],
     trackingTokens: [{ deliveryId: "d-203", token: "11111111-1111-4111-8111-111111111111" }] });
   await openMapStore(page, { board });
   const widths = test.info().project.name === "mobile-chromium" ? [320, 360, 412] : [1100, 1280, 1920];
   for (const width of widths) {
     await page.setViewportSize({ width, height: 780 });
-    const row = page.locator(".ops-order").filter({ hasText: "#203" });
+    const row = page.locator(".ops-order").filter({ hasText: "#WHATSAPP-203" });
     await expect(row).toBeVisible();
-    const boxes = await row.locator(".ops-customer, .ops-order-payment, .ops-destination, .ops-due, .ops-order-whatsapp, .ops-order-menu > summary")
+    const boxes = await row.locator(".ops-order-ref, .ops-customer, .ops-order-payment, .ops-destination, .ops-order-note, .ops-due, .ops-order-whatsapp, .ops-order-menu > summary")
       .evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { name: node.className, x: r.left, y: r.top, right: r.right, bottom: r.bottom }; }));
-    expect(boxes).toHaveLength(6);
+    expect(boxes).toHaveLength(8);
     const list = (await page.locator(".ops-order-list").boundingBox())!;
     for (const [index, a] of boxes.entries()) {
-      expect(a.right > a.x && a.x >= list.x && a.right <= list.x + list.width + 0.5, `${width}: ${a.name} dentro`).toBe(true);
+      expect(a.right - a.x > 20 && a.x >= list.x && a.right <= list.x + list.width + 0.5, `${width}: ${a.name} dentro`).toBe(true);
       for (const b of boxes.slice(index + 1))
         expect(a.right <= b.x + 0.5 || b.right <= a.x + 0.5 || a.bottom <= b.y + 1 || b.bottom <= a.y + 1, `${width}: ${a.name} x ${b.name}`).toBe(true);
     }

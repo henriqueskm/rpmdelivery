@@ -52,7 +52,7 @@ export function OrderRow({ order, now, inputId, position, showStreet, onToggle, 
         aria-label={`Selecionar pedido ${order.reference}`} checked={position >= 0} onChange={onToggle} />
       <label htmlFor={inputId} className="ops-order-content">
         <span className="ops-order-line">
-          <strong className="ops-order-ref">#{order.reference}</strong>
+          <strong className="ops-order-ref" title={`#${order.reference}`}>#{order.reference}</strong>
           {/* Printed orders show only the printer symbol; delivery apps show their name. */}
           {order.origin && (order.origin.source === "PRINTER" ? (
             <span className="ops-order-origin is-icon" title={originTitle(order.origin)}>
