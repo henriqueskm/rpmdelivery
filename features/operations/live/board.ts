@@ -171,6 +171,9 @@ type When = {
 export function boardToState(board: Board, { now, receivedAt = now, alertReceipts = {} }: When): LiveBoard {
   const clockOffset = ms(board.serverNow) - receivedAt;
   const serverNow = now + clockOffset;
+  // Server time turned into this device's: a computer a few minutes behind would see an occurrence
+  // reported "in the future", and the screens' rules refuse to close or decide one of those.
+  const local = (iso: string) => ms(iso) - clockOffset;
   const shiftOf = new Map(board.routes.map(route => [route.id, route.shiftId]));
   const expired = new Set(board.issues
     .filter(issue => issue.decision === null && ms(issue.decisionDeadline) <= serverNow)
@@ -201,7 +204,7 @@ export function boardToState(board: Board, { now, receivedAt = now, alertReceipt
       complement: order.complement ?? "",
       notes: order.notes ?? "",
       orderedAt: ms(order.orderedAt),
-      createdAt: ms(order.createdAt),
+      createdAt: local(order.createdAt),
       promisedMinutes: order.promisedMinutes,
       status: order.orderStatus,
       delivery,
@@ -239,7 +242,7 @@ export function boardToState(board: Board, { now, receivedAt = now, alertReceipt
     status: route.status,
     pickupReleasedAt: route.pickupReleasedAt ? ms(route.pickupReleasedAt) : null,
     retryOrderIds: route.retryDeliveryIds,
-    ...(route.startedAt && isTime(route.startedAt) ? { startedAt: ms(route.startedAt) } : {}),
+    ...(route.startedAt && isTime(route.startedAt) ? { startedAt: local(route.startedAt) } : {}),
   }));
 
   const issues: DemoIssue[] = board.issues.map(issue => {
@@ -253,12 +256,12 @@ export function boardToState(board: Board, { now, receivedAt = now, alertReceipt
       attempt: issue.attempt,
       reason: issue.reason,
       description: issue.notes ?? "",
-      reportedAt: ms(issue.reportedAt),
-      decisionDeadline: ms(issue.decisionDeadline),
+      reportedAt: local(issue.reportedAt),
+      decisionDeadline: local(issue.decisionDeadline),
       status: resolution ? "CLOSED" : "PENDING",
       ...(resolution ? {
         resolution,
-        closedAt: issue.decidedAt ? ms(issue.decidedAt) : ms(issue.decisionDeadline),
+        closedAt: local(issue.decidedAt ?? issue.decisionDeadline),
         ...(issue.decidedBy ? { decidedBy: issue.decidedBy } : {}),
       } : {}),
     };
@@ -282,9 +285,8 @@ export function boardToState(board: Board, { now, receivedAt = now, alertReceipt
       deliveredAt: Object.fromEntries((board.routeOutcomes ?? []).filter(o => o.at).map(o => [`${o.routeId}:${o.deliveryId}`, ms(o.at!)])),
       routePositions: Object.fromEntries((board.routePositions ?? []).map(p =>
         [p.routeId, { latitude: p.latitude, longitude: p.longitude, recordedAt: ms(p.recordedAt) }])),
-      // Server time turned into this device's, like the minutes of the line.
       locationOff: Object.fromEntries((board.locationOff ?? []).map(l =>
-        [l.routeId, { since: ms(l.since) - clockOffset, reason: l.reason }])),
+        [l.routeId, { since: local(l.since), reason: l.reason }])),
       ...(board.storeLocation ? { restaurantLocation: { ...board.storeLocation, confirmed: true as const, source: "mapbox" as const } } : {}),
     },
     versions: Object.fromEntries(board.routes.map(route => [route.id, route.compositionVersion])),

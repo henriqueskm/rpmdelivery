@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode, type RefObject } from "react";
+import { useId, useMemo, useState, type ReactNode, type RefObject } from "react";
 import { plural, type Command, type DemoOrder, type DemoRoute, type DemoState } from "./model";
 import { CopyTrackingLink } from "./copy-tracking-link";
 import { SendTrackingWhatsApp } from "./send-tracking-whatsapp";
@@ -150,10 +150,10 @@ function minutesAgo(since: number, now: number) {
   return minutes < 1 ? "agora" : minutes < 60 ? `há ${minutes} min` : `há ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
+/** What the badge and the button do not say already. A route on the street has nothing to add. */
 const hints = {
   WAITING: "Aguardando liberação · todos os pedidos juntos",
   RELEASED: "Pronto para retirada · o motoboy inicia no app",
-  ON_ROUTE: "Composição e sequência bloqueadas",
   RETURNING: "Aguardando confirmação de retorno",
   COMPLETED: "Retorno confirmado · rota encerrada",
 };
@@ -169,7 +169,8 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
   const settled = views.filter(v => v.view?.settled).length;
   const preparing = r.status === "PREPARING";
   const waitingRelease = preparing && r.pickupReleasedAt === null;
-  const hint = preparing ? (waitingRelease ? hints.WAITING : hints.RELEASED) : hints[r.status as keyof typeof hints];
+  const hint = preparing ? (waitingRelease ? hints.WAITING : hints.RELEASED)
+    : r.status === "ON_ROUTE" ? null : hints[r.status as keyof typeof hints];
   const gpsOff = locationOffOf(state, r.id, now);
   const estimate = estimates?.[r.id];
   return (
@@ -178,15 +179,15 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
       <div className="ops-tracker-route-top">
         <strong>{r.reference}</strong>
         <RouteBadge status={r.status} />
-        {onMap?.has(r.id) && <button type="button" className="ops-link-button ops-tracker-on-map" aria-pressed={onMap.shown === r.id}
-          aria-label={`Ver só a rota ${r.reference} no mapa`}
-          onClick={() => onMap.onShow(onMap.shown === r.id ? null : r.id)}>{onMap.shown === r.id ? "Ver todas" : "Ver só esta"}</button>}
+        <span className="ops-tracker-route-links">
+          {onChat && r.status !== "COMPLETED" && <button type="button" className="ops-link-button" onClick={() => onChat(r.courierId)}
+            aria-label={`Conversar com ${courier?.name ?? "o motoboy"}`}>Conversar</button>}
+          {onMap?.has(r.id) && <button type="button" className="ops-link-button" aria-pressed={onMap.shown === r.id}
+            aria-label={`Ver só a rota ${r.reference} no mapa`}
+            onClick={() => onMap.onShow(onMap.shown === r.id ? null : r.id)}>{onMap.shown === r.id ? "Ver todas" : "Ver só esta"}</button>}
+        </span>
       </div>
-      <div className="ops-tracker-courier">
-        <h4 dir="auto">{courier?.name ?? "Motoboy"}</h4>
-        {onChat && r.status !== "COMPLETED" && <button type="button" className="ops-link-button" onClick={() => onChat(r.courierId)}
-          aria-label={`Conversar com ${courier?.name ?? "o motoboy"}`}>Conversar</button>}
-      </div>
+      <h4 dir="auto">{courier?.name ?? "Motoboy"}</h4>
       <p className="ops-tracker-meta">
         {preparing ? plural(stops.length, "entrega", "entregas") : <>
           {r.startedAt ? `Saiu ${minutesAgo(r.startedAt, now)}` : "Na rua"}
@@ -214,7 +215,7 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
           onDeadline={onDeadline} onCommand={onCommand} live={!!onCancelRoute} restaurantName={restaurantName}
           onStoreDeliver={onStoreDeliver} deliveredAt={state.deliveredAt?.[`${r.id}:${o.id}`]} />)}
       </ol>
-      <p className={`ops-route-hint ${preparing ? waitingRelease ? "ops-pickup-waiting" : "ops-pickup-ready" : ""}`}>{hint}</p>
+      {hint && <p className={`ops-route-hint ${preparing ? waitingRelease ? "ops-pickup-waiting" : "ops-pickup-ready" : ""}`}>{hint}</p>}
       {/* Back at the counter without the phone's location (or with no phone at all): "Chegou". */}
       {r.status === "RETURNING" && onMarkReturned && <button type="button" className="ops-release-undo"
         onClick={() => onMarkReturned(r.courierId)}>Marcar chegada na loja</button>}
@@ -239,9 +240,14 @@ function Stop({ route, order: o, view, now, onIssues, onDeadline, onCommand, onS
   /** Real data: when it was delivered on this route. */
   deliveredAt?: number;
 }) {
+  const [more, setMore] = useState(false);
+  const moreId = useId();
   const failed = o.delivery === "ATTEMPT_FAILED" && !view?.settled;
   const next = o.delivery === "NEXT" && !view?.settled;
   const preparing = route.status === "PREPARING";
+  // The store's WhatsApp works from the assembly on (the order left the list); the copy, on the street.
+  const links = !view?.settled && (!!restaurantName || !preparing);
+  const moreActions = route.status === "ON_ROUTE" && !view?.settled && deliveryEligible(o.delivery);
   const mark = view?.label === "Entregue" ? "✓" : failed ? "!" : next ? "●" : view?.settled ? "–" : "○";
   const state = view?.label === "Entregue" && deliveredAt ? `Entregue às ${clockTime(deliveredAt)}`
     : view?.settled ? view.label : failed ? "Ocorrência" : next ? "Próxima"
@@ -260,18 +266,19 @@ function Stop({ route, order: o, view, now, onIssues, onDeadline, onCommand, onS
         {o.farMeters !== undefined && <span className="ops-route-far">! Entregue a {distanceLabel(o.farMeters)} do endereço</span>}
         <IfoodProgressLine progress={o.ifood} />
         {failed && <button type="button" className="ops-tracker-decide" onClick={onIssues}>Decidir ocorrência #{o.reference}</button>}
-        {/* The store's WhatsApp works from the assembly on (the order left the list); the copy, on the street. */}
-        {!view?.settled && (restaurantName || !preparing) && <span className="ops-tracker-link">
-          {restaurantName && <SendTrackingWhatsApp order={o} restaurantName={restaurantName} variant="text" />}
-          {!preparing && <CopyTrackingLink token={o.trackingToken} reference={o.reference} className="ops-link-button" />}</span>}
-        {route.status === "ON_ROUTE" && !view?.settled && deliveryEligible(o.delivery) && <details className="ops-route-cancel">
-          <summary>Mais ações · #{o.reference}</summary>
+        {(links || moreActions) && <div className="ops-tracker-actions">
+          {links && restaurantName && <SendTrackingWhatsApp order={o} restaurantName={restaurantName} variant="text" />}
+          {links && !preparing && <CopyTrackingLink token={o.trackingToken} reference={o.reference} className="ops-link-button" />}
+          {moreActions && <button type="button" className="ops-link-button ops-tracker-more" aria-expanded={more} aria-controls={more ? moreId : undefined}
+            aria-label={`Mais ações do pedido #${o.reference}`} onClick={() => setMore(value => !value)}>Mais ações</button>}
+        </div>}
+        {moreActions && more && <div id={moreId} className="ops-tracker-more-list">
           {onStoreDeliver && <button type="button" onClick={() => onStoreDeliver(route.id, o.id)}>
             Marcar entregue #{o.reference}</button>}
           <button type="button" onClick={() => void onCommand({ type: "delivery-cancel", routeId: route.id, orderId: o.id,
             actorId: DEMO_STORE_ACTOR, now: Date.now(), commandId: `store:${o.id}:cancel` })}>
             Cancelar entrega #{o.reference}{live ? "" : " — simulação"}</button>
-        </details>}
+        </div>}
       </div>
     </li>
   );

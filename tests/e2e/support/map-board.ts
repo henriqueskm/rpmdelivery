@@ -48,6 +48,7 @@ export function mapBoard() {
       order("205", "Otávio Lins", "Beija-Flor", "WAITING", 15, near(1180, -820)),
       order("206", "Sofia Prado", "Parque da Colina", "WAITING", 5),
     ],
+    issues: [] as object[],
     routeOutcomes: [{ routeId: "r-1", deliveryId: "d-101", outcome: "DELIVERED", at: minutesAgo(9) }],
     routePositions: [
       { routeId: "r-1", ...near(-700, 330), recordedAt: minutesAgo(1) },
@@ -65,17 +66,18 @@ const corner = (from: Point, to: Point) => ({ seconds: 120, meters: 600,
 
 /**
  * Signs in to a store with [mapBoard] and an offline Mapbox. [maps]: how many maps the page has asked for;
- * [trips]: the trips whose way along the streets it asked for (both are billed).
+ * [trips]: the trips whose way along the streets it asked for (both are billed). [ahead]: how many
+ * milliseconds the server's clock is ahead of this computer's.
  */
-export async function openMapStore(page: Page, { layout, style = plainStyle, board = mapBoard(), way = corner }: {
-  layout?: "map"; style?: object; board?: ReturnType<typeof mapBoard>; way?: (from: Point, to: Point) => ReturnType<typeof corner> | null;
+export async function openMapStore(page: Page, { layout, style = plainStyle, board = mapBoard(), way = corner, ahead = 0 }: {
+  layout?: "map"; ahead?: number; style?: object; board?: ReturnType<typeof mapBoard>; way?: (from: Point, to: Point) => ReturnType<typeof corner> | null;
 } = {}) {
   const calls: { fn: string; body: Record<string, unknown> }[] = [];
   const maps = { count: 0 };
   const trips: Point[][] = [];
   if (layout) await page.addInitScript(value => window.localStorage.setItem("rpm:panel-layout", value), layout);
   await mockSupabase(page, { existing: true, rpc: {
-    get_operations_board: () => ({ json: { ...board, serverNow: new Date().toISOString() } }),
+    get_operations_board: () => ({ json: { ...board, serverNow: new Date(Date.now() + ahead).toISOString() } }),
     create_route: body => {
       calls.push({ fn: "create_route", body });
       const ids = body.p_delivery_ids as string[];
@@ -83,6 +85,12 @@ export async function openMapStore(page: Page, { layout, style = plainStyle, boa
         pickupReleasedAt: null, startedAt: null, deliveryIds: ids, retryDeliveryIds: [] });
       for (const item of board.orders) if (ids.includes(item.deliveryId)) item.deliveryStatus = "ASSIGNED";
       return { json: { routeId: "r-3" } };
+    },
+    decide_delivery_failure: body => {
+      calls.push({ fn: "decide_delivery_failure", body });
+      board.issues = [];
+      board.orders.find(item => item.deliveryId === body.p_delivery_id)!.deliveryStatus = "ON_ROUTE";
+      return { json: {} };
     },
     release_route_pickup: body => {
       calls.push({ fn: "release_route_pickup", body });

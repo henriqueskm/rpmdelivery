@@ -65,7 +65,7 @@ export function SendTrackingWhatsApp({ order, restaurantName, variant = "icon" }
   const open = () => markSent(order.id);
   if (variant === "text") return (
     <a className="ops-whatsapp-text" href={href} target="_blank" rel="noopener noreferrer" aria-label={label} onClick={open}>
-      <WhatsAppGlyph />{sent ? "Enviado no WhatsApp ✓" : "Enviar no WhatsApp"}
+      <WhatsAppGlyph />{sent ? "WhatsApp ✓" : "WhatsApp"}
     </a>
   );
   return (

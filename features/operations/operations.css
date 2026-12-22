@@ -1607,21 +1607,22 @@
 .ops-tracker-head p { margin: 2px 0 0; color: #647068; font-size: 13px; }
 .ops-tracker-close { min-width: 44px; min-height: 44px; font-size: 24px !important; line-height: 1; }
 .ops-tracker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
-.ops-tracker-route { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
-.ops-tracker-route-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-.ops-tracker-route h4 { margin: 8px 0 2px; font-size: 16px; overflow-wrap: anywhere; }
+.ops-tracker-route { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.ops-tracker-route-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 32px; font-size: 12px; }
+.ops-tracker-route-links { display: flex; flex-wrap: wrap; margin: 0 -6px 0 auto; }
+.ops-tracker-route h4 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .ops-tracker-route { display: flex; flex-direction: column; scroll-margin-top: 92px; }
 /* The title and "×" stay in view while the routes scroll (opening on a route scrolls to it). */
 .ops-tracker-head { position: sticky; top: -24px; z-index: 2; margin: -24px -24px 14px; padding: 18px 24px 12px;
   background: #f8f8f4; border-bottom: 1px solid var(--line); }
 .ops-tracker-route.is-highlighted { outline: 2px solid #b96900; outline-offset: 3px; }
 .ops-tracker-route.is-waiting-release { border-color: #e0a040; box-shadow: 0 0 0 1px #e0a040; background: #fffaf0; }
-.ops-tracker-route .ops-route-hint { margin: 10px 0 8px; padding-top: 0; }
+.ops-tracker-route .ops-route-hint { margin: 8px 0 4px; padding-top: 0; }
 .ops-tracker-route .ops-route-buttons { margin-top: auto; }
 .ops-tracker-section + .ops-tracker-section, .ops-tracker-section + .ops-routes-done { margin-top: 18px; }
 .ops-tracker-section > h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #536258; text-transform: uppercase; letter-spacing: 0.04em; }
-.ops-tracker .ops-deadline-button { justify-self: start; }
-.ops-tracker .ops-route-cancel { margin-top: 2px; }
+/* Only text here (the demo's is a button): as tall as its line. */
+.operations .ops-tracker-stop span.ops-deadline-button { min-height: 0; padding: 0; }
 .ops-tracker-meta { margin: 0 0 8px; color: #536258; font-size: 12px; }
 .ops-tracker-progress { height: 6px; border-radius: 999px; background: #e9ede5; overflow: hidden; }
 .ops-tracker-progress > span { display: block; height: 100%; background: #2f8a57; }
@@ -1629,15 +1630,15 @@
 /* The courier's phone has the location off: same amber as "entregue longe do endereço". */
 .ops-tracker-gps-off { margin: 8px 0 0; padding: 6px 10px; background: #fff7e8; border: 1px solid #e7b778; border-radius: 8px; color: #774200; font-size: 12px; line-height: 1.4; }
 .ops-tracker-gps-off strong { font-weight: 700; }
-.ops-tracker-stops { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 2px; }
-.ops-tracker-stop { display: flex; gap: 10px; padding: 8px 6px; border-radius: 8px; }
+.ops-tracker-stops { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.ops-tracker-stop { display: flex; gap: 8px; padding: 5px 6px; border-radius: 8px; }
 .ops-tracker-stop.is-next { background: #eef6f0; }
 .ops-tracker-stop.is-failed { background: #fff3ee; }
 .ops-tracker-stop.is-settled { color: #647068; }
 .ops-tracker-mark { flex: 0 0 18px; text-align: center; font-weight: 700; line-height: 20px; }
 .ops-tracker-stop.is-next .ops-tracker-mark { color: #1d6640; }
 .ops-tracker-stop.is-failed .ops-tracker-mark { color: #a3381e; }
-.ops-tracker-stop-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ops-tracker-stop-body { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .ops-tracker-stop-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .ops-tracker-stop-line strong { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ops-tracker-stop-state { flex-shrink: 0; font-size: 12px; font-weight: 650; }
@@ -1648,11 +1649,21 @@
 .ops-tracker-waiting { margin: 14px 0 0; color: #647068; font-size: 12px; }
 
 /* Mini map in "Acompanhar rotas". */
-.ops-routes-map { margin: 0 0 14px; }
+/* Isolated: its pins stay under the screen's fixed title. */
+.ops-routes-map { isolation: isolate; margin: 0 0 14px; }
 .ops-routes-map-canvas { height: clamp(260px, 40dvh, 440px); border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
 .ops-routes-map figcaption { margin-top: 6px; font-size: 12px; color: #536258; }
-.operations .ops-tracker-on-map { min-height: 36px; padding: 4px 8px; font-size: 12px; margin-left: auto; }
-.ops-tracker-link { justify-self: start; }
+/* The stop's links and "Mais ações" share one line; what that opens goes below it. */
+.ops-tracker-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-left: -6px; }
+.operations :is(.ops-tracker-actions, .ops-tracker-route-links) :is(.ops-link-button, .ops-whatsapp-text) { min-height: 32px; padding: 0 6px; font-size: 12px; }
+.operations .ops-tracker-more { margin-left: auto; color: #536258; }
+.ops-tracker-more::after { content: "▾" / ""; margin-left: 4px; }
+.ops-tracker-more[aria-expanded="true"]::after { content: "▴" / ""; }
+.ops-tracker-more-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+.operations .ops-tracker-more-list button { min-height: 40px; padding: 4px 10px; font-size: 12px; }
+@media (max-width: 1099px), (pointer: coarse) {
+  .operations :is(.ops-tracker-actions, .ops-tracker-route-links) :is(.ops-link-button, .ops-whatsapp-text), .operations .ops-tracker-more-list button { min-height: 44px; }
+}
 .ops-link-manual { width: 100%; font-size: 12px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
 
 /* A route waiting for its release: a banner nobody misses, above everything, one click from releasing. */

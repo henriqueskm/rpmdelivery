@@ -66,8 +66,6 @@
 .ops-map-routes { padding: 12px 14px 18px; }
 .ops-map-routes > p:first-child { margin: 0 0 12px; color: #536258; font-size: 13px; }
 .ops-map-routes .ops-tracker-grid { grid-template-columns: minmax(0, 1fr); }
-.ops-map-routes .ops-deadline-button { justify-self: start; }
-.ops-map-routes .ops-route-cancel { margin-top: 2px; }
 .ops-map-routes .ops-tracker-route { scroll-margin-top: 12px; }
 
 /* ---------- Bottom: notices, the route being built, legend ---------- */
@@ -99,7 +97,14 @@
 .is-map[data-drawer] .ops-map-legend { left: 600px; }
 .ops-map-legend p { display: flex; gap: 12px; margin: 0; padding: 3px 10px; border-radius: 8px; background: rgb(255 255 255 / 0.9); color: #39463d; font-size: 12px; white-space: nowrap; }
 .operations .ops-map-legend button { min-height: 26px; padding: 2px 10px; border-color: #e1b16b; border-radius: 8px; background: #fff1de; color: #774200; font-size: 12px; font-weight: 600; pointer-events: auto; }
-.is-map .ops-new-issue { top: 84px; left: 110px; right: 78px; max-width: 640px; }
+/* A new occurrence: the right corner, under the top line and above the zoom, clear of the open tab. */
+.is-map .ops-new-issue { top: 84px; left: auto; right: 14px; width: min(340px, calc(100vw - 502px)); max-height: calc(100dvh - 304px); margin: 0; padding: 12px 14px; }
+.is-map .ops-new-issue-top { gap: 10px; }
+.is-map .ops-new-issue-top > button { margin: -8px -8px 0 0; }
+.is-map .ops-new-issue h2 { margin-bottom: 4px; font-size: 16px; line-height: 1.3; }
+.is-map .ops-new-issue p { font-size: 14px; line-height: 1.4; }
+.is-map .ops-new-issue-bottom { display: grid; gap: 8px; margin: 8px 0 6px; }
+.is-map .ops-new-issue-bottom button { flex: 1 1 auto; padding-inline: 10px; font-size: 13px; }
 
 /* ---------- Smaller windows: the filters never leave the top, first their neighbors shrink ---------- */
 @media (max-width: 1540px) {
@@ -154,7 +159,7 @@
   .is-map[data-drawer] :is(.ops-release-alert, .ops-free-alert, .ops-map-bar) { display: none; }
   /* One offer at a time over a small map: first the courier waiting at the counter. */
   .is-map .ops-body:has(.ops-release-alert) .ops-free-alert:not(.ops-printer-alert) { display: none; }
-  .is-map .ops-new-issue { top: 116px; left: 10px; right: 10px; }
+  .is-map .ops-new-issue { top: 116px; left: 10px; right: 10px; width: auto; max-height: calc(100dvh - 200px); }
   .operations .ops-map-bar { width: 100%; gap: 8px; padding: 10px 12px; }
   .ops-map-bar > :is(strong, p) { flex: 1 0 100%; }
   .ops-map-bar p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
