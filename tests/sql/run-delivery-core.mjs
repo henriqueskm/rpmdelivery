@@ -28,6 +28,7 @@ export async function checkDeliveryCore(PGlite) {
     await db.exec(readFileSync("tests/sql/delivery-core/account-deletion-contracts.sql", "utf8"));
     await db.exec(readFileSync("tests/sql/delivery-core/courier-card-contracts.sql", "utf8"));
     await db.exec(readFileSync("tests/sql/delivery-core/route-legs-contracts.sql", "utf8"));
+    await db.exec(readFileSync("tests/sql/delivery-core/route-paths-contracts.sql", "utf8"));
     await db.exec(readFileSync("tests/sql/delivery-core/find-customer-contracts.sql", "utf8"));
     await db.exec(readFileSync("tests/sql/delivery-core/neighborhood-centers-contracts.sql", "utf8"));
     await db.exec(readFileSync("tests/sql/delivery-core/order-import-contracts.sql", "utf8"));

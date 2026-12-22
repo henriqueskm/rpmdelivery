@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { availableCouriers, editableOrders, plural, type DemoState } from "./model";
+import type { StreetLegs } from "./map/street-legs";
 import { WaitingMap } from "./waiting-map";
 import { Badge, Empty, Icon, RouteBadge } from "./ui";
+
+const NO_LEGS: StreetLegs = new Map();
 
 type BuilderProps = {
   /** Absent with real data: route optimization stays off until the simulation. */
@@ -20,6 +23,10 @@ type BuilderProps = {
   pending?: boolean;
   /** "Mapa inteiro": the waiting orders are already on the map behind; this column draws no second one. */
   mapBehind?: boolean;
+  /** Real data: the ways along the streets already known, for the line on the map. */
+  legs?: StreetLegs;
+  /** Real data: "~24 min · 6,1 km" of the route as it is, when every way is known. */
+  estimate?: string | null;
   /** Demo only: "Montagem automática" in the heading (not in the enlarged view). */
   headingAction?: ReactNode;
 };
@@ -94,6 +101,8 @@ function BuilderContent({
   pending,
   headingAction,
   mapBehind = false,
+  legs = NO_LEGS,
+  estimate,
 }: BuilderProps & {
   onExpand?: () => void;
   onClose?: () => void;
@@ -141,12 +150,12 @@ function BuilderContent({
       </div>
       <div className="ops-builder-summary">
         <RouteBadge status="PREPARING" />
-        <span>{plural(selected.length, "entrega", "entregas")}</span>
+        <span>{plural(selected.length, "entrega", "entregas")}{estimate && ` · ${estimate}, ida e volta`}</span>
         {onSuggest && <button className="ops-suggest" disabled={selected.length<2 || (!!editing && editing.status!=="PREPARING")} onClick={onSuggest}>
           Sugerir sequência
         </button>}
       </div>
-      {withMap && <WaitingMap store={state.restaurantLocation} orders={editableOrders(state, editingId)} selected={selected}
+      {withMap && <WaitingMap store={state.restaurantLocation} orders={editableOrders(state, editingId)} selected={selected} legs={legs}
         onToggle={id => onSelect(selected.includes(id) ? selected.filter(other => other !== id) : [...selected, id])} />}
       <div
         className="ops-panel-scroll"

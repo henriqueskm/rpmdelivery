@@ -7,8 +7,8 @@ export class MatrixError extends Error {
   code: Failure;
   constructor(code: Failure) { super("Não foi possível obter os tempos de trajeto."); this.code = code; }
 }
-async function readMatrixJson(response: Response, signal: AbortSignal): Promise<unknown> {
-  const limit = 262144;
+/** The provider's JSON, never more than [limit] bytes of it. */
+export async function readMapboxJson(response: Response, signal: AbortSignal, limit = 262144): Promise<unknown> {
   if (!response.body || Number(response.headers.get("content-length")) > limit) throw new MatrixError("malformed");
   const reader = response.body.getReader(), decoder = new TextDecoder();
   let size = 0, text = "";
@@ -59,7 +59,7 @@ export function createMapboxMatrixAdapter({ fetchImpl = fetch, token = () => pro
           throw new MatrixError("rate-limit");
         }
         if (!response.ok) throw new MatrixError("unavailable");
-        const data = await readMatrixJson(response, abort);
+        const data = await readMapboxJson(response, abort);
         if (abort.aborted) throw new MatrixError(timeout.aborted ? "timeout" : "cancelled");
         if (!data || typeof data !== "object") throw new MatrixError("malformed");
         const body = data as Record<string, unknown>;
@@ -112,7 +112,7 @@ export async function fetchMatrixBlock(coordinates: { latitude: number; longitud
     const response = await fetchImpl(url, { cache: "no-store", signal: timeout });
     if (response.status === 429) throw new MatrixError("rate-limit");
     if (!response.ok) throw new MatrixError("unavailable");
-    const body = await readMatrixJson(response, timeout) as Record<string, unknown> | null;
+    const body = await readMapboxJson(response, timeout) as Record<string, unknown> | null;
     if (!body || typeof body !== "object") throw new MatrixError("malformed");
     if (body.code === "NoRoute") throw new MatrixError("no-route");
     const grid = (value: unknown, max: number) => Array.isArray(value) && value.length === sources.length

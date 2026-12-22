@@ -46,7 +46,9 @@ import { Icon } from "./ui";
 import { EditingBar, SelectionBar, TappedOrder } from "./map/map-cards";
 import { MapFilters } from "./map/map-filters";
 import { MapWorkspace } from "./map/map-workspace";
+import { routeText, tripText } from "./map/street-legs";
 import { useMapLayout } from "./map/use-map-layout";
+import { useStreetLegs } from "./map/use-street-legs";
 import { usePanelLayout } from "./map/use-panel-layout";
 import { availableCouriers, courierLabel, plural } from "./model";
 import "./operations.css";
@@ -366,6 +368,16 @@ function OperationsWorkspace({
   const [panelLayout, setPanelLayout] = usePanelLayout();
   const onMap = !!live && panelLayout === "map";
   const map = useMapLayout({ active: onMap, state, selected, editingId, onSelect: setSelected });
+  // The ways along the streets, asked once per trip: the routes while a map shows them, and the one being built.
+  const following = onMap || trackerOpen;
+  const chosenStops = selected.map(id => state.orders.find(order => order.id === id)?.location);
+  const legs = useStreetLegs({ restaurantId: live?.restaurantId, store: state.restaurantLocation, building: chosenStops,
+    routes: following ? map.routes.map(route => route.stops.map(stop => stop.at)) : [] });
+  const chosenEstimate = live ? tripText(state.restaurantLocation, chosenStops, legs) : null;
+  const estimates = Object.fromEntries(!live || !following ? [] : map.routes.flatMap(route => {
+    const text = routeText(route, state.restaurantLocation, legs);
+    return text ? [[route.id, text]] : [];
+  }));
   const openBuilder = () => { setActiveTab("builder"); if (onMap) map.open("builder"); };
   /** Opens "Acompanhar rotas", on a given route when there is one (scrolled to and focused). */
   function followRoute(id?:string) {
@@ -400,7 +412,7 @@ function OperationsWorkspace({
     onStoreStart: live ? askStoreStart : undefined, onStoreDeliver: live ? askStoreDeliver : undefined,
     onMarkReturned: live ? markRouteArrived : undefined,
     onCourierView: live ? undefined : (id) => { setCourierRouteId(id); courierDialog.current?.showModal(); },
-    onChat: live ? chat.open : undefined, restaurantName: live ? restaurantName : undefined,
+    onChat: live ? chat.open : undefined, restaurantName: live ? restaurantName : undefined, estimates,
   };
   // The three panels are the same in both layouts: columns, or side tabs over the map.
   const ordersPanel = (
@@ -436,6 +448,8 @@ function OperationsWorkspace({
             onClick={()=>setAutomatic(true)}>Montagem automática</button>}
       live={!!live}
       mapBehind={onMap}
+      legs={legs}
+      estimate={chosenEstimate}
       pending={saving}
       onCourier={setCourierId}
       onSelect={onMap ? map.select : setSelected}
@@ -494,7 +508,7 @@ function OperationsWorkspace({
         {live && <DayClose restaurantId={live.restaurantId} ref={dayCloseMenu} trigger={false} onClosed={() => void live.refresh()} />}
         {live && <ChatDialog chat={chat} list={chatList} customers={customerChatList} />}
       </header>
-      {onMap && <MapWorkspace layout={map} state={state} now={now} selected={selected} toRelease={toRelease.length}
+      {onMap && <MapWorkspace layout={map} legs={legs} state={state} now={now} selected={selected} toRelease={toRelease.length}
         pendingShifts={pendingShifts} routeActions={routeActions}
         panels={{ orders: ordersPanel, builder: builderPanel, couriers: couriersPanel }} />}
       <div className="ops-body">
@@ -613,7 +627,7 @@ function OperationsWorkspace({
             : map.view.drawer !== "builder" && (editingRoute
             ? <EditingBar reference={editingRoute.reference} count={selected.length} onOpen={() => map.open("builder")} />
             : selected.length > 0 && !map.view.routeId && (map.view.drawer === null || map.view.drawer === "orders") &&
-              <SelectionBar state={state} count={selected.length} courierId={courierId} pending={saving}
+              <SelectionBar state={state} count={selected.length} estimate={chosenEstimate} courierId={courierId} pending={saving}
                 onCourier={setCourierId} onAssign={() => void assignRoute()} onClear={cancel} />)}
         </> : <>
         <nav
@@ -709,7 +723,7 @@ function OperationsWorkspace({
         onCompletedClose={followRoute}
       />}
       {/* The map layout has the routes in a side tab instead. */}
-      {!onMap && <RouteTracker dialogRef={trackerDialog} state={state} now={now} open={trackerOpen}
+      {!onMap && <RouteTracker legs={legs} dialogRef={trackerDialog} state={state} now={now} open={trackerOpen}
         onClose={() => {setTrackerOpen(false);setHighlightedRoute(undefined);}} highlightedRoute={highlightedRoute} showMap={!!live} {...routeActions} />}
       <IssueCenter dialogRef={issueDialog} state={state} now={now} onCommand={issueCommand} onFollow={followRoute} live={!!live}
         missing={live ? { reports: missingReports ?? [], actions: missingActions } : undefined}/>

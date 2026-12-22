@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DemoState } from "./model";
 import { mapRoutes } from "./map/map-routes";
 import { OperationsMap } from "./map/operations-map";
+import type { StreetLegs } from "./map/street-legs";
 import { focusRoute, initialView } from "./map/view-state";
 
 const nothing = () => {};
@@ -19,8 +20,8 @@ export function streetRoutes(state: DemoState) {
  * click on a route leaves it alone in evidence and fades the others. Created when the screen opens and
  * removed when it closes: Mapbox bills each new map.
  */
-export function RoutesMap({ state, now, shown, onShow }: {
-  state: DemoState; now: number; shown: string | null; onShow: (id: string | null) => void;
+export function RoutesMap({ state, now, legs, shown, onShow }: {
+  state: DemoState; now: number; legs: StreetLegs; shown: string | null; onShow: (id: string | null) => void;
 }) {
   const routes = useMemo(() => streetRoutes(state), [state]);
   const [frame, setFrame] = useState(0);
@@ -36,12 +37,12 @@ export function RoutesMap({ state, now, shown, onShow }: {
     <OperationsMap embedded className="ops-routes-map-canvas" padding={padding}
       label={riding ? `Mapa com a loja e ${riding === 1 ? "1 motoboy" : `${riding} motoboys`} na rua` : "Mapa com a loja e as próximas entregas"}
       unavailable="Mapa indisponível no momento."
-      store={state.restaurantLocation} orders={NONE} selected={NONE} routes={routes} view={view} now={now} peek={null}
+      store={state.restaurantLocation} orders={NONE} selected={NONE} routes={routes} view={view} now={now} peek={null} legs={legs}
       events={{ onToggle: nothing, onTap: nothing, onHover: nothing, onRoute: id => onShow(shown === id ? null : id),
         onBackground: () => onShow(null), onShowAll: () => { onShow(null); setFrame(current => current + 1); } }} />
     <figcaption>
       {riding ? "Motoboys pelo GPS dos últimos 15 minutos." : "Sem posição recente dos motoboys."}
-      {" "}Clique numa rota para ver só ela. A linha mostra a ordem das entregas, não o caminho pelas ruas.
+      {" "}Clique numa rota para ver só ela. A linha é o caminho sugerido pelas ruas; tracejada, só a ordem das entregas.
     </figcaption>
   </figure>;
 }

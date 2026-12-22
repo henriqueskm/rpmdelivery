@@ -135,3 +135,50 @@ test("nas colunas, Acompanhar rotas tem o mesmo destaque: uma rota acesa, as out
   await tracker.getByRole("button", { name: "Mostrar tudo no mapa" }).click();
   await expect(tracker.locator(".is-faded")).toHaveCount(0);
 });
+
+test("montagem mostra tempo e km pelas ruas, pedidos uma vez só, quando a loja para de clicar", async ({ page }) => {
+  const { trips } = await openMapStore(page, { layout: "map" });
+  // The two routes on the street, once each: store, stops in order, store.
+  await expect.poll(() => trips.length).toBe(2);
+  expect(trips.map(trip => trip.length)).toEqual([5, 4]);
+  await pick(page, "203");
+  await pick(page, "201");
+  const bar = page.getByRole("region", { name: "Rota em montagem" });
+  // Three ways of 2 min and 600 m, and 3 min at each of the two doors.
+  await expect(bar).toContainText("~12 min · 1,8 km, ida e volta");
+  const asked = trips.length;
+  expect(trips.at(-1)).toHaveLength(4);
+  // A mouse is quicker than the wait: only the final choice was asked for.
+  if (test.info().project.name !== "mobile-chromium") expect(asked).toBe(3);
+  await bar.getByRole("button", { name: "Atribuir rota" }).click();
+  await tab(page, "Rotas").click();
+  const drawer = page.getByRole("region", { name: "Rotas", exact: true });
+  await expect(drawer.getByRole("article", { name: "Rota R-3", exact: true })).toContainText("2 entregas · ~12 min · 1,8 km, ida e volta");
+  // The new route is the trip already asked, and the board refreshing asks nothing.
+  await page.waitForTimeout(6_000);
+  expect(trips.length).toBe(asked);
+});
+
+test("sem o caminho das ruas o mapa segue com a linha reta e nenhum tempo inventado", async ({ page }) => {
+  const { trips } = await openMapStore(page, { layout: "map", way: () => null });
+  await pick(page, "203");
+  const bar = page.getByRole("region", { name: "Rota em montagem" });
+  await expect.poll(() => trips.some(trip => trip.length === 3)).toBe(true);
+  await expect(bar).toContainText("1 pedido na rota");
+  await expect(bar).not.toContainText(/ km/);
+  await tab(page, "Rotas").click();
+  await expect(page.getByRole("article", { name: "Rota R-1", exact: true })).toContainText("1 de 3 entregues");
+  await expect(page.getByRole("article", { name: "Rota R-1", exact: true })).not.toContainText("última entrega em");
+});
+
+test("nas colunas, a Montagem também mostra tempo e km, e as rotas só são pedidas ao abrir Acompanhar rotas", async ({ page }) => {
+  const { trips } = await openMapStore(page);
+  if (test.info().project.name === "mobile-chromium") await page.getByRole("tab", { name: "Montagem" }).click();
+  await page.locator(".ops-waiting-map").getByRole("button", { name: /^Pedido 203,/ }).click();
+  await expect(page.locator(".ops-builder-summary")).toContainText("1 entrega · ~7 min · 1,2 km, ida e volta");
+  expect(trips.map(trip => trip.length)).toEqual([3]);
+  await page.getByRole("button", { name: "Acompanhar rotas" }).click();
+  const tracker = page.getByRole("dialog", { name: "Acompanhar rotas" });
+  await expect.poll(() => trips.length).toBe(3);
+  await expect(tracker.getByText("A linha é o caminho sugerido pelas ruas")).toBeVisible();
+});

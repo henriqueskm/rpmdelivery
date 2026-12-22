@@ -3,6 +3,7 @@ import { plural, type Command, type DemoOrder, type DemoRoute, type DemoState } 
 import { CopyTrackingLink } from "./copy-tracking-link";
 import { SendTrackingWhatsApp } from "./send-tracking-whatsapp";
 import { RoutesMap, streetRoutes } from "./routes-map";
+import type { StreetLegs } from "./map/street-legs";
 import { clockTime } from "./deadlines";
 import { DeadlineButton } from "./deadline-view";
 import { IfoodProgressLine } from "./order-card";
@@ -40,6 +41,8 @@ export type RouteActions = {
   onChat?: (shiftId: string) => void;
   /** Real data: the store's name, for the tracking link sent from its own WhatsApp. */
   restaurantName?: string;
+  /** Real data: time and distance of each route along the streets, when known, by its id. */
+  estimates?: Record<string, string>;
 };
 
 /** The map beside the cards: which route is alone on it, and which ones it can show. */
@@ -50,7 +53,8 @@ export type RoutesOnMap = { shown: string | null; onShow: (id: string | null) =>
  * the pickup), then the map and the routes on the street, stop by stop, then the day's finished ones,
  * folded. Every action the store has on a route lives on its card here.
  */
-export function RouteTracker({ dialogRef, state, now, open, onClose, highlightedRoute, showMap, ...actions }: RouteActions & {
+export function RouteTracker({ dialogRef, state, now, open, onClose, highlightedRoute, showMap, legs, ...actions }: RouteActions & {
+  legs: StreetLegs;
   dialogRef: RefObject<HTMLDialogElement | null>;
   state: DemoState;
   now: number;
@@ -79,7 +83,7 @@ export function RouteTracker({ dialogRef, state, now, open, onClose, highlighted
         <button type="button" className="ops-tracker-close" onClick={close} aria-label="Fechar acompanhamento">×</button>
       </div>
       <RouteList state={state} now={now} highlightedRoute={highlightedRoute} {...leaving}
-        onMap={onMap} map={open && onMap && <RoutesMap state={state} now={now} shown={onMap.shown} onShow={onMap.onShow} />} />
+        onMap={onMap} map={open && onMap && <RoutesMap state={state} now={now} legs={legs} shown={onMap.shown} onShow={onMap.onShow} />} />
     </dialog>
   );
 }
@@ -155,7 +159,7 @@ const hints = {
 };
 
 function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelease, onEdit, onCancelRoute, onStoreStart,
-  onStoreDeliver, onMarkReturned, onCourierView, onDeadline, onCommand, onIssues, onChat, restaurantName, onMap }: RouteActions & {
+  onStoreDeliver, onMarkReturned, onCourierView, onDeadline, onCommand, onIssues, onChat, restaurantName, estimates, onMap }: RouteActions & {
   onMap?: RoutesOnMap; route: DemoRoute; state: DemoState; now: number; highlighted: boolean }) {
   const courier = state.couriers.find(c => c.id === r.courierId);
   const stops = r.orderIds.map(id => state.orders.find(o => o.id === id)!).filter(Boolean);
@@ -167,6 +171,7 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
   const waitingRelease = preparing && r.pickupReleasedAt === null;
   const hint = preparing ? (waitingRelease ? hints.WAITING : hints.RELEASED) : hints[r.status as keyof typeof hints];
   const gpsOff = locationOffOf(state, r.id, now);
+  const estimate = estimates?.[r.id];
   return (
     <article id={`ops-route-${r.id}`} tabIndex={-1} aria-label={`Rota ${r.reference}`}
       className={`ops-tracker-route ${highlighted ? "is-highlighted" : ""} ${waitingRelease ? "is-waiting-release" : ""}`}>
@@ -188,6 +193,7 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
           {" · "}{delivered} de {stops.length} {stops.length === 1 ? "entregue" : "entregues"}
           {returned > 0 && ` · ${plural(returned, "devolvido", "devolvidos")}`}
         </>}
+        {estimate && r.status !== "RETURNING" && ` · ${estimate}${preparing ? ", ida e volta" : ""}`}
       </p>
       {/* The store's one job on a new route, first and big: release the pickup. Undoing it uses the same
           slot (same element), so keyboard focus stays put when one turns into the other. */}
@@ -202,7 +208,7 @@ function RouteCard({ route: r, state, now, highlighted, onRelease, onRevokeRelea
       {gpsOff && <p className="ops-tracker-gps-off">
         <strong>! {locationOffLabel(gpsOff, now)}</strong> · {locationOffReasonText(gpsOff.reason)}.
         {" "}Loja e cliente não veem o motoboy no mapa.</p>}
-      {r.status === "RETURNING" && <p className="ops-tracker-returning">Voltando para a loja</p>}
+      {r.status === "RETURNING" && <p className="ops-tracker-returning">Voltando para a loja{estimate && ` · ${estimate}`}</p>}
       <ol className="ops-tracker-stops">
         {views.map(({ o, view }) => <Stop key={o.id} route={r} order={o} view={view} now={now} onIssues={onIssues}
           onDeadline={onDeadline} onCommand={onCommand} live={!!onCancelRoute} restaurantName={restaurantName}

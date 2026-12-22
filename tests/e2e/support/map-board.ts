@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { encodePolyline } from "../../../features/route-planning/polyline";
 import { emptyBoard, mockSupabase } from "./supabase";
 
 // A store in the middle of the evening, with every order on the map. Synthetic data only.
@@ -57,12 +58,21 @@ export function mapBoard() {
 
 const plainStyle = { version: 8, name: "e2e", sources: {}, layers: [{ id: "fundo", type: "background", paint: { "background-color": "#ecf1e7" } }] };
 
-/** Signs in to a store with [mapBoard] and an offline Mapbox. [maps]: how many maps the page has asked for (each one is billed). */
-export async function openMapStore(page: Page, { layout, style = plainStyle, board = mapBoard() }: {
-  layout?: "map"; style?: object; board?: ReturnType<typeof mapBoard>;
+type Point = { latitude: number; longitude: number };
+/** A way along made-up streets: straight one way, then the other. 2 min and 600 m each. */
+const corner = (from: Point, to: Point) => ({ seconds: 120, meters: 600,
+  path: encodePolyline([from, { latitude: from.latitude, longitude: to.longitude }, to]) });
+
+/**
+ * Signs in to a store with [mapBoard] and an offline Mapbox. [maps]: how many maps the page has asked for;
+ * [trips]: the trips whose way along the streets it asked for (both are billed).
+ */
+export async function openMapStore(page: Page, { layout, style = plainStyle, board = mapBoard(), way = corner }: {
+  layout?: "map"; style?: object; board?: ReturnType<typeof mapBoard>; way?: (from: Point, to: Point) => ReturnType<typeof corner> | null;
 } = {}) {
   const calls: { fn: string; body: Record<string, unknown> }[] = [];
   const maps = { count: 0 };
+  const trips: Point[][] = [];
   if (layout) await page.addInitScript(value => window.localStorage.setItem("rpm:panel-layout", value), layout);
   await mockSupabase(page, { existing: true, rpc: {
     get_operations_board: () => ({ json: { ...board, serverNow: new Date().toISOString() } }),
@@ -85,10 +95,15 @@ export async function openMapStore(page: Page, { layout, style = plainStyle, boa
     maps.count += 1;
     return route.fulfill({ json: style });
   });
+  await page.route("**/api/routing/paths", route => {
+    const { points } = route.request().postDataJSON() as { points: Point[] };
+    trips.push(points);
+    return route.fulfill({ json: { legs: points.slice(1).map((to, i) => way(points[i], to)), fetched: 0, partial: false } });
+  });
   await page.goto("/login");
   await page.getByLabel("E-mail", { exact: true }).fill("operador@example.test");
   await page.getByLabel("Senha", { exact: true }).fill("Test-only-password-123!");
   await page.getByRole("button", { name: "Entrar na minha conta" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  return { calls, maps, board };
+  return { calls, maps, trips, board };
 }

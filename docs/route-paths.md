@@ -1,0 +1,36 @@
+# Linha pelas ruas, km e minutos das rotas
+
+Pedido do dono em 2026-12-22, depois da prévia do layout "Mapa inteiro". Vale nos dois layouts.
+
+## O que a loja vê
+
+- **Nos mapas** (Mapa inteiro, Montagem de rota e Acompanhar rotas): a rota é uma linha cheia pelas ruas. Uma linha **tracejada** é só a ordem das paradas. Ela aparece quando o caminho ainda não chegou, quando o motoboy está a mais de 200 m do caminho previsto ou quando ele entregou fora da ordem.
+- **Na montagem:** "~23 min · 5,9 km, ida e volta". É a mesma conta de Sugerir rotas: ida, 3 min em cada porta e a volta para a loja. Um pedido sem endereço no mapa esconde o número, para não mostrar uma conta incompleta.
+- **Na rota em preparação:** o mesmo número da montagem.
+- **Na rota na rua:** "última entrega em ~8 min (1,9 km)", contado de onde o motoboy está. Sem GPS recente, fora do caminho previsto ou com ocorrência aberta, o número some.
+
+Os minutos são de carro, sem trânsito ao vivo (perfil `mapbox/driving`).
+
+## Quando o Mapbox é consultado
+
+A Directions API é cobrada por pedido, com até 25 pontos em cada um. As regras para gastar pouco:
+
+1. **Uma viagem, um pedido.** O painel manda loja, paradas na ordem e loja de novo para `POST /api/routing/paths`.
+2. **Só o que falta.** O servidor lê os trechos que a loja já tem (`read_route_paths`) e pede do primeiro ao último trecho que falta. Depois guarda (`save_route_paths`). Trocar a ordem só pede os pares novos.
+3. **Só quando a loja para de clicar.** Na montagem o painel espera 1,2 s sem mudança.
+4. **Nada enquanto a rota anda.** Motoboy andando, entrega feita e painel atualizando a cada 5 s não consultam nada. Atribuir a rota montada também não: é a mesma viagem.
+5. **Só com mapa na tela.** Nas colunas, as rotas são pedidas ao abrir Acompanhar rotas.
+
+Se o Mapbox falhar, a linha fica reta e o painel tenta de novo a cada 5 min, até 3 vezes.
+
+## Onde fica guardado
+
+`private.route_paths` (migration `20261230120000`), por loja e por trecho, com os pontos arredondados a 5 casas (cerca de 1 m). Vale 90 dias, como os tempos de Sugerir rotas (`private.route_legs`). Só as funções que conferem se a pessoa é da loja leem e gravam.
+
+**Ordem de publicação:** o site pode ir ao ar antes da migration. Sem as funções no banco, a rota do servidor responde 503 e o painel continua com as linhas retas, como antes. O servidor usa o `MAPBOX_ACCESS_TOKEN` que já existe.
+
+## Código e testes
+
+- `lib/routing/paths-handler.ts` e `services/routing/mapbox-directions.ts`: servidor.
+- `features/operations/map/street-legs.ts`: regras puras (linha, corte no motoboy, contas). `use-street-legs.ts`: quando pedir.
+- `tests/unit/street-legs.test.ts`, `tests/unit/route-paths.test.ts`, `tests/sql/delivery-core/route-paths-contracts.sql` e `tests/e2e/map-layout.spec.ts`.

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { focusRoute, frameAgain, initialView, openDrawer, showFilter, toggleFilter } from "../../features/operations/map/view-state.ts";
-import { framePoints, mapRoutes, routeLine } from "../../features/operations/map/map-routes.ts";
+import { framePoints, mapRoutes } from "../../features/operations/map/map-routes.ts";
 import type { DemoState } from "../../features/operations/model.ts";
 
 const on = (view: { filters: Record<string, boolean> }) => Object.entries(view.filters).filter(([, value]) => value).map(([name]) => name);
@@ -68,13 +68,6 @@ test("rotas no mapa: as concluídas saem, cada parada com seu número e situaç�
   assert.equal(routes[0].courier, "Ana");
   assert.equal(routes[1].failed, true);
   assert.equal(routes[1].position, undefined);
-});
-
-test("a linha vai do motoboy para o que falta; sem GPS, da última entrega; parada sem endereço é pulada", () => {
-  const [street] = mapRoutes(state);
-  assert.deepEqual(routeLine(street, at(0)), [at(3), at(2)]);
-  assert.deepEqual(routeLine({ ...street, position: undefined }, at(0)), [at(1), at(2)]);
-  assert.deepEqual(routeLine({ ...street, status: "RETURNING" }, at(0)), [at(3), at(0)]);
 });
 
 test("o enquadramento cobre só o que os filtros mostram, ou só a rota escolhida, sempre com a loja", () => {

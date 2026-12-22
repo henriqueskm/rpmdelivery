@@ -11,7 +11,6 @@ export type MapRoute = {
   failed: boolean;
   stops: MapRouteStop[];
 };
-export type MapLine = { points: Point[]; color: string; dim: boolean };
 
 /** Routes stay in blues: green, amber and red are deadlines, the panel's orange is the route being built. */
 const ROUTE_COLORS = ["#234f8c", "#1b87c9", "#0b7285", "#5b7fa8", "#123a5e"];
@@ -41,17 +40,6 @@ export function mapRoutes(state: DemoState): MapRoute[] {
       failed: stops.some(stop => stop.state === "failed"),
     }];
   });
-}
-
-/**
- * The order of the stops as straight dashed lines: the sequence, not the streets. The real path would
- * ask Mapbox for directions on every change, and those are billed.
- */
-export function routeLine(route: MapRoute, store: Point | undefined): Point[] {
-  const from = route.position ?? (route.stops.some(stop => stop.state === "done")
-    ? route.stops.findLast(stop => stop.state === "done")?.at : store);
-  const ahead = route.status === "RETURNING" ? [store] : route.stops.filter(stop => stop.state !== "done").map(stop => stop.at);
-  return [from, ...ahead].filter(at => at !== undefined);
 }
 
 /** What the map must fit on screen for the current view. */
