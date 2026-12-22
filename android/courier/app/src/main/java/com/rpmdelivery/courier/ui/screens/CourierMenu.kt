@@ -192,6 +192,7 @@ private fun Section.icon(): Int = when (this) {
     Section.Profile -> R.drawable.person
     Section.Alerts -> R.drawable.notifications
     Section.Help -> R.drawable.help
+    Section.Feedback -> R.drawable.feedback
 }
 
 /** The menu's content: who is signed in, the parts of the app and "Sair". Also drawn small in the tutorial. */

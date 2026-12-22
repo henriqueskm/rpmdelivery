@@ -97,6 +97,8 @@ export async function createRestaurant(
       p_address_provider_id: address.providerId,
     })
     .retry(false);
+  if (error?.message?.includes("RPM_STORE_WAITING"))
+    throw new Error("Esta conta já tem uma loja esperando a aprovação da RPM.");
   if (error || !data)
     throw new Error(
       "Não foi possível confirmar a criação. Confira seu vínculo antes de tentar novamente.",

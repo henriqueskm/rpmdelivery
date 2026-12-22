@@ -29,6 +29,16 @@ type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      get_my_access: { Args: Record<string, never>; Returns: unknown };
+      submit_feedback: { Args: { p_request_id: string; p_kind: string; p_message: string; p_restaurant_id?: string; p_context?: string }; Returns: string };
+      admin_overview: { Args: Record<string, never>; Returns: unknown };
+      admin_review_store: { Args: { p_restaurant_id: string; p_action: string; p_trial_days?: number; p_reason?: string }; Returns: string };
+      admin_set_store_billing: { Args: { p_restaurant_id: string; p_trial_ends_on?: string; p_fee_cents?: number; p_due_on?: string }; Returns: undefined };
+      admin_mark_store_paid: { Args: { p_restaurant_id: string; p_due_on: string }; Returns: string };
+      admin_save_store_note: { Args: { p_restaurant_id: string; p_note: string }; Returns: undefined };
+      admin_resolve_feedback: { Args: { p_feedback_id: string; p_resolved: boolean }; Returns: undefined };
+      admin_save_push: { Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_signups: boolean; p_reports: boolean }; Returns: undefined };
+      admin_get_push: { Args: { p_endpoint: string }; Returns: unknown };
       create_courier_profile: { Args: { p_motorcycle_model?: string; p_motorcycle_plate?: string; p_motorcycle_color?: string }; Returns: string };
       complete_courier_registration: { Args: { p_name: string; p_phone: string; p_model: string; p_plate: string; p_color: string }; Returns: string };
       list_courier_management: { Args: { p_restaurant_id: string }; Returns: Management };

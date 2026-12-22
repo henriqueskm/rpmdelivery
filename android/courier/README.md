@@ -37,7 +37,7 @@ chave definitiva fora do projeto: ver [versão final](../../docs/android-release
 ## Ferramentas
 
 AGP **8.13.2**, Gradle **8.14.6**, JDK **17**, Kotlin/Compose compiler **2.3.20**,
-Compose BOM **2026.02.01**, Activity Compose **1.13.0**. Compile/target SDK36, min26.
+Compose BOM **2026.02.01**, Activity Compose **1.13.1**. Compile/target SDK36, min26.
 O BOM 2026.09/Compose1.12 exige outra coorte AGP/SDK e não integra esta base.
 Wrapper e distribuição possuem SHA-256 verificado/fixado. Nenhuma versão dinâmica.
 

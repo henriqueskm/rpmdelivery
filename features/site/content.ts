@@ -2,9 +2,12 @@
 
 const whatsappNumber = "5511916178326";
 
+/** The RPM's WhatsApp, with the message ready to send. */
+export const whatsapp = (text: string) => `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(text)}`;
+
 export const contact = {
   whatsappLabel: "(11) 91617-8326",
-  whatsappHref: `https://wa.me/${whatsappNumber}?text=${encodeURIComponent("Olá! Quero conhecer o RpmDelivery.")}`,
+  whatsappHref: whatsapp("Olá! Quero conhecer o RpmDelivery."),
   email: "rpmdelivery.contato@gmail.com",
 };
 

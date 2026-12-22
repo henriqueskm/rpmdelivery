@@ -105,6 +105,17 @@ export function pushMessage(item: ClaimedPush): PushMessage {
   };
 }
 
+export type ClaimedAdminAlert = { id: string; kind: "SIGNUP" | "REPORT"; title: string; body: string; subscriptions: PushSubscriptionKeys[] };
+/** The platform's own notices (new store, message received) are still useful the next morning. */
+export const ADMIN_PUSH_TTL_SECONDS = 24 * 3600;
+
+/** What public/admin-sw.js shows. Each alert is its own notification: none hides another. */
+export function adminPushMessage(alert: ClaimedAdminAlert): PushMessage {
+  const line = (value: string, max: number) => value.trim().replace(/\s+/g, " ").slice(0, max);
+  return { title: line(alert.title, 80), body: line(alert.body, 200), tag: `rpm-admin-${alert.id}`,
+    url: "/administracao", icon: "/courier/notify-192.png", badge: "/courier/badge-96.png" };
+}
+
 async function hkdf(salt: Uint8Array<ArrayBuffer>, ikm: Uint8Array<ArrayBuffer>, info: Uint8Array<ArrayBuffer>, length: number) {
   const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
   return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, length * 8));
@@ -157,7 +168,8 @@ export async function vapidAuthorization(endpoint: string, config: PushConfig, n
 }
 
 /** The request for one browser. Throws for an endpoint outside the push services. */
-export async function pushRequest(config: PushConfig, subscription: PushSubscriptionKeys, message: PushMessage, topic: string) {
+export async function pushRequest(config: PushConfig, subscription: PushSubscriptionKeys, message: PushMessage, topic: string,
+  ttlSeconds = PUSH_TTL_SECONDS) {
   if (!PUSH_ENDPOINT.test(subscription.endpoint)) throw new Error("INVALID_ENDPOINT");
   const body = await encryptPayload(encoder.encode(JSON.stringify(message)), subscription.p256dh, subscription.auth);
   return {
@@ -169,7 +181,7 @@ export async function pushRequest(config: PushConfig, subscription: PushSubscrip
         authorization: await vapidAuthorization(subscription.endpoint, config),
         "content-encoding": "aes128gcm",
         "content-type": "application/octet-stream",
-        ttl: String(PUSH_TTL_SECONDS),
+        ttl: String(ttlSeconds),
         urgency: "high",
         // A newer push for the same order replaces one still waiting for the phone.
         // (At most 32 URL-safe characters: the order's token without its dashes.)

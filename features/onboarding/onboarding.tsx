@@ -6,6 +6,7 @@ import { AuthShell } from "@/components/auth-shell";
 import { FormField } from "@/components/form-field";
 import { WorkspaceStatus } from "@/components/workspace-status";
 import { useWorkspace } from "@/hooks/use-workspace";
+import { pingAdminAlerts } from "@/services/admin";
 import { createRestaurant } from "@/services/restaurant";
 import { SignOut } from "@/features/auth/sign-out";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
@@ -23,7 +24,7 @@ export function Onboarding() {
   const [address, setAddress] = useState<ResolvedAddress | null>(null);
   const [phone, setPhone] = useState("");
   const phoneValid = isValidBrazilianMobilePhone(phone);
-  const canSubmit = !!name.trim() && !!address && phoneValid && !pending && !uncertain;
+  const canSubmit = !!name.trim() && !!address && !!phone && phoneValid && !pending && !uncertain;
   if (state.status !== "ready")
     return (
       <WorkspaceStatus
@@ -42,7 +43,8 @@ export function Onboarding() {
     try {
       await createRestaurant(name, address, phone);
       created = true;
-      router.replace("/dashboard");
+      pingAdminAlerts();
+      router.replace("/aguardando");
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -70,7 +72,7 @@ export function Onboarding() {
         <br />à sua operação.
       </h1>
       <p className="form-description">
-        Sua conta está pronta. Agora, conte um pouco sobre o seu restaurante.
+        Sua conta está pronta. Conte um pouco sobre o seu restaurante: a RPM confere o cadastro e libera o painel.
       </p>
       <form
         onSubmit={submit}
@@ -92,7 +94,7 @@ export function Onboarding() {
           />
           <AddressAutocomplete onChange={setAddress} />
           <FormField
-            label="Telefone (opcional)"
+            label="Celular da loja"
             id="phone"
             name="phone"
             type="tel"
@@ -100,10 +102,11 @@ export function Onboarding() {
             autoComplete="tel"
             inputMode="tel"
             maxLength={19}
+            required
             value={phone}
             onChange={(event) => setPhone(formatBrazilianMobilePhone(event.target.value))}
             aria-invalid={!phoneValid}
-            hint={phoneValid ? "Celular com DDD. Ex.: (11) 91234-5678." : "Informe um celular com DDD e 9 dígitos, começando com 9."}
+            hint={phoneValid ? "Celular com DDD. A RPM pode chamar neste número para liberar o painel." : "Informe um celular com DDD e 9 dígitos, começando com 9."}
           />
           <button className="button primary" type="submit" disabled={!canSubmit}>
             {pending ? (

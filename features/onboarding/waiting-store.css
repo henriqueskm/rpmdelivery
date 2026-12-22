@@ -1,0 +1,13 @@
+/* "/aguardando": the steps until the panel opens. */
+.waiting-store .form-description { font-size: 16px; line-height: 1.55; margin-bottom: 20px; overflow-wrap: anywhere; }
+.waiting-store .form-description strong { color: var(--foreground); }
+.waiting-store ol { list-style: none; margin: 0 0 24px; padding: 0; }
+.waiting-store li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 9px 0; font-size: 16px; color: var(--muted); }
+.waiting-store li > span { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #e0e4dc; color: #4c564e; font-size: 14px; font-weight: 700; }
+.waiting-store li small { display: block; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.waiting-store .done, .waiting-store .now { color: var(--foreground); font-weight: 600; }
+.waiting-store .done small, .waiting-store .now small { font-weight: 400; }
+.waiting-store .done > span { background: #1d6640; color: white; }
+.waiting-store .now > span { background: #d98a1f; color: #1d1200; }
+.waiting-store .button { font-size: 15px; }
+.waiting-store .signed-in, .waiting-store .signed-in strong { font-size: 13px; }

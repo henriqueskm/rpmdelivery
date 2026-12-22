@@ -3,16 +3,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
-import { findRestaurant, type Restaurant } from "@/services/restaurant";
+import { loadAccess, type Access, type StoreAccess } from "@/services/access";
 import type { User } from "@supabase/supabase-js";
 import { readInvite } from "@/lib/invitations/context";
 
 type State =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ready"; user: User; restaurant: Restaurant | null };
+  | { status: "ready"; user: User; restaurant: StoreAccess | null; admin: boolean };
 
-export function useWorkspace(destination: "onboarding" | "dashboard") {
+/** dashboard: the store's pages. waiting: /aguardando. admin: /administracao. */
+export type Destination = "onboarding" | "dashboard" | "waiting" | "admin";
+
+/** Where this account belongs, when it is not the page it opened. */
+function elsewhere(destination: Destination, { admin, store }: Access) {
+  if (destination === "admin") return admin ? null : "/onboarding";
+  if (!store) {
+    if (admin) return "/administracao";
+    return destination === "onboarding" ? null : "/onboarding";
+  }
+  const home: Destination = store.status === "ACTIVE" ? "dashboard" : "waiting";
+  if (destination === home) return null;
+  return home === "dashboard" ? "/dashboard" : "/aguardando";
+}
+
+/** How often an open page asks again: the approval opens the panel by itself, a suspension closes it. */
+const RECHECK_MS: Partial<Record<Destination, number>> = { waiting: 15_000, dashboard: 300_000 };
+
+export function useWorkspace(destination: Destination) {
   const router = useRouter();
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -49,18 +67,15 @@ export function useWorkspace(destination: "onboarding" | "dashboard") {
           router.replace("/convite");
           return;
         }
-        const restaurant = await findRestaurant(data.user.id);
+        const access = await loadAccess(data.user.id);
         if (!active) return;
-        if (destination === "onboarding" && restaurant) {
-          router.replace("/dashboard");
-          return;
-        }
-        if (destination === "dashboard" && !restaurant) {
-          router.replace("/onboarding");
+        const target = elsewhere(destination, access);
+        if (target) {
+          router.replace(target);
           return;
         }
         loadedUserId.current = data.user.id;
-        setState({ status: "ready", user: data.user, restaurant });
+        setState({ status: "ready", user: data.user, restaurant: access.store, admin: access.admin });
       } catch (cause) {
         if (active)
           setState({
@@ -93,6 +108,20 @@ export function useWorkspace(destination: "onboarding" | "dashboard") {
       /* A configuração ausente é apresentada pelo carregamento acima. */
     }
   }, [router, retry]);
+
+  const userId = state.status === "ready" ? state.user.id : null;
+  useEffect(() => {
+    const every = RECHECK_MS[destination];
+    if (!userId || !every) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      loadAccess(userId).then(access => {
+        const target = elsewhere(destination, access);
+        if (target) router.replace(target);
+      }).catch(() => { /* Sem conexão agora: tenta na próxima. */ });
+    }, every);
+    return () => clearInterval(timer);
+  }, [userId, destination, router]);
 
   return { state, retry };
 }

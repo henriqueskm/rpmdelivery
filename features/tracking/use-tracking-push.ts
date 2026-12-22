@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase/client";
+import { isAppleMobile, isInstalled, keyBytes, publicKey, supported } from "@/lib/web-push";
 
 /**
  * Browser notifications for one order ("saiu", "você é o próximo", "está chegando", "entregue").
@@ -12,30 +13,6 @@ export type PushState = "unavailable" | "install" | "off" | "working" | "on" | "
 
 const SCOPE = "/acompanhar/";
 const remembered = (token: string) => `rpm-push:${token}`;
-
-function publicKey() {
-  const key = process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY?.trim();
-  return key && /^[A-Za-z0-9_-]{86,88}=*$/.test(key) ? key : null;
-}
-
-function keyBytes(base64url: string) {
-  const base64 = base64url.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
-  const binary = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
-  return Uint8Array.from(binary, char => char.charCodeAt(0));
-}
-
-function isAppleMobile() {
-  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-}
-
-function isInstalled() {
-  return window.matchMedia("(display-mode: standalone)").matches
-    || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-}
-
-function supported() {
-  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-}
 
 function readFlag(token: string) {
   try { return window.localStorage.getItem(remembered(token)) === "on"; } catch { return false; }

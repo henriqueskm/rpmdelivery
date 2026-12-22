@@ -17,7 +17,7 @@ try {
   await db.exec(`
     create schema auth; create schema extensions;
     create role anon; create role authenticated;
-    create table auth.users (id uuid primary key, email text, phone text, raw_user_meta_data jsonb);
+    create table auth.users (id uuid primary key, email text, phone text, raw_user_meta_data jsonb, email_confirmed_at timestamptz);
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
     $$;

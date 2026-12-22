@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  PUSH_ENDPOINT, classifyPushResponse, combinePushOutcomes, encryptPayload, fromBase64Url, pushMessage,
+  PUSH_ENDPOINT, adminPushMessage, classifyPushResponse, combinePushOutcomes, encryptPayload, fromBase64Url, pushMessage,
   pushRequest, readPushConfig, toBase64Url, vapidAuthorization,
 } from "../../supabase/functions/_shared/webpush.ts";
 
@@ -146,4 +146,13 @@ test("resposta do serviço de push e resultado por aviso", () => {
   assert.deepEqual(combinePushOutcomes([classifyPushResponse(410), classifyPushResponse(201)]), { outcome: "SENT" });
   assert.deepEqual(combinePushOutcomes([classifyPushResponse(410), classifyPushResponse(503)]), { outcome: "RETRY", error: "PUSH_503" });
   assert.deepEqual(combinePushOutcomes([classifyPushResponse(410)]), { outcome: "FAILED", error: "PUSH_410" });
+});
+
+test("aviso do painel de administração: texto numa linha, com limite e um aviso por vez", () => {
+  const alert = { id: "a1", kind: "SIGNUP" as const, title: "Loja nova\n esperando", body: `Pizzaria ${"x".repeat(300)}`, subscriptions: [] };
+  const message = adminPushMessage(alert);
+  assert.equal(message.title, "Loja nova esperando");
+  assert.equal(message.body.length, 200);
+  assert.equal(message.url, "/administracao");
+  assert.notEqual(message.tag, adminPushMessage({ ...alert, id: "a2" }).tag);
 });

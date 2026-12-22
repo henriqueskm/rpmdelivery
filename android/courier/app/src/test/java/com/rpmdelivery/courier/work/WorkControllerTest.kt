@@ -267,6 +267,26 @@ class WorkControllerTest {
         assertEquals(1, expired)
     }
 
+    @Test fun aMessageToTheRpmIsSavedOnceEvenWhenTheAnswerIsLost() = runTest {
+        val work = WorkController(fake, this, onExpired = { expired++ })
+        work.show(Section.Feedback)
+        work.sendFeedback(FeedbackKind.ERROR, "  ", "App 1.0.18"); advanceUntilIdle()
+        assertEquals("nothing to say, nothing sent", 0, fake.calls.count { it == "submit_feedback" })
+
+        fake.failOnce("submit_feedback", WorkProblem.network())
+        work.sendFeedback(FeedbackKind.ERROR, " O mapa não abre ", "App 1.0.18"); advanceUntilIdle()
+        assertEquals(WorkProblem.network().safeMessage, work.state.value.feedback.error)
+        work.sendFeedback(FeedbackKind.ERROR, "O mapa não abre", "App 1.0.18"); advanceUntilIdle()
+        assertTrue(work.state.value.feedback.sent)
+        assertEquals("the same request again", 1, fake.requestIds.distinct().size)
+        assertEquals(listOf("ERROR:O mapa não abre"), fake.feedback.values.toList())
+        assertEquals(1, fake.platformNotified)
+
+        work.newFeedback()
+        work.sendFeedback(FeedbackKind.IDEA, "O mapa não abre", "App 1.0.18"); advanceUntilIdle()
+        assertEquals("another message is another request", 2, fake.requestIds.distinct().size)
+    }
+
     @Test fun historyLoadsAndAnExpiredSessionSignsOut() = runTest {
         val work = WorkController(fake, this, onExpired = { expired++ })
         work.loadHistory(); advanceUntilIdle()

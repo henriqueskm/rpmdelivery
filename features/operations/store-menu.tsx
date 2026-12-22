@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRef, type MouseEvent, type ReactNode } from "react";
 import { Brand } from "@/components/brand";
+import { FeedbackDialog } from "@/features/feedback/feedback-dialog";
 import type { PrinterStatus } from "./live/use-printer-inbox";
 import type { IfoodStatus } from "@/lib/ifood/sync";
 import type { PanelLayout } from "./map/use-panel-layout";
@@ -26,7 +27,7 @@ function ifoodText(status: Exclude<IfoodStatus, "off">, lastAt: number | null) {
   return `Recebendo os pedidos de entrega própria do iFood${time ? ` · última leitura às ${time}` : ""}.`;
 }
 
-export function StoreMenu({ restaurantName, email, storeHref, reportsHref, integrationsHref, courierManagementHref, onPay, onDayClose, signOut, printer, ifood, layout }: {
+export function StoreMenu({ restaurantName, email, storeHref, reportsHref, integrationsHref, adminHref, feedbackStoreId, courierManagementHref, onPay, onDayClose, signOut, printer, ifood, layout }: {
   restaurantName: string;
   email?: string;
   storeHref?: string;
@@ -34,6 +35,10 @@ export function StoreMenu({ restaurantName, email, storeHref, reportsHref, integ
   reportsHref?: string;
   /** The "Integrações" page (iFood, Cardápio Web, Saipos, Suitable, Anota AI). */
   integrationsHref?: string;
+  /** The platform's own panel, only for who administers it. */
+  adminHref?: string;
+  /** Real data: "Relatar erro ou sugestão" is sent in this store's name. */
+  feedbackStoreId?: string;
   courierManagementHref?: string;
   /** Opens "Pagamentos dos motoboys" (only once the board is loaded). */
   onPay?: () => void;
@@ -52,6 +57,7 @@ export function StoreMenu({ restaurantName, email, storeHref, reportsHref, integ
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
+  const feedback = useRef<HTMLDialogElement>(null);
   const close = () => drawer.current?.close();
   // A click on the dialog itself (not on its content) is a click on the backdrop.
   const outside = (event: MouseEvent<HTMLDialogElement>) => { if (event.target === event.currentTarget) event.currentTarget.close(); };
@@ -81,6 +87,8 @@ export function StoreMenu({ restaurantName, email, storeHref, reportsHref, integ
             {reportsHref && <li><Link href={reportsHref}>Relatórios</Link></li>}
             {integrationsHref && <li><Link href={integrationsHref}>Integrações</Link></li>}
             {storeHref && <li><Link href={storeHref}>Dados da loja</Link></li>}
+            {feedbackStoreId && <li><button type="button" onClick={() => feedback.current?.showModal()}>Relatar erro ou sugestão</button></li>}
+            {adminHref && <li><Link href={adminHref}>Administração das lojas</Link></li>}
           </ul>
         </nav>
         {layout && <fieldset className="ops-drawer-layout">
@@ -128,6 +136,7 @@ export function StoreMenu({ restaurantName, email, storeHref, reportsHref, integ
           {signOut}
         </div>
       </dialog>
+      {feedbackStoreId && <FeedbackDialog dialog={feedback} restaurantId={feedbackStoreId} />}
     </dialog>
   </>;
 }

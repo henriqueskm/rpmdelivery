@@ -59,4 +59,5 @@ export async function enterOnboarding(page: Page) {
   await page.getByRole("button", { name: "Entrar na minha conta" }).click();
   await expect(page.getByLabel("Nome do restaurante")).toBeVisible();
   await page.getByLabel("Nome do restaurante").fill(testRestaurant.name);
+  await page.getByLabel("Celular da loja").fill("11912345678");
 }

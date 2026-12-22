@@ -347,6 +347,10 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
         }
         Section.Alerts -> Scrolling { AlertsContent(onBack = home) }
         Section.Help -> Scrolling { HelpContent(onBack = home, onTutorial = onTutorial) }
+        Section.Feedback -> Scrolling {
+            FeedbackContent(state.feedback, onSend = { kind, text -> work.sendFeedback(kind, text, deviceContext()) },
+                onAnother = work::newFeedback, onBack = home)
+        }
         Section.Home -> HomeContent(state, route, actions)
     }
 }
@@ -787,14 +791,14 @@ private fun Banner(text: String, color: androidx.compose.ui.graphics.Color, cont
 }
 
 @Composable
-private fun Card(content: @Composable () -> Unit) {
+internal fun Card(content: @Composable () -> Unit) {
     Surface(shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
     }
 }
 
 @Composable
-private fun Heading(title: String, detail: String? = null, chip: String? = null) {
+internal fun Heading(title: String, detail: String? = null, chip: String? = null) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
@@ -809,14 +813,14 @@ private fun Heading(title: String, detail: String? = null, chip: String? = null)
 }
 
 @Composable
-private fun Primary(label: String, busy: Boolean, onClick: () -> Unit) {
+internal fun Primary(label: String, busy: Boolean, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = !busy, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
         Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 4.dp))
     }
 }
 
 @Composable
-private fun Secondary(label: String, busy: Boolean, onClick: () -> Unit) {
+internal fun Secondary(label: String, busy: Boolean, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, enabled = !busy, shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
