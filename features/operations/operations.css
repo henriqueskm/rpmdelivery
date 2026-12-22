@@ -1462,6 +1462,11 @@
 .ops-drawer nav a[aria-current="page"] { background: #e8f2ec; color: #17633d; font-weight: 650; }
 .ops-drawer-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
 /* Per computer: orders read from the printer on this machine. */
+.ops-drawer-layout { margin: 12px 0 0; padding: 12px 12px 4px; border: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ops-drawer-layout legend { float: left; grid-column: 1 / -1; padding: 0; font-size: 15px; font-weight: 600; }
+.ops-drawer-layout label { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 10px; border: 1px solid #bac5bb; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.ops-drawer-layout label:has(:checked) { border-color: #bd401b; background: #fdf4ef; font-weight: 600; }
+.operations .ops-drawer-layout input { flex: none; width: 18px; min-height: 18px; height: 18px; margin: 0; padding: 0; accent-color: #bd401b; }
 .ops-drawer-printer { margin-top: 12px; padding: 12px 12px 4px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
 .ops-drawer-printer label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
 .operations .ops-drawer-printer input { margin: 0; }
