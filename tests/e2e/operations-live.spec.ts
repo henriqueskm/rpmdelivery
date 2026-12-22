@@ -1361,7 +1361,7 @@ test("celular do motoboy sem bateria: a loja marca a saída, a entrega e a chega
     .toEqual([{ p_restaurant_id: testRestaurant.id, p_route_id: "r-6" }]);
 
   // The courier says #1047 went well: the store marks it, and the route heads back.
-  await route6.getByText("Mais ações · #1047").click();
+  await route6.getByRole("button", { name: "Mais ações do pedido #1047" }).click();
   await route6.getByRole("button", { name: "Marcar entregue #1047" }).click();
   await page.getByRole("dialog", { name: "Marcar o pedido #1047 como entregue?" }).getByRole("button", { name: "Marcar entregue" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Pedido #1047 marcado como entregue pela loja." })).toBeVisible();

@@ -106,8 +106,12 @@ test("enviar o link pelo WhatsApp da loja: botão à vista no pedido e na tela d
   await page.getByRole("button", { name: "Acompanhar rotas" }).click();
   const tracker = page.getByRole("dialog", { name: "Acompanhar rotas" });
   const next = tracker.getByRole("link", { name: "Enviar link do pedido 2002 pelo WhatsApp da loja" });
-  await expect(next).toHaveText("Enviar no WhatsApp");
+  await expect(next).toHaveText("WhatsApp");
   expect(await next.getAttribute("href")).toContain(encodeURIComponent(`/acompanhar/${token(2)}`));
+  // The stop's three actions share one line: the card stays short.
+  const line = await Promise.all([next, tracker.getByRole("button", { name: "Copiar link de acompanhamento do pedido 2002" }),
+    tracker.getByRole("button", { name: "Mais ações do pedido #2002" })].map(async action => (await action.boundingBox())!.y));
+  expect(Math.max(...line) - Math.min(...line)).toBeLessThan(2);
   // Delivered: nothing left to send.
   await expect(tracker.getByRole("link", { name: /pedido 2001 pelo WhatsApp/ })).toHaveCount(0);
 });

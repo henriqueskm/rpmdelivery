@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { boardToState, initials, parseBoard } from "../../features/operations/live/board.ts";
 import { errorMessage, rpcFor } from "../../features/operations/live/commands.ts";
-import { availableCouriers, courierLabel } from "../../features/operations/model.ts";
+import { DEMO_STORE_ACTOR } from "../../features/operations/issue-types.ts";
+import { availableCouriers, courierLabel, operationsReducer } from "../../features/operations/model.ts";
 import { courierLocationOff, locationOffLabel, locationOffOf } from "../../features/operations/location-off.ts";
 
 const now = Date.parse("2026-11-13T22:00:00Z");
@@ -42,6 +43,19 @@ test("resposta do painel é validada inteira antes de virar tela", () => {
     { ...board, couriers: [{ ...board.couriers[0], name: 3 }] }, { ...board, routes: [{ ...board.routes[0], deliveryIds: [1] }] },
     { ...board, issues: [{ ...board.issues[0], decision: "MAYBE" }] }, { ...board, restaurant: {} }])
     assert.equal(parseBoard(bad), null);
+});
+
+test("computador atrasado em relação ao servidor: a ocorrência recém-chegada fecha e se decide", () => {
+  // Reported 30 s ago for the server; this computer's clock is 3 minutes behind it.
+  const pc = Date.parse(board.issues[0].reportedAt) + 30_000 - 3 * 60_000;
+  const { state } = boardToState({ ...parseBoard(board)!, serverNow: "2026-11-13T21:55:30Z" }, { now: pc });
+  assert.equal(state.issues[0].reportedAt, pc - 30_000);
+  assert.equal(state.issues[0].decisionDeadline, pc - 30_000 + 10 * 60_000);
+  const store = { actorId: DEMO_STORE_ACTOR, now: pc };
+  const closed = operationsReducer(state, { type: "alert-dismiss", issueIds: ["a1"], commandId: "x", ...store });
+  assert.equal(closed.alertReceipts.a1.dismissedAt, pc);
+  const decided = operationsReducer(state, { type: "issue-decide", issueId: "a1", decision: "RETRY", commandId: "d", ...store });
+  assert.equal(decided.issues[0].resolution, "RETRY");
 });
 
 test("painel vira o estado das telas: pedidos por entrega, motoboys por turno, rotas e ocorrências", () => {

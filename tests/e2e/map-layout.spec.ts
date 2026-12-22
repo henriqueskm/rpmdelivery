@@ -182,3 +182,38 @@ test("nas colunas, a Montagem também mostra tempo e km, e as rotas só são ped
   await expect.poll(() => trips.length).toBe(3);
   await expect(tracker.getByText("A linha é o caminho sugerido pelas ruas")).toBeVisible();
 });
+
+for (const layout of ["map", undefined] as const)
+  test(`computador 3 min atrás do servidor: o aviso de ocorrência fecha no × e a loja decide (${layout ? "mapa inteiro" : "colunas"})`, async ({ page }) => {
+    const ahead = 3 * 60_000;
+    const { board, calls } = await openMapStore(page, { layout, ahead });
+    if (layout) await tab(page, "Pedidos").click();
+    await expect(page.getByText("Mariana Costa").first()).toBeVisible();
+    // The courier reports it now, by the server's clock.
+    board.orders.find(order => order.deliveryId === "d-102")!.deliveryStatus = "ATTEMPT_FAILED";
+    board.issues = [{ id: "i-1", deliveryId: "d-102", routeId: "r-1", attempt: 1, reason: "CUSTOMER_NOT_FOUND", notes: null,
+      reportedAt: new Date(Date.now() + ahead - 5_000).toISOString(), decisionDeadline: new Date(Date.now() + ahead + 595_000).toISOString(),
+      decision: null, decidedAt: null, decidedBy: null }];
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    const banner = page.getByRole("complementary", { name: "Nova ocorrência de entrega" });
+    await expect(banner).toContainText("#102 · R-1 · Rafael Souza: Cliente não localizado.");
+    if (layout && test.info().project.name !== "mobile-chromium") {
+      const box = async (target: ReturnType<Page["locator"]>) => (await target.boundingBox())!;
+      // Windows of a big screen, of a small notebook and of a tablet: nothing the store uses is under it.
+      for (const size of [{ width: 1440, height: 900 }, { width: 1360, height: 610 }, { width: 820, height: 700 }]) {
+        await page.setViewportSize(size);
+        const notice = await box(banner), drawer = await box(page.getByRole("region", { name: "Pedidos", exact: true }));
+        expect(size.width - notice.x - notice.width).toBeCloseTo(14, 0);
+        expect(notice.x).toBeGreaterThanOrEqual(drawer.x + drawer.width);
+        expect(notice.y).toBeGreaterThanOrEqual((await box(page.getByRole("button", { name: "Cozinha da Vila, abrir menu" }))).y + 54);
+        expect(notice.y + notice.height).toBeLessThan((await box(page.locator(".ops-map-zoom"))).y);
+      }
+    }
+    await banner.getByRole("button", { name: "Fechar aviso sem resolver ocorrências" }).click();
+    await expect(banner).toHaveCount(0);
+    await expect(page.getByText("A ocorrência ou a rota mudou.", { exact: false })).toHaveCount(0);
+    // Closing the notice decides nothing: the occurrence waits in the Central, and can be decided right away.
+    await page.getByRole("button", { name: "1 ocorrência para decidir" }).click();
+    await page.getByRole("dialog", { name: "Central de ocorrências" }).getByRole("button", { name: "Tentar novamente" }).click();
+    await expect.poll(() => calls.at(-1)?.body.p_decision).toBe("RETRY");
+  });

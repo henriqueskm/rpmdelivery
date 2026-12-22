@@ -164,7 +164,6 @@
   box-shadow: 0 0 0 2px #fff;
 }
 @media (max-width: 1099px) { .operations .ops-order-whatsapp { width: 44px; height: 44px; } }
-.ops-tracker-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
 .operations .ops-whatsapp-text {
   display: inline-flex;
   align-items: center;

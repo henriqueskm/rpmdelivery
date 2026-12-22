@@ -18,7 +18,6 @@
 .ops-route-pending button{min-height:44px}.ops-route-card,.ops-routes{scroll-margin-top:110px}
 .ops-route-card.is-highlighted{outline:2px solid #b96900;outline-offset:3px}
 .ops-route-issue-link{color:#a33826!important;font-weight:650;min-height:44px}
-.ops-route-cancel{grid-column:1/-1;font-size:12px}.ops-route-cancel summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.ops-route-cancel button{min-height:44px}
 .ops-route-card li[data-delivery=CANCELLED] .ops-route-destination{text-decoration:line-through}
 .ops-issue-center{width:min(700px,calc(100vw - 24px));max-height:calc(100dvh - 24px);display:none;padding:20px;overflow:hidden}
 .ops-issue-center[open]{display:flex;flex-direction:column;gap:12px}
