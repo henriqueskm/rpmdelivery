@@ -80,6 +80,9 @@ export type ImportedOrder = {
   p_notes?: string | null;
   p_latitude?: number | null;
   p_longitude?: number | null;
+  /** "mapbox" and its id, when the point was found by geocoding (both or neither). */
+  p_address_provider?: string | null;
+  p_address_provider_id?: string | null;
   p_ordered_at?: string | null;
   p_promised_minutes?: number | null;
   p_payment_method?: string | null;

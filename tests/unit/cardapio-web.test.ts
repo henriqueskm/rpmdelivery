@@ -163,6 +163,21 @@ test("cardápio web: agendado vence no fim da janela; sem ponto válido, sem coo
   assert.equal(plan.import.p_notes, "Sem cebola obrigado");
 });
 
+test("cardápio web: pedido sem ponto leva o que buscar no mapa; com ponto, nada", () => {
+  const withPoint = orderToImport(order(), { ifoodDirect: false });
+  assert.ok("import" in withPoint);
+  assert.equal(withPoint.place, null);
+  const counter = orderToImport(order({ delivery_address: { street: "Rua Rui Barbosa", number: "348", neighborhood: "Centro",
+    city: "Itatiba", state: "SP", postal_code: "13250280", latitude: null, longitude: null } }), { ifoodDirect: false });
+  assert.ok("import" in counter);
+  assert.deepEqual(counter.place, { street: "Rua Rui Barbosa", number: "348", city: "Itatiba", neighborhood: "Centro",
+    state: "SP", postalCode: "13250280" });
+  assert.equal(counter.import.p_latitude, null);
+  const noNumber = orderToImport(order({ delivery_address: { street: "Rua A", neighborhood: "B", city: "Itatiba" } }), { ifoodDirect: false });
+  assert.ok("import" in noNumber);
+  assert.equal(noNumber.place, null);
+});
+
 test("cardápio web: telefone do cliente ou o contato no lugar", () => {
   assert.deepEqual(reachFor({ phone: "11912345678", ddi: "55" }, null), { phone: "+5511912345678", contact: null });
   assert.deepEqual(reachFor({ phone: "+55 (11) 3456-7890" }, null), { phone: "+551134567890", contact: null });
@@ -302,6 +317,35 @@ test("cardápio web webhook: pedido aceito entra e o evento fica PROCESSED", asy
   const imported = calls.find(c => c.name === "integration_import_order")!;
   assert.equal((imported.args.p_order as { p_external_id: string }).p_external_id, "555");
   assert.deepEqual(calls.filter(c => c.name === "integration_log_event").map(c => c.args.p_status), ["RECEIVED", "PROCESSED"]);
+});
+
+test("cardápio web webhook: pedido sem ponto entra com o ponto do mapa; sem certeza, entra sem", async () => {
+  const counter = order({ delivery_address: { street: "Rua Rui Barbosa", number: "348", neighborhood: "Centro",
+    city: "Itatiba", state: "SP", latitude: null, longitude: null } });
+  const run = async (body: unknown, locate?: (place: { street: string }) => Promise<unknown>) => {
+    const { service, calls } = fakeService({ integration_find: () => link, integration_log_event: () => null,
+      integration_import_order: () => ({ orderId: "o-1", deliveryId: "d-1", created: true }) });
+    const asked: unknown[] = [];
+    const answer = await handleEvent(event, { service, session: sessionWith(() => json(200, body)),
+      ifoodDirect: () => false, today: () => "d",
+      ...(locate ? { locate: async (place) => { asked.push(place); return await locate(place) as never; } } : {}) });
+    assert.equal(answer.body.outcome, "IMPORTED");
+    return { order: calls.find(c => c.name === "integration_import_order")!.args.p_order as Record<string, unknown>, asked };
+  };
+  const found = await run(counter, async () => ({ latitude: -23.0061, longitude: -46.8392, providerId: "mbx-1" }));
+  assert.equal(found.asked.length, 1);
+  assert.deepEqual([found.order.p_latitude, found.order.p_longitude, found.order.p_address_provider, found.order.p_address_provider_id],
+    [-23.0061, -46.8392, "mapbox", "mbx-1"]);
+  const unsure = await run(counter, async () => null);
+  assert.deepEqual([unsure.order.p_latitude, unsure.order.p_address_provider], [null, undefined]);
+  const failing = await run(counter, async () => { throw new Error("down"); });
+  assert.equal(failing.order.p_latitude, null);
+  const notSetUp = await run(counter);
+  assert.equal(notSetUp.order.p_latitude, null);
+  // Cardápio Web sent the point: the map is not asked.
+  const sent = await run(order(), async () => { throw new Error("not asked"); });
+  assert.equal(sent.asked.length, 0);
+  assert.equal(sent.order.p_latitude, -23.0058);
 });
 
 test("cardápio web webhook: repetido, sem loja, pausado ou não aceito: 200 sem buscar o pedido", async () => {
