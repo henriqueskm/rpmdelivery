@@ -307,3 +307,25 @@ test("entrega ao lado da loja fica por cima da placa da loja, com e sem a rota e
   await page.getByRole("button", { name: "Acompanhar rotas" }).first().click();
   await expect.poll(() => onTop(".ops-map-marker-store")).toBe(true);
 });
+
+test("áreas verdes do mapa ficam suaves, para as ruas e os nomes aparecerem", async ({ page }) => {
+  // A park over the whole city, with the name and the strong green of Mapbox's own layer.
+  const park = { type: "Feature", properties: { class: "park" }, geometry: { type: "Polygon",
+    coordinates: [[[-48, -24], [-45, -24], [-45, -22], [-48, -22], [-48, -24]]] } };
+  await openMapStore(page, { layout: "map", style: { version: 8, name: "e2e", sources: { land: { type: "geojson", data: park } }, layers: [
+    { id: "land", type: "background", paint: { "background-color": "#ffffff" } },
+    { id: "landuse", type: "fill", source: "land", paint: { "fill-color": "#00ff00", "fill-opacity": 1 } }] } });
+  await expect(pins(page)).toHaveCount(5);
+  const ground = async () => {
+    const { height } = page.viewportSize()!;
+    // At the edge of the window, where nothing floats over the map.
+    const shot = await page.screenshot({ clip: { x: 3, y: height / 2, width: 2, height: 2 } });
+    return page.evaluate(async data => {
+      const canvas = document.createElement("canvas").getContext("2d")!;
+      canvas.drawImage(await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), 0, 0);
+      return [...canvas.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    }, shot.toString("base64"));
+  };
+  // 30% of the green over white: 255 × 0.7 of red and blue left.
+  await expect.poll(async () => { const [red, green, blue] = await ground(); return green > 250 && Math.abs(red - 179) < 6 && Math.abs(blue - 179) < 6; }).toBe(true);
+});

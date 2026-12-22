@@ -7,6 +7,7 @@ import type { DemoOrder } from "../model";
 import { Icon } from "../ui";
 import { courierPin, orderPin, orderTone, stopPin, storeElement, type OrderPinEvents } from "./map-markers";
 import { BUILDER_COLOR, framePoints, type MapRoute } from "./map-routes";
+import { quietGreens } from "./quiet-style";
 import { routeAhead, tripSegments, type Segment, type StreetLegs } from "./street-legs";
 import type { MapView } from "./view-state";
 
@@ -174,6 +175,7 @@ export function OperationsMap({ events, className, label, unavailable, padding, 
       map.touchZoomRotate.disableRotation();
       const current: Live = { map, placed: new Map(), create: options => new mapboxgl.Marker(options), styled: false, framed: false, moved: false };
       live.current = current;
+      map.on("style.load", () => quietGreens(map));
       map.on("load", () => {
         const line = { type: "line" as const, source: LINES, layout: { "line-cap": "round" as const, "line-join": "round" as const } };
         map.addSource(LINES, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
