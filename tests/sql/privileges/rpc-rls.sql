@@ -41,6 +41,16 @@ begin
     raise exception 'Cross-tenant RLS failed';
   end if;
   v_restaurant := public.create_restaurant('Fixture B','Rua fictícia B',null,0,0,'mapbox','fixture_b');
+  perform set_config('privilege_test.restaurant_b',v_restaurant::text,true);
+end;
+$$;
+-- A new store waits for the platform's approval (20261231120000); before that migration it is born active.
+reset role;
+update public.restaurants set is_active=true where id=current_setting('privilege_test.restaurant_b')::uuid;
+set role authenticated;
+do $$
+declare v_restaurant uuid := current_setting('privilege_test.restaurant_b')::uuid;
+begin
   if (select count(*) from public.restaurants) <> 1
     or not exists(select 1 from public.restaurants where id=v_restaurant) then
     raise exception 'Legitimate tenant SELECT failed';

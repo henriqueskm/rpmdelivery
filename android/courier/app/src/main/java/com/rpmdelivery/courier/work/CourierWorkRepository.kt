@@ -97,6 +97,14 @@ interface CourierWorkRepository {
      * Refused with RPM_ACCOUNT_SHIFT_OPEN or RPM_ACCOUNT_STORE_MEMBER. Repeating it after a failure is safe.
      */
     suspend fun deleteAccount()
+    /**
+     * "Relatar erro ou sugestão": a message to the RPM, not to a store. [requestId] stays the same on every
+     * try, so a send repeated after a lost answer is saved once. [context]: app version, Android and phone model.
+     */
+    suspend fun sendFeedback(requestId: String, kind: FeedbackKind, message: String, context: String): Unit =
+        throw WorkProblem(WorkCopy.GENERIC)
+    /** Best effort: asks the server to notify the RPM of the message just saved. */
+    suspend fun notifyPlatform() = Unit
     /** The courier's own profile photo (JPEG), or null without one. */
     suspend fun photo(): ByteArray?
     /** Uploads or replaces the photo (a square JPEG), then marks it so the stores see it. */
@@ -203,6 +211,8 @@ object WorkCopy {
         "RPM_DELIVERY_CODE_FIELDS" -> "Digite os 4 números do código."
         "RPM_ISSUE_CLOSED" -> "A loja já resolveu o que faltou neste pedido. Se precisar, fale com ela na conversa."
         "RPM_MISSING_ITEMS_FIELDS" -> "Marque o que faltou e toque em \"Avisar a loja\" de novo."
+        "RPM_FEEDBACK_FIELDS" -> "Escreva o que aconteceu, com pelo menos 3 letras."
+        "RPM_FEEDBACK_TOO_MANY" -> "Você já mandou várias mensagens nesta hora. Espere um pouco e tente de novo."
         "RPM_CHAT_CLOSED" -> "O turno terminou. A mensagem não foi enviada."
         "RPM_CHAT_TOO_FAST" -> "Muitas mensagens seguidas. Espere um pouco e tente de novo."
         "RPM_CHAT_MESSAGE_INVALID" -> "Mensagem vazia ou longa demais."
@@ -417,10 +427,22 @@ class SupabaseCourierWork(
         return LiveSignals.userIdOf(token)?.let { LiveAccess(it, token) }
     }
 
-    override suspend fun notifyCustomers(routeId: String) {
+    override suspend fun sendFeedback(requestId: String, kind: FeedbackKind, message: String, context: String) {
+        rpc("submit_feedback", buildJsonObject {
+            put("p_request_id", requestId); put("p_kind", kind.name); put("p_message", message); put("p_context", context)
+        })
+    }
+    override suspend fun notifyPlatform() = ping("admin-alerts", buildJsonObject { })
+
+    // The answer only carries counts; a missing or failing function never blocks the route.
+    override suspend fun notifyCustomers(routeId: String) =
+        ping("dispatch-notifications", buildJsonObject { put("routeId", routeId) })
+
+    /** Calls an Edge Function that only sends notices: its answer is not read. */
+    private suspend fun ping(function: String, body: JsonObject) {
         val token = client.auth.currentSessionOrNull()?.accessToken ?: return
         withContext(Dispatchers.IO) {
-            val connection = URL("$projectUrl/functions/v1/dispatch-notifications").openConnection() as HttpURLConnection
+            val connection = URL("$projectUrl/functions/v1/$function").openConnection() as HttpURLConnection
             try {
                 connection.requestMethod = "POST"
                 connection.instanceFollowRedirects = false
@@ -430,8 +452,7 @@ class SupabaseCourierWork(
                 connection.setRequestProperty("Authorization", "Bearer $token")
                 connection.setRequestProperty("apikey", publishableKey)
                 connection.setRequestProperty("Content-Type", "application/json")
-                connection.outputStream.use { it.write(buildJsonObject { put("routeId", routeId) }.toString().toByteArray()) }
-                // The answer only carries counts; a missing or failing function never blocks the route.
+                connection.outputStream.use { it.write(body.toString().toByteArray()) }
                 connection.responseCode
             } finally { connection.disconnect() }
         }

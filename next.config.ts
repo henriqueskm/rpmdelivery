@@ -4,8 +4,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // The tracking page's service worker (notifications): always the latest version, same-origin scripts only.
-        source: "/tracking-sw.js",
+        // The service workers that show notifications (tracking page, admin panel): always the latest
+        // version, same-origin scripts only.
+        source: "/:worker(tracking-sw|admin-sw).js",
         headers: [
           { key: "Content-Type", value: "application/javascript; charset=utf-8" },
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },

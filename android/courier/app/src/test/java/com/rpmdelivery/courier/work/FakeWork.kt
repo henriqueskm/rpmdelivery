@@ -52,6 +52,15 @@ internal class FakeWork : CourierWorkRepository {
         }))
     }
 
+    val feedback = mutableMapOf<String, String>()
+    var platformNotified = 0
+    override suspend fun sendFeedback(requestId: String, kind: FeedbackKind, message: String, context: String) {
+        requestIds += requestId
+        record("submit_feedback")
+        feedback[requestId] = "$kind:$message"
+    }
+    override suspend fun notifyPlatform() { platformNotified++ }
+
     override suspend fun home(): CourierHome { record("home"); if (noSignal) throw WorkProblem.network(); return withCustomers(home) }
     /** No signal at all (a garage): reads and deliveries get no answer. */
     var noSignal = false

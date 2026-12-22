@@ -1,0 +1,40 @@
+/* One store's sheet and the confirmations over it. */
+.adm-sheet::backdrop, .adm-dialog::backdrop { background: rgb(21 32 26 / .5); }
+.adm-sheet { width: min(540px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; background: white; color: inherit; overflow-y: auto; overscroll-behavior: contain; }
+.adm-sheet header { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 18px; background: white; border-bottom: 1px solid var(--line); }
+.adm-sheet h2 { margin-bottom: 4px; font-size: 21px; font-weight: 700; letter-spacing: -.4px; line-height: 1.2; overflow-wrap: anywhere; }
+.adm-sheet header button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: #f1f3ed; font-size: 22px; }
+.adm-sheet section { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.adm-sheet section:last-child { border: 0; }
+.adm-sheet h3 { margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+.adm .adm-sheet-error { padding: 10px 18px; background: #fff0e9; color: var(--adm-red); font-weight: 600; }
+.adm-sheet .adm-bars { height: 64px; gap: 4px; }
+.adm-sheet .adm-bars i { max-width: none; }
+.adm .adm-hint { font-size: 13px; color: var(--muted); }
+.adm-sheet .adm-bars + .adm-hint { margin-top: 6px; }
+.adm-sheet dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; font-size: 14px; }
+.adm-sheet dl > div { min-width: 0; }
+.adm-sheet dl .wide { grid-column: 1 / -1; }
+.adm-sheet dt { font-size: 13px; color: var(--muted); }
+.adm-sheet dd { font-weight: 600; overflow-wrap: anywhere; }
+.adm-sheet dd small { font-weight: 500; }
+.adm-sheet dl + .adm-actions, .adm-sheet textarea + .adm-actions { margin-top: 10px; }
+.adm-sheet ul li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; padding: 3px 0; font-size: 14px; overflow-wrap: anywhere; }
+.adm-sheet time { color: var(--muted); }
+.adm textarea, .adm-field input { display: block; width: 100%; padding: 10px 12px; border: 1px solid #c6cdc3; border-radius: 8px; background: white; font: inherit; font-size: 16px; }
+.adm textarea { resize: vertical; }
+
+.adm-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 20px; border: 0; border-radius: 14px; background: white; color: inherit; overflow-y: auto; }
+.adm-dialog h2 { margin-bottom: 6px; font-size: 20px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.adm-dialog p { margin-bottom: 12px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.adm-dialog fieldset { display: grid; gap: 8px; }
+.adm-choice, .adm-days label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.adm-choice:has(:checked), .adm-days label:has(:checked) { border-color: var(--adm-green); background: #eff7f1; font-weight: 600; }
+.adm-choice input, .adm-days input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--adm-green); }
+.adm-days, .adm-pair { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.adm-pair { grid-template-columns: 1fr 1fr; }
+.adm-days label { gap: 6px; min-height: 44px; padding: 0 8px; font-size: 14px; }
+.adm-field { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+.adm-field input, .adm-field textarea { min-height: 46px; font-weight: 400; }
+.adm .adm-dialog .bad { margin: 10px 0 0; color: var(--adm-red); }
+.adm-dialog .adm-actions { justify-content: flex-end; margin-top: 16px; }

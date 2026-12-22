@@ -271,10 +271,10 @@ internal fun tutorialPages(registration: CourierRegistration): List<TutorialPage
         ) { PhoneMiniature("Exemplo da volta para a loja, com o botão Navegar até a loja") { SampleScreen(Samples.returning) } },
         TutorialPage(
             "Menu, ganhos e conversa",
-            "O ☰ no canto de cima abre o menu: Estabelecimentos, Ganhos, Meu cadastro, Avisos e permissões e Ajuda. " +
+            "O ☰ no canto de cima abre o menu: Estabelecimentos, Ganhos, Meu cadastro, Avisos e permissões, Ajuda e Relatar erro ou sugestão. " +
                 "No turno, o valor no alto mostra quanto você tem a receber hoje, e o balão abre a conversa com a loja. " +
                 "Este passo a passo fica em Ajuda.",
-        ) { PhoneMiniature("Exemplo do menu aberto, com Início, Estabelecimentos, Ganhos, Meu cadastro, Avisos e permissões e Ajuda") { MenuScreen(Samples.queue, sampleRegistration) } },
+        ) { PhoneMiniature("Exemplo do menu aberto, com Início, Estabelecimentos, Ganhos, Meu cadastro, Avisos e permissões, Ajuda e Relatar erro ou sugestão") { MenuScreen(Samples.queue, sampleRegistration) } },
     )
 }
 

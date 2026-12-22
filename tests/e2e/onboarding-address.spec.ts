@@ -10,15 +10,15 @@ test("endereço confirmado, mapa e celular E.164 no RPC", async ({ page }) => {
   await expect(submit).toBeDisabled();
   await selectAddress(page);
   await expect(page.getByRole("img", { name: /Mapa do endereço confirmado/ })).toBeVisible();
-  await page.getByLabel("Telefone (opcional)").fill("1191234567");
+  await page.getByLabel("Celular da loja").fill("1191234567");
   await expect(submit).toBeDisabled();
-  await page.getByLabel("Telefone (opcional)").fill("11812345678");
+  await page.getByLabel("Celular da loja").fill("11812345678");
   await expect(submit).toBeDisabled();
-  await page.getByLabel("Telefone (opcional)").fill("11912345678");
-  await expect(page.getByLabel("Telefone (opcional)")).toHaveValue("(11) 91234-5678");
+  await page.getByLabel("Celular da loja").fill("11912345678");
+  await expect(page.getByLabel("Celular da loja")).toHaveValue("(11) 91234-5678");
   await expect(submit).toBeEnabled();
   await submit.click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/aguardando$/);
   expect(calls.rpc).toEqual([{ p_name: testRestaurant.name, ...geoPayload, p_phone: "+5511912345678" }]);
 });
 

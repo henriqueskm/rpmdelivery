@@ -29,10 +29,16 @@ export const emptyBoard = () => ({
   couriers: [], routes: [], orders: [], issues: [],
 });
 
+type StoreStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "REFUSED";
+
 type Options = {
   /** Store RPCs by name (get_operations_board answers an empty board by default). */
   rpc?: Record<string, RpcHandler>;
   existing?: boolean;
+  /** The store's situation (ACTIVE by default). A store created in the test starts PENDING. */
+  storeStatus?: StoreStatus;
+  /** The account administers the platform (/administracao). */
+  admin?: boolean;
   /** The signed-in member's role in the store (OWNER by default). */
   role?: "OWNER" | "MANAGER" | "OPERATOR";
   invalidLogin?: boolean;
@@ -54,10 +60,16 @@ export async function mockSupabase(page: Page, options: Options = {}) {
   const calls: {
     rpc: unknown[];
     unexpected: string[];
+    /** Change it to approve or suspend the store in the middle of a test. */
+    store: { status: StoreStatus };
+    /** How many times the page asked to notify the platform's administrator. */
+    adminAlerts: number;
     realtime: { joined: string[]; signal(topic: string): void };
   } = {
     rpc: [],
     unexpected: [],
+    store: { status: options.storeStatus ?? "ACTIVE" },
+    adminAlerts: 0,
     realtime: {
       joined: [],
       signal: topic => sockets.forEach(socket => socket.send(JSON.stringify(
@@ -133,6 +145,10 @@ export async function mockSupabase(page: Page, options: Options = {}) {
     } else if (path.startsWith("/rest/v1/rpc/") && path !== "/rest/v1/rpc/create_restaurant") {
       const name = path.slice("/rest/v1/rpc/".length);
       const handler = options.rpc?.[name]
+        ?? (name === "get_my_access" ? (): RpcReply => options.queryError
+          ? { status: 500, json: { message: "test failure", code: "XX000" } }
+          : { json: { admin: options.admin ?? false, store: existing ? { id: testRestaurant.id, name: testRestaurant.name,
+            address: testRestaurant.address, phone: testRestaurant.phone, status: calls.store.status, createdAt: "2026-12-22T14:20:00Z" } : null } } : undefined)
         ?? (name === "get_operations_board" ? (): RpcReply => ({ json: emptyBoard() }) : undefined)
         // The store's route suggestion limits (Dados da loja, "Sugerir rotas"): the defaults.
         ?? (name === "get_route_settings" ? (): RpcReply => ({ json: { maxStops: 8, maxDetourMinutes: 7, neighborMeters: 1500, autoDispatch: false, autoDispatchHoldMinutes: 5, deliveryCodeRequired: false,
@@ -161,6 +177,9 @@ export async function mockSupabase(page: Page, options: Options = {}) {
       const answer = await options.functions[path.slice("/functions/v1/".length)](route.request().postDataJSON() ?? {});
       if (answer === "abort") await route.abort("internetdisconnected");
       else await reply(answer.json, answer.status ?? 200);
+    } else if (path === "/functions/v1/admin-alerts") {
+      calls.adminAlerts += 1;
+      await reply({ sent: 0, retry: 0, failed: 0 });
     } else if (/^\/functions\/v1\/[a-z-]+-outbox$/.test(path)) {
       const handler = options.outbox ?? ((): RpcReply => ({ status: 404, json: { error: "NOT_FOUND" } }));
       const answer = await handler(route.request().postDataJSON() ?? {});
@@ -168,7 +187,7 @@ export async function mockSupabase(page: Page, options: Options = {}) {
       else await reply(answer.json, answer.status ?? 200);
     } else if (path === "/rest/v1/rpc/create_restaurant") {
       calls.rpc.push(route.request().postDataJSON());
-      if (!options.rpcError) existing = true;
+      if (!options.rpcError) { existing = true; calls.store.status = options.storeStatus ?? "PENDING"; }
       await reply(
         options.rpcError
           ? { message: "test failure", code: "XX000" }

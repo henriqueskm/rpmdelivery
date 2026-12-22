@@ -357,6 +357,7 @@ O topo do app tem ☰ à esquerda e, com turno aberto, a pílula de ganhos no ce
 - **Meu cadastro:** só para leitura, porque o servidor preserva os dados já salvos.
 - **Avisos e permissões:** notificações, localização e bateria, as mesmas verificações da fila.
 - **Ajuda:** respostas curtas para as dúvidas comuns.
+- **Relatar erro ou sugestão (1.0.18):** mensagem para a RPM, não para a loja. Veja [platform-admin.md](platform-admin.md).
 - **Sair:** pede confirmação. Com turno aberto, avisa que o turno continua na loja.
 
 O voltar de qualquer parte do menu leva ao Início. Um convite lido de qualquer lugar abre no Início. Sem migration.

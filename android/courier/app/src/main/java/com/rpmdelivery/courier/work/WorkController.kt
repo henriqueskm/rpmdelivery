@@ -62,6 +62,8 @@ data class WorkState(
     val itemsChecked: Set<String> = emptySet(),
     /** "Entregue" swiped with no signal, waiting on the phone to go by itself. */
     val pendingDeliveries: Int = 0,
+    /** "Relatar erro ou sugestão": sending, sent, or why it was not. */
+    val feedback: FeedbackStatus = FeedbackStatus(),
 ) {
     /** Store messages the courier has not seen: the badge on the "Loja" tab. */
     val storeUnread: Int get() = home?.chat?.unread ?: 0
@@ -111,7 +113,16 @@ enum class Section(val label: String) {
     Profile("Meu cadastro"),
     Alerts("Avisos e permissões"),
     Help("Ajuda"),
+    Feedback("Relatar erro ou sugestão"),
 }
+
+/** What the courier tells the RPM. The names are the server's. */
+enum class FeedbackKind(val label: String, val hint: String) {
+    ERROR("Erro", "O que você estava fazendo e o que apareceu na tela?"),
+    IDEA("Sugestão", "O que ajudaria no seu dia de entregas?"),
+}
+const val MAX_FEEDBACK_LENGTH = 1000
+data class FeedbackStatus(val sending: Boolean = false, val sent: Boolean = false, val error: String? = null)
 
 /** A customer conversation whose delivery ended (delivered, cancelled or back to the store). */
 const val CUSTOMER_CHAT_CLOSED = "A entrega terminou. A mensagem não foi enviada."
@@ -466,7 +477,36 @@ class WorkController(
         if (section == Section.Earnings) openHistory()
         else mutable.update { it.copy(section = section) }
         if (section == Section.Profile) loadPhoto()
+        // A new message each time it opens; one still being sent keeps its place.
+        if (section == Section.Feedback && !mutable.value.feedback.sending) mutable.update { it.copy(feedback = FeedbackStatus()) }
     }
+
+    /** The message being sent and its request id: the same text again, after a lost answer, is saved once. */
+    private var feedbackRequest: Pair<String, String>? = null
+
+    fun sendFeedback(kind: FeedbackKind, text: String, context: String) {
+        val message = text.trim()
+        if (mutable.value.feedback.sending || message.length < 3) return
+        val key = "${kind.name}:$message"
+        val requestId = feedbackRequest?.takeIf { it.first == key }?.second ?: UUID.randomUUID().toString()
+        feedbackRequest = key to requestId
+        mutable.update { it.copy(feedback = FeedbackStatus(sending = true)) }
+        scope.launch {
+            try {
+                repository.sendFeedback(requestId, kind, message, context)
+                feedbackRequest = null
+                mutable.update { it.copy(feedback = FeedbackStatus(sent = true)) }
+                try { repository.notifyPlatform() }
+                catch (error: CancellationException) { throw error }
+                catch (_: Exception) { /* The message is saved: it shows in the RPM's panel anyway. */ }
+            } catch (error: CancellationException) { throw error }
+            catch (error: WorkProblem) {
+                mutable.update { it.copy(feedback = FeedbackStatus(error = error.safeMessage)) }
+                if (error.expired) expire()
+            } catch (_: Exception) { mutable.update { it.copy(feedback = FeedbackStatus(error = WorkCopy.GENERIC)) } }
+        }
+    }
+    fun newFeedback() = mutable.update { it.copy(feedback = FeedbackStatus()) }
 
     /** Reads the courier's own photo each time Meu cadastro opens. A failure just leaves the initials. */
     fun loadPhoto() {

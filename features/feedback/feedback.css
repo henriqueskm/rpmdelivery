@@ -1,0 +1,15 @@
+/* "Relatar erro ou sugestão", over the store's menu. */
+.operations .feedback-dialog { width: min(460px, calc(100vw - 32px)); }
+.operations .feedback-dialog h2 { margin: 0 0 12px; font-size: 19px; font-weight: 700; }
+.operations .feedback-dialog p { margin: 0 0 16px; line-height: 1.5; font-size: 15px; }
+.operations .feedback-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.operations .feedback-kinds label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border: 1px solid #bac5bb; border-radius: 8px; font-size: 15px; cursor: pointer; }
+.operations .feedback-kinds label:has(:checked) { border-color: #bd401b; background: #fdf4ef; font-weight: 600; }
+.operations .feedback-dialog .feedback-kinds input { flex: none; width: 18px; height: 18px; min-height: 18px; margin: 0; padding: 0; accent-color: #bd401b; }
+.operations .feedback-dialog fieldset > label { display: block; margin-bottom: 6px; font-size: 14px; color: var(--muted); }
+.operations .feedback-dialog textarea { display: block; width: 100%; min-height: 120px; padding: 10px 12px; border: 1px solid #bac5bb; border-radius: 8px; background: white; font: inherit; font-size: 16px; resize: vertical; }
+.operations .feedback-dialog .feedback-error { margin: 8px 0 0; color: #942b1a; font-size: 14px; }
+.operations .feedback-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.operations .feedback-dialog .feedback-actions button { min-height: 46px; padding: 0 18px; border: 1px solid #bac5bb; border-radius: 8px; background: white; font-size: 15px; font-weight: 600; }
+.operations .feedback-dialog .feedback-actions .feedback-send { border-color: #bd401b; background: #bd401b; color: white; }
+.operations .feedback-dialog .feedback-actions .feedback-send:disabled { opacity: .7; }

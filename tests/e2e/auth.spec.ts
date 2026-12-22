@@ -27,7 +27,7 @@ async function fillSignup(page: Page) {
     .fill("Test-only-password-123!");
 }
 
-test("login → onboarding → RPC → dashboard → sair, sem erros inesperados", async ({
+test("login → onboarding → RPC → aprovação → dashboard → sair, sem erros inesperados", async ({
   page,
 }) => {
   const runtimeErrors: string[] = [];
@@ -58,7 +58,13 @@ test("login → onboarding → RPC → dashboard → sair, sem erros inesperados
   ).toBeVisible();
   await page.getByLabel("Nome do restaurante").fill(testRestaurant.name);
   await selectAddress(page);
+  await page.getByLabel("Celular da loja").fill("11912345678");
   await page.getByRole("button", { name: "Preparar meu restaurante" }).click();
+  // The platform approves first: the panel's address leads back here until then.
+  await expect(page).toHaveURL(/\/aguardando$/);
+  await expect(page.getByRole("heading", { name: "Recebemos o cadastro da sua loja." })).toBeVisible();
+  calls.store.status = "ACTIVE";
+  await page.reload();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(
     page.getByRole("heading", { name: "Central de operações" }),
@@ -74,7 +80,7 @@ test("login → onboarding → RPC → dashboard → sair, sem erros inesperados
     page.getByRole("heading", { name: "Central de operações" }),
   ).toBeVisible();
   expect(calls.rpc).toEqual([
-    { p_name: testRestaurant.name, ...geoPayload },
+    { p_name: testRestaurant.name, ...geoPayload, p_phone: "+5511912345678" },
   ]);
   expect(calls.unexpected).toEqual([]);
   expect(runtimeErrors).toEqual([]);
@@ -170,6 +176,7 @@ test("resultado incerto do RPC bloqueia reenvio e oferece conferir vínculo", as
   await login(page);
   await page.getByLabel("Nome do restaurante").fill(testRestaurant.name);
   await selectAddress(page);
+  await page.getByLabel("Celular da loja").fill("11912345678");
   await page.getByRole("button", { name: "Preparar meu restaurante" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "Não foi possível confirmar a criação",

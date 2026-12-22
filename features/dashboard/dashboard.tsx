@@ -20,6 +20,7 @@ export function Dashboard() {
       storeHref="/loja"
       reportsHref="/relatorios"
       integrationsHref="/integracoes"
+      adminHref={state.admin ? "/administracao" : undefined}
       key={state.restaurant.id}
       restaurantId={state.restaurant.id}
       restaurantName={state.restaurant.name}

@@ -79,6 +79,7 @@ export function Operations({
   storeHref,
   reportsHref,
   integrationsHref,
+  adminHref,
   preview = false,
   initialScenario = "demo",
   restaurantId,
@@ -95,6 +96,8 @@ export function Operations({
   reportsHref?: string;
   /** Real data: the "Integrações" page. */
   integrationsHref?: string;
+  /** The platform's own panel, only for who administers it. */
+  adminHref?: string;
   preview?: boolean;
   initialScenario?: Scenario;
 }) {
@@ -122,6 +125,7 @@ export function Operations({
       storeHref={storeHref}
       reportsHref={reportsHref}
       integrationsHref={integrationsHref}
+      adminHref={adminHref}
       scenarioRef={scenarioRef}
     />
   );
@@ -136,6 +140,7 @@ export function Operations({
       storeHref={storeHref}
       reportsHref={reportsHref}
       integrationsHref={integrationsHref}
+      adminHref={adminHref}
       preview={preview}
       scenario={scenario}
       onScenario={changeScenario}
@@ -157,6 +162,8 @@ function LiveOperations({ restaurantId, ...props }: {
   reportsHref?: string;
   /** Real data: the "Integrações" page. */
   integrationsHref?: string;
+  /** The platform's own panel, only for who administers it. */
+  adminHref?: string;
   scenarioRef: RefObject<HTMLSelectElement | null>;
 }) {
   const { state, refresh, retry } = useOperationsBoard(restaurantId);
@@ -171,7 +178,7 @@ function LiveOperations({ restaurantId, ...props }: {
         <div className="ops-account">
           {props.storeHref
             ? <StoreMenu restaurantName={props.restaurantName} email={props.email} storeHref={props.storeHref} reportsHref={props.reportsHref}
-                integrationsHref={props.integrationsHref}
+                integrationsHref={props.integrationsHref} adminHref={props.adminHref} feedbackStoreId={restaurantId}
                 courierManagementHref={props.courierManagementHref} signOut={props.accountAction} />
             : <><div>
                 <strong>{props.restaurantName}</strong>
@@ -206,6 +213,7 @@ function OperationsWorkspace({
   storeHref,
   reportsHref,
   integrationsHref,
+  adminHref,
   preview,
   scenario,
   onScenario,
@@ -226,6 +234,8 @@ function OperationsWorkspace({
   reportsHref?: string;
   /** Real data: the "Integrações" page. */
   integrationsHref?: string;
+  /** The platform's own panel, only for who administers it. */
+  adminHref?: string;
   preview: boolean;
   scenario: Scenario;
   onScenario: (scenario: Scenario) => void;
@@ -493,7 +503,7 @@ function OperationsWorkspace({
           {/* Real store: everything about the account lives in the side menu, "Sair" included. */}
           {storeHref ? <>
             <StoreMenu restaurantName={restaurantName} email={email} storeHref={storeHref} reportsHref={reportsHref} integrationsHref={integrationsHref}
-              courierManagementHref={courierManagementHref} signOut={accountAction}
+              adminHref={adminHref} feedbackStoreId={live?.restaurantId} courierManagementHref={courierManagementHref} signOut={accountAction}
               onPay={live ? () => payMenu.current?.open() : undefined}
               onDayClose={live ? () => dayCloseMenu.current?.open() : undefined}
               printer={live ? { enabled: printer.enabled, status: printer.status, onToggle: printer.setEnabled,

@@ -128,6 +128,20 @@ class SupabaseCourierWorkTest {
         } finally { auth.close() }
     }
 
+    @Test fun theMessageToTheRpmCarriesNoStoreAndNoPerson() = runBlocking {
+        val (auth, work) = repositories()
+        try {
+            auth.login("synthetic@example.invalid", "synthetic-pass")
+            work.sendFeedback("req-1", FeedbackKind.IDEA, "Mostrar o troco maior", "App 1.0.18")
+            val sent = body("submit_feedback")
+            assertEquals("no store: it comes from the courier", setOf("p_request_id", "p_kind", "p_message", "p_context"), sent.keys)
+            assertEquals("IDEA", sent["p_kind"]!!.jsonPrimitive.content)
+            override = { """{"code":"P0001","message":"RPM_FEEDBACK_TOO_MANY"}""" to HttpStatusCode.BadRequest }
+            val refused = runCatching { work.sendFeedback("req-2", FeedbackKind.ERROR, "De novo", "App 1.0.18") }.exceptionOrNull() as WorkProblem
+            assertEquals(WorkCopy.forCode("RPM_FEEDBACK_TOO_MANY"), refused.safeMessage)
+        } finally { auth.close() }
+    }
+
     @Test fun swipesCarryThePositionOnlyWhenThereIsOne() = runBlocking {
         val (auth, work) = repositories()
         try {
