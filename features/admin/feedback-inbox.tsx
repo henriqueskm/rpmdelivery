@@ -1,29 +1,32 @@
 "use client";
 import { useState } from "react";
 import { resolveFeedback } from "@/services/admin";
+import type { Notice } from "./admin-page";
 import { formatPhone, moment, whatsappLink, type Feedback } from "./stores";
 
 /** "Relatar erro ou sugestão": what the stores and the couriers sent, the open ones first. */
-export function FeedbackInbox({ feedback, onDone }: { feedback: Feedback[]; onDone: (notice: string) => void }) {
+export function FeedbackInbox({ feedback, onDone }: { feedback: Feedback[]; onDone: (notice: Notice) => void }) {
   const [showResolved, setShowResolved] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
   const open = feedback.filter(item => !item.resolvedAt);
   const shown = showResolved ? feedback.filter(item => item.resolvedAt) : open;
 
-  async function toggle(item: Feedback) {
+  async function toggle(item: Pick<Feedback, "id" | "resolvedAt">, undoing = false) {
     setPending(item.id); setError("");
     try {
       await resolveFeedback(item.id, !item.resolvedAt);
-      onDone(item.resolvedAt ? "Mensagem reaberta." : "Mensagem marcada como resolvida.");
+      // Two messages can look alike under the finger: one tap brings it back.
+      onDone({ text: item.resolvedAt ? "Mensagem reaberta." : "Mensagem marcada como resolvida.",
+        undo: undoing ? undefined : () => void toggle({ id: item.id, resolvedAt: item.resolvedAt ? null : "agora" }, true) });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível salvar.");
     } finally { setPending(null); }
   }
 
-  return <section className="adm-box" aria-labelledby="adm-inbox">
+  return <section className="adm-box adm-inbox" aria-labelledby="adm-inbox">
     <div className="adm-box-head">
-      <h2 id="adm-inbox">Erros e sugestões</h2><span className="adm-count">{open.length}</span>
+      <h2 id="adm-inbox" tabIndex={-1}>Erros e sugestões</h2><span className="adm-count">{open.length}</span>
       <button type="button" className="adm-link" aria-pressed={showResolved} onClick={() => setShowResolved(!showResolved)}>
         {showResolved ? "Ver abertas" : "Ver resolvidas"}
       </button>

@@ -156,6 +156,13 @@ export function searchStores(stores: AdminStore[], filter: StoreFilter, query: s
     && plain([store.name, store.address, store.ownerName, store.ownerEmail].join(" ")).includes(words));
 }
 
+/** Bairro and city: "Rua A, 120, Vila Madalena, São Paulo - SP, 05400-000, Brasil" as "Vila Madalena, São Paulo - SP". */
+export function storePlace(address: string) {
+  const parts = address.split(",").map(part => part.trim()).filter(part => part && !/^(\d{5}-?\d{3}|bra[sz]il)$/i.test(part));
+  const place = parts.slice(1).filter(part => !/^\d+\w?$/.test(part)).slice(-2);
+  return place.length ? place.join(", ") : address;
+}
+
 const LOG: Record<string, string> = {
   SIGNUP: "Cadastro feito pela loja", APPROVED: "Aprovada por você", REFUSED: "Recusada por você",
   SUSPENDED: "Suspensa por você", REACTIVATED: "Reativada por você", BILLING: "Cobrança alterada", PAID: "Mensalidade paga",

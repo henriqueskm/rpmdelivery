@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { saveNote } from "@/services/admin";
 import { DayBars } from "./day-bars";
 import type { StoreAction } from "./store-dialog";
@@ -14,8 +14,8 @@ function compared(store: AdminStore) {
 }
 
 /** Everything about one store, over the list. */
-export function StoreSheet({ store, today, now, onAction, onClose, onSaved }: {
-  store: AdminStore; today: string; now: string; onAction: (action: StoreAction) => void; onClose: () => void; onSaved: () => void;
+export function StoreSheet({ store, today, now, notice, onAction, onClose, onSaved }: {
+  store: AdminStore; today: string; now: string; notice: ReactNode; onAction: (action: StoreAction) => void; onClose: () => void; onSaved: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [note, setNote] = useState(store.note);
@@ -27,16 +27,20 @@ export function StoreSheet({ store, today, now, onAction, onClose, onSaved }: {
 
   async function save() {
     setNoteState({ text: "Salvando…" });
-    try { await saveNote(store.id, note); setSaved(note); setNoteState({ text: "Anotação salva." }); onSaved(); }
-    catch (cause) { setNoteState({ text: cause instanceof Error ? cause.message : "Não foi possível salvar.", error: true }); }
+    try { await saveNote(store.id, note); setSaved(note); setNoteState({ text: "Anotação salva." }); onSaved(); return true; }
+    catch (cause) { setNoteState({ text: cause instanceof Error ? cause.message : "Não foi possível salvar.", error: true }); return false; }
   }
+  // Closing saves the note first; when it cannot be saved, the sheet stays open with the text.
+  async function close() { if (note === saved || await save()) dialog.current?.close(); }
 
   return <dialog ref={dialog} className="adm-sheet" aria-labelledby="adm-sheet-title" onClose={onClose}
-    onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+    onCancel={event => { if (event.target === event.currentTarget && note !== saved) { event.preventDefault(); void close(); } }}
+    onClick={event => { if (event.target === event.currentTarget) void close(); }}>
     <header>
-      <div><h2 id="adm-sheet-title">{store.name}</h2><StatusPill store={store} today={today} /></div>
-      <button type="button" aria-label="Fechar" onClick={() => dialog.current?.close()}>×</button>
+      <div><h2 id="adm-sheet-title" tabIndex={-1}>{store.name}</h2><StatusPill store={store} today={today} /></div>
+      <button type="button" aria-label="Fechar" onClick={() => void close()}>×</button>
     </header>
+    {notice}
     {store.integrations.filter(link => link.errorAt).map(link => <p key={link.provider} className="adm-sheet-error">
       {PROVIDERS[link.provider] ?? link.provider} com erro desde {moment(link.errorAt!)}</p>)}
     <section>

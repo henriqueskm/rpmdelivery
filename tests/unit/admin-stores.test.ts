@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addDays, daysBetween, dropPercent, formatPhone, lastUse, logText, orderSources, parseFee, parseOverview, searchStores,
-  statusLabel, storeIssues, totals, whatsappLink, type AdminStore,
+  statusLabel, storeIssues, storePlace, totals, whatsappLink, type AdminStore,
 } from "../../features/admin/stores.ts";
 import { describeBrowser } from "../../features/feedback/browser.ts";
 
@@ -75,6 +75,12 @@ test("valor da mensalidade digitado do jeito brasileiro", () => {
   assert.equal(parseFee("R$ 1.250,50"), 125050);
   assert.equal(parseFee("199.90"), 19990);
   for (const wrong of ["", "0", "abc", "-5", "1,999", "199,"]) assert.equal(parseFee(wrong), null, wrong);
+});
+
+test("lista mostra bairro e cidade, não a rua", () => {
+  assert.equal(storePlace("Rua A, 120, Vila Madalena, São Paulo - SP, 05400-000, Brasil"), "Vila Madalena, São Paulo - SP");
+  assert.equal(storePlace("Rua das Flores, 120, São Paulo"), "São Paulo");
+  assert.equal(storePlace("Praça da Matriz"), "Praça da Matriz");
 });
 
 test("contato, origem dos pedidos e histórico", () => {

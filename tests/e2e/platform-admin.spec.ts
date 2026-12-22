@@ -73,7 +73,11 @@ test("atenção abre a loja: marcar paga, mudar cobrança, anotar, suspender e r
   await burger.getByLabel(/Suas anotações/).fill("Dono prefere ligação à tarde.");
   await burger.getByRole("button", { name: "Salvar anotação" }).click();
   await expect(burger.getByText("Anotação salva.")).toBeVisible();
-  await burger.getByRole("button", { name: "Fechar" }).click();
+  // Closing with the keyboard keeps what was typed after the last save.
+  await burger.getByLabel(/Suas anotações/).fill("Dono prefere ligação à noite.");
+  await page.keyboard.press("Escape");
+  await expect(burger).toHaveCount(0);
+  expect(backend.stores.find(item => item.id === "s-burger")!.note).toBe("Dono prefere ligação à noite.");
 
   await page.getByRole("button", { name: /^Cantina da Vila/ }).click();
   const vila = page.getByRole("dialog", { name: "Cantina da Vila" });
@@ -85,7 +89,7 @@ test("atenção abre a loja: marcar paga, mudar cobrança, anotar, suspender e r
   await page.getByRole("dialog", { name: "Reativar Cantina da Vila?" }).getByRole("button", { name: "Reativar", exact: true }).click();
   await expect(vila.getByRole("button", { name: "Suspender loja" })).toBeVisible();
   expect(backend.calls.map(call => call.name)).toEqual(["admin_mark_store_paid", "admin_set_store_billing", "admin_save_store_note",
-    "admin_review_store", "admin_review_store"]);
+    "admin_save_store_note", "admin_review_store", "admin_review_store"]);
   expect(backend.calls[1].body).toEqual({ p_restaurant_id: "s-burger", p_fee_cents: 125050, p_due_on: day(10) });
 });
 
@@ -118,6 +122,11 @@ test("erros e sugestões de lojas e motoboys: responder, resolver e reabrir", as
   await expect(inbox.getByRole("article", { name: "Sugestão de Bruno Alves, motoboy em Burger da Vila" })).toBeVisible();
   await report.getByRole("button", { name: "Marcar como resolvida" }).click();
   await expect(inbox.getByRole("article")).toHaveCount(1);
+  await expect(inbox.getByRole("heading", { name: "Erros e sugestões" })).toBeFocused();
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(inbox.getByRole("article")).toHaveCount(2);
+  await expect(page.getByText("Mensagem reaberta.")).toBeInViewport();
+  await report.getByRole("button", { name: "Marcar como resolvida" }).click();
   await inbox.getByRole("button", { name: "Ver resolvidas" }).click();
   await report.getByRole("button", { name: "Reabrir" }).click();
   await expect(inbox.getByText("Nenhuma mensagem resolvida.")).toBeVisible();

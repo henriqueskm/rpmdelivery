@@ -5,7 +5,7 @@ import { formatPhone, moment, whatsappLink, type AdminStore } from "./stores";
 export function StoreQueue({ stores, onAction }: { stores: AdminStore[]; onAction: (action: StoreAction) => void }) {
   const waiting = stores.filter(store => store.status === "PENDING").reverse();
   return <section className={waiting.length ? "adm-box adm-waiting" : "adm-box"} aria-labelledby="adm-queue">
-    <div className="adm-box-head"><h2 id="adm-queue">Esperando sua aprovação</h2><span className="adm-count">{waiting.length}</span></div>
+    <div className="adm-box-head"><h2 id="adm-queue" tabIndex={-1}>Esperando sua aprovação</h2><span className="adm-count">{waiting.length}</span></div>
     {waiting.length === 0 && <p className="adm-empty">Nenhuma loja esperando.</p>}
     {waiting.map(store => {
       const chat = whatsappLink(store.phone);

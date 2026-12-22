@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { DayBars } from "./day-bars";
-import { FILTERS, dropPercent, lastUse, money, orderSources, searchStores, shortDay, statusLabel, whole,
+import { FILTERS, dropPercent, lastUse, money, orderSources, searchStores, shortDay, statusLabel, storePlace, whole,
   type AdminStore, type StoreFilter } from "./stores";
 
 export function StatusPill({ store, today }: { store: AdminStore; today: string }) {
@@ -30,11 +30,11 @@ export function StoreList({ stores, today, now, onOpen }: { stores: AdminStore[]
       <input type="search" placeholder="Procurar loja" aria-label="Procurar loja, endereço ou responsável" value={query} onChange={event => setQuery(event.target.value)} />
     </div>
     <div className="adm-row adm-columns-head" aria-hidden="true">
-      <span>Loja</span><span>Situação</span><span>Último uso</span><span>Entregas em 30 dias</span><span>Motoboys</span><span>Pedidos entram por</span><span>Mensalidade</span>
+      <span>Loja</span><span>Situação</span><span>Último uso</span><span>Entregas 30 dias (barras: 14)</span><span>Motoboys</span><span>Pedidos entram por</span><span>Mensalidade</span>
     </div>
     {rows.length === 0 ? <p className="adm-empty">Nenhuma loja encontrada.</p> : <ul>
       {rows.map(store => <li key={store.id}><button type="button" className="adm-row" onClick={() => onOpen(store.id)}>
-        <span className="adm-name"><strong>{store.name}</strong><small>{store.address}</small></span>
+        <span className="adm-name"><strong>{store.name}</strong><small>{storePlace(store.address)}</small></span>
         <span className="adm-status"><StatusPill store={store} today={today} /></span>
         <span className="adm-last">{lastUse(store, now)}</span>
         <span className="adm-use"><strong>{whole(store.last30)}</strong><span className="adm-sr"> entregas em 30 dias</span><DayBars days={store.days} low={dropPercent(store) > 0} /></span>

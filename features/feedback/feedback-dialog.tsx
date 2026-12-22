@@ -45,7 +45,7 @@ export function FeedbackDialog({ dialog, restaurantId }: { dialog: RefObject<HTM
     {sent ? <>
       <h2 id="feedback-title">Mensagem enviada</h2>
       <p role="status">A RPM recebeu e vai olhar. Se precisar de mais detalhes, a gente chama no WhatsApp da loja.</p>
-      <div className="feedback-actions"><button type="button" className="feedback-send" onClick={close}>Fechar</button></div>
+      <div className="feedback-actions"><button type="button" className="feedback-send" autoFocus onClick={close}>Fechar</button></div>
     </> : <form onSubmit={submit} noValidate aria-busy={pending}>
       <h2 id="feedback-title">Relatar erro ou sugestão</h2>
       <fieldset disabled={pending}>
