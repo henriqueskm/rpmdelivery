@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mapBoard, openMapStore } from "./support/map-board";
+import { mapBoard, openMapStore, STORE } from "./support/map-board";
 import { groupBox } from "./support/orders";
 
 test.use({ timezoneId: "America/Sao_Paulo" });
@@ -281,3 +281,29 @@ for (const layout of ["map", undefined] as const)
     await page.getByRole("dialog", { name: "Central de ocorrências" }).getByRole("button", { name: "Tentar novamente" }).click();
     await expect.poll(() => calls.at(-1)?.body.p_decision).toBe("RETRY");
   });
+
+test("entrega ao lado da loja fica por cima da placa da loja, com e sem a rota em destaque", async ({ page }) => {
+  const board = mapBoard();
+  // Some 40 m away: at the zoom that shows the whole route, on the store's own sign. Its courier is there too.
+  Object.assign(board.orders.find(order => order.deliveryId === "d-103")!, { latitude: STORE.latitude + 0.0003, longitude: STORE.longitude + 0.0002 });
+  Object.assign(board.routePositions[0], STORE);
+  await openMapStore(page, { layout: "map", board });
+  const stop = page.getByRole("button", { name: "Rota R-1, pedido 103, 3ª entrega" });
+  const onTop = (over: string) => stop.evaluate((node, selector) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    const pile = document.elementsFromPoint(x + width / 2, y + height / 2);
+    const other = pile.findIndex(item => item.closest(selector));
+    return other > 0 && pile.indexOf(node) < other;
+  }, over);
+  await tab(page, "Rotas").click();
+  await expect.poll(() => onTop(".ops-map-marker-store")).toBe(true);
+  await page.getByRole("button", { name: "Ver só a rota R-1 no mapa" }).click();
+  await expect.poll(() => onTop(".ops-map-marker-store")).toBe(true);
+  await expect.poll(() => onTop(".ops-courier-pin")).toBe(true);
+  // The same map in the columns' "Acompanhar rotas".
+  await page.getByRole("button", { name: "Cozinha da Vila, abrir menu" }).click();
+  await page.getByRole("radio", { name: "Colunas" }).check();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Acompanhar rotas" }).first().click();
+  await expect.poll(() => onTop(".ops-map-marker-store")).toBe(true);
+});
