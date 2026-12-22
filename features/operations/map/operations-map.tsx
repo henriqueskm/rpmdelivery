@@ -7,6 +7,7 @@ import type { DemoOrder } from "../model";
 import { Icon } from "../ui";
 import { courierPin, orderPin, orderTone, stopPin, storeElement, type OrderPinEvents } from "./map-markers";
 import { BUILDER_COLOR, framePoints, type MapRoute } from "./map-routes";
+import { quietGreens } from "./quiet-style";
 import { routeAhead, tripSegments, type Segment, type StreetLegs } from "./street-legs";
 import type { MapView } from "./view-state";
 
@@ -25,7 +26,12 @@ type Live = { map: MapboxMap; placed: Map<string, Placed>; create: (options: Mar
 };
 export type MapEvents = OrderPinEvents & { onRoute: (id: string) => void; onBackground: () => void; onShowAll: () => void };
 
-
+/**
+ * Who stays on top where markers meet. The store goes under everything: at a distance its sign covered
+ * the deliveries around it. With one route in evidence the others step back below it, and its stops
+ * stay in sight even beside its courier.
+ */
+const LAYER = { store: 1, faded: 2, usual: 3, late: 4, courier: 5, first: 6 };
 type LinePaint = NonNullable<LineLayerSpecification["paint"]>;
 const LINES = "ops-lines";
 const MAP_LOCALE = {
@@ -75,26 +81,26 @@ function draw(live: Live, scene: Scene, events: Omit<MapEvents, "onBackground" |
       // The keyboard stays on the order it has just put in the route.
       if (focused) node.focus({ preventScroll: true });
     } else current.marker.setLngLat([at.longitude, at.latitude]);
-    current.node.style.zIndex = String(layer);
+    current.node.style.zIndex = String(faded ? LAYER.faded : layer);
     current.node.classList.toggle("is-faded", faded);
     return current.node;
   };
-  if (store) place("store", "store", store, storeElement, 3);
+  if (store) place("store", "store", store, storeElement, LAYER.store);
   for (const order of orders) {
     const position = view.filters.builder ? selected.indexOf(order.id) : -1;
     if (!order.location || (position < 0 && !view.filters.waiting)) continue;
     const tone = orderTone(order, now);
     const node = place(`order:${order.id}`, `${position}:${tone}:${order.reference}`, order.location, () => orderPin(order, now, position, events),
-      position >= 0 ? 6 : tone === "late" ? 4 : 2, !!view.routeId, { anchor: "bottom", offset: [0, -7] });
+      position >= 0 ? LAYER.first : tone === "late" ? LAYER.late : LAYER.usual, !!view.routeId, { anchor: "bottom", offset: [0, -7] });
     node.classList.toggle("is-peeked", peek.includes(order.id));
   }
   if (view.filters.routes) for (const route of routes) {
     const faded = !!view.routeId && view.routeId !== route.id;
     for (const stop of route.stops) if (stop.at) place(`stop:${route.id}:${stop.id}`, `${stop.state}:${stop.number}:${route.color}`, stop.at,
-      () => stopPin(route, stop, events.onRoute), stop.state === "failed" ? 5 : 2, faded);
+      () => stopPin(route, stop, events.onRoute), stop.state === "done" ? LAYER.usual : view.routeId ? LAYER.first : stop.state === "failed" ? LAYER.courier : LAYER.usual, faded);
     // Anchored at the center of the dot under the wheels (bottom edge, 7 px up).
     if (route.position) place(`courier:${route.id}`, `${route.courier}:${route.failed}`, route.position,
-      () => courierPin(route, events.onRoute), 5, faded, { anchor: "bottom", offset: [0, 7] });
+      () => courierPin(route, events.onRoute), LAYER.courier, faded, { anchor: "bottom", offset: [0, 7] });
   }
   for (const [id, item] of live.placed) if (!seen.has(id)) { item.marker.remove(); live.placed.delete(id); }
   if (live.styled) (live.map.getSource(LINES) as GeoJSONSource | undefined)?.setData(lineData(scene));
@@ -169,6 +175,7 @@ export function OperationsMap({ events, className, label, unavailable, padding, 
       map.touchZoomRotate.disableRotation();
       const current: Live = { map, placed: new Map(), create: options => new mapboxgl.Marker(options), styled: false, framed: false, moved: false };
       live.current = current;
+      map.on("style.load", () => quietGreens(map));
       map.on("load", () => {
         const line = { type: "line" as const, source: LINES, layout: { "line-cap": "round" as const, "line-join": "round" as const } };
         map.addSource(LINES, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
