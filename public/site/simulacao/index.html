@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Simulação do painel · RpmDelivery</title>
+<meta name="description" content="Teste o painel do RpmDelivery sem cadastro: monte uma rota no mapa, libere a retirada e acompanhe os motoboys na rua. Dados de exemplo.">
+<link rel="canonical" href="https://rpmdelivery.com.br/simulacao">
+<link rel="icon" href="/favicon.ico">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preload" href="/site/simulacao/vendor/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site/simulacao/vendor/maplibre-gl.css">
+<link rel="stylesheet" href="/site/simulacao/simulacao.css">
+</head>
+<body>
+<div id="mapa" role="region" aria-label="Mapa da simulação"></div>
+<p id="carregando" role="status">Carregando o mapa…</p>
+
+<header class="topo">
+  <div class="topo-lado">
+    <a class="marca" href="/" aria-label="Voltar ao site"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span class="marca-raio"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 10h12l-4 6h10L14 26l3-8H7l4-5H7Z" fill="currentColor"/></svg></span><span class="marca-texto">Voltar ao site</span></a>
+    <button class="primario" id="novo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Novo pedido</span></button>
+  </div>
+  <div class="filtros" role="group" aria-label="O que aparece no mapa" id="filtros"></div>
+  <div class="topo-lado fim">
+    <button id="ocorrencia" class="alerta" hidden><b aria-hidden="true">!</b><span id="ocorrencia-txt"></span></button>
+    <button id="loja" aria-expanded="false" aria-controls="menu"><span class="loja-nome">Cozinha do Bairro</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</header>
+
+<div id="menu" class="menu" hidden>
+  <strong>Simulação do painel</strong>
+  <p>A loja, os pedidos e os motoboys são de exemplo, e o tempo na rua corre mais rápido. Mexa à vontade: nada é salvo.</p>
+  <button id="recomecar">Recomeçar do zero</button>
+  <a href="/">Voltar ao site</a>
+</div>
+
+<nav class="abas" id="abas" aria-label="Abas laterais"></nav>
+<aside class="gaveta" id="gaveta" aria-label="Aba aberta" inert></aside>
+
+<div id="guia" role="status" hidden></div>
+
+<div class="base">
+  <div id="livre" class="faixa livre" role="region" aria-label="Motoboy livre" hidden></div>
+  <div id="sozinho" class="faixa azul" hidden></div>
+  <div id="liberar" class="faixa ambar" role="region" aria-label="Retirada para liberar" hidden></div>
+  <div id="barra" class="faixa" role="region" aria-label="Rota em montagem" hidden></div>
+</div>
+<div id="aviso" role="status" aria-live="polite"></div>
+<div class="zoom"><button id="tudo" title="Mostrar tudo no mapa" aria-label="Mostrar tudo no mapa"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="mais" aria-label="Aproximar">+</button><button id="menos" aria-label="Afastar">−</button></div>
+<div class="rodape"><span id="legenda"><i style="--c:#277347"></i>no prazo <i style="--c:#9b6500"></i>prazo perto <i style="--c:#d0021b"></i>vencido ou quase</span><span>Dados de exemplo · © OpenStreetMap, Overture</span></div>
+<div id="ficha" hidden></div>
+
+<script src="/site/simulacao/vendor/maplibre-gl.js"></script>
+<script src="/site/simulacao/js/cidade.js"></script>
+<script type="module" src="/site/simulacao/js/iniciar.js"></script>
+</body>
+</html>

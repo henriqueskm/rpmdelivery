@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
-import { sections, steps, storePanelHref } from "./content";
+import { sections, simulationHref, steps, storePanelHref } from "./content";
 import { ClosingSections } from "./closing-sections";
 import { ProductSections } from "./product-sections";
 import { StepGlyph } from "./site-icons";
@@ -24,6 +24,7 @@ export function LandingPage() {
       <main>
         <Hero />
         <Steps />
+        <TryIt />
         <ProductSections />
         <ClosingSections />
       </main>
@@ -44,7 +45,7 @@ function Hero() {
           </p>
           <div className="site-cta">
             <a className="site-btn site-primary" href="#contato">Quero ver na minha loja</a>
-            <Link prefetch={false} className="site-btn site-ghost" href={storePanelHref}>Entrar no painel</Link>
+            <a className="site-btn site-ghost" href={simulationHref}>Testar o painel</a>
           </div>
           <ul className="site-hero-points">
             <li>Painel no computador e no celular</li>
@@ -83,6 +84,29 @@ function Steps() {
             </li>
           ))}
         </ol>
+      </div>
+    </section>
+  );
+}
+
+/** The way into the simulation. A plain link: it is a static page of its own, always full screen. */
+function TryIt() {
+  return (
+    <section className="site-band site-try" id="simulacao">
+      <div className="site-wrap">
+        <div className="site-try-head">
+          <div>
+            <h2>Teste o painel agora, sem cadastro</h2>
+            <p className="site-lead">
+              Monte uma rota no mapa, escolha o motoboy e veja ele sair para a rua. A loja e os pedidos são de exemplo.
+            </p>
+          </div>
+          <a className="site-btn site-primary" href={simulationHref}>Abrir a simulação</a>
+        </div>
+        <a className="site-browser site-try-shot" href={simulationHref} tabIndex={-1} aria-hidden="true">
+          <span className="site-browser-bar"><i /><i /><i /></span>
+          <Image src="/site/simulacao.webp" width={2560} height={1440} unoptimized alt="" />
+        </a>
       </div>
     </section>
   );
