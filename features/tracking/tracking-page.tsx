@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import { Brand } from "@/components/brand";
 import {
-  TRACKING_STEPS, clockTime, refreshSeconds, stopsBeforeText, trackingTime, trackingView, type Tracking,
+  TRACKING_STEPS, arrivalMinutes, clockTime, refreshSeconds, stopsBeforeText, trackingTime, trackingView, type Tracking,
 } from "@/lib/tracking/view";
 import { TrackingChat } from "./tracking-chat";
 import { TrackingMap } from "./tracking-map";
@@ -46,15 +46,16 @@ function TrackingDetails({ token, tracking, offline }: { token: string; tracking
         <span className="eyebrow tracking-store">Pedido de {tracking.restaurantName}</span>
         <h1>{view.title}</h1>
         {view.step !== null && <TrackingSteps tracking={tracking} current={view.step} />}
-        <TrackingTimeLine tracking={tracking} />
+        <TrackingTimeLine tracking={tracking} offline={offline} />
         {/* The count says it shorter than the sentence: one or the other, not both. */}
         {stops ? <p className="tracking-chip">{stops}</p> : <p>{view.detail}</p>}
         {tracking.deliveryCode && <p className="tracking-code">
           <strong>Código de entrega:</strong> os 4 últimos números do seu telefone. Diga ao entregador na porta.
         </p>}
       </section>
-      {view.showMap && <TrackingMap courier={tracking.courier} courierArea={tracking.courierArea}
-        destination={tracking.destination} store={tracking.store} distanceMeters={tracking.distanceMeters} />}
+      {view.showMap && <TrackingMap courier={tracking.courier} courierArea={tracking.courierArea} courierWay={tracking.courierWay}
+        destination={tracking.destination} store={tracking.store}
+        distanceMeters={tracking.arrivedAt ? null : tracking.distanceMeters} />}
       {tracking.chat && <TrackingChat token={token} summary={tracking.chat} />}
       <TrackingMascot token={token} tracking={tracking} live={live} />
       {offline && <p className="notice error tracking-offline" role="status">Sem conexão. Tentando atualizar…</p>}
@@ -93,17 +94,24 @@ function subscribeClock(onChange: () => void) {
 }
 const readClock = () => Math.floor(Date.now() / 30_000) * 30_000;
 
-function TrackingTimeLine({ tracking }: { tracking: Tracking }) {
+function TrackingTimeLine({ tracking, offline }: { tracking: Tracking; offline: boolean }) {
   const now = useSyncExternalStore(subscribeClock, readClock, () => 0);
   const time = now ? trackingTime(tracking, now) : null;
   const left = tracking.status !== "PREPARING" && tracking.status !== "DELIVERED" ? clockTime(tracking.startedAt) : null;
-  if (!time && !left) return null;
+  // Without a connection a count of minutes would stand still.
+  const minutes = offline ? null : arrivalMinutes(tracking);
+  if (!time && !left && !minutes) return null;
   return (
     <div className="tracking-time">
-      {time && <p className={time.late ? "tracking-time-main is-late" : "tracking-time-main"}>
+      {minutes && <p className="tracking-time-main is-arrival"><span>Chega em cerca de</span> <strong>{minutes}</strong></p>}
+      {/* With the courier on the way here, the store's promise steps back. */}
+      {time && !minutes && <p className={time.late ? "tracking-time-main is-late" : "tracking-time-main"}>
         <span>{time.label}</span> <strong>{time.time}</strong>
       </p>}
-      {left && <p className="tracking-time-left">Saiu da loja às {left}</p>}
+      {(left || (time && minutes)) && <p className="tracking-time-left">
+        {time && minutes && <><span className={time.late ? "is-late" : undefined}>{time.label} {time.time}</span>{left && " · "}</>}
+        {left && <span>Saiu da loja às {left}</span>}
+      </p>}
     </div>
   );
 }

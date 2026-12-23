@@ -70,7 +70,7 @@ Migrations `20261123120000` e `20261123120100`. Grátis: não passa pela Meta.
 - **iPhone:** só funciona se o cliente adicionar a página à Tela de Início (iOS 16.4 ou mais novo). O mascote explica como fazer, e o ícone abre o mesmo pedido.
 - **Um site não fica por cima de outros apps.** Isso exige um app instalado; a notificação é o jeito de um site avisar com a página fechada.
 
-**Mapa antes da vez:** enquanto há entregas antes da dele, o cliente vê só a **região aproximada** do motoboy: um círculo de 800 m sobre a quadrícula de ~1 km onde ele está, e "a menos de 2 km de você", com a distância arredondada para cima de 500 em 500 m. O ponto exato apareceria parado na porta de outro cliente, por isso só aparece **quando é a vez dele**. Aí aparece o motoboy pequeno sobre um ponto azul, com "a 650 m de você", em passos de 50 m.
+**Mapa antes da vez:** enquanto há entregas antes da dele, o cliente vê só a **região aproximada** do motoboy: um círculo de 800 m sobre a quadrícula de ~1 km onde ele está, e "a menos de 2 km de você", com a distância arredondada para cima de 500 em 500 m. O ponto exato apareceria parado na porta de outro cliente, por isso só aparece **quando é a vez dele**. Aí aparece o motoboy pequeno sobre um ponto azul, com "a 650 m de você", em passos de 50 m. Quando a loja já tem o caminho pelas ruas guardado, a página mostra a linha até o cliente, os minutos e os km que faltam (regras em [route-paths.md](route-paths.md)).
 
 **Como funciona:**
 

@@ -91,6 +91,60 @@ select core_test.check('new NEXT sees courier and own destination',
  and (core_test.public_view('t2')->'destination'->>'latitude')::numeric=-23.55
  and (core_test.public_view('t3')->>'stopsBefore')::int=1);
 
+-- The way along the streets (migration 20270101120000): t1's door → t2's pin, kept by the panel; the courier is
+-- on its second piece, at (-23.56, -46.64). t1 has a pin only for this part.
+create function core_test.keep_way(p_from_lat numeric, p_from_lng numeric, p_path text) returns void language sql as $$
+ insert into private.route_paths(restaurant_id,from_latitude,from_longitude,to_latitude,to_longitude,seconds,meters,path)
+ values (core_test.id(101),p_from_lat,p_from_lng,-23.55,-46.63,600,4000,p_path);
+$$;
+create function core_test.courier_at(p_lat numeric, p_lng numeric) returns void language sql as $$
+ update public.courier_locations set latitude=p_lat, longitude=p_lng where route_id=core_test.s('route_w3');
+$$;
+select core_test.check('without a kept way the page has no line and asks for nothing',
+ core_test.public_view('t2')->'courierWay'='null'::jsonb);
+select set_config('core.way','noznCniv{Gg^g^o}@o}@g^g^',false);
+update public.orders set latitude=-23.57, longitude=-46.65
+ where id=(select order_id from public.deliveries where id=core_test.s('t1'));
+select core_test.keep_way(-23.57,-46.65,current_setting('core.way'));
+select core_test.check('the next customer gets only what is ahead of the courier, with what is left of the ride',
+ core_test.public_view('t2')->'courierWay'=jsonb_build_object('rest','g^g^','seconds',300,'meters',2000,'start',
+  '[{"latitude": -23.56, "longitude": -46.64}, {"latitude": -23.555, "longitude": -46.635}]'::jsonb));
+select core_test.check('nobody else gets a way',
+ core_test.public_view('t1')->'courierWay'='null'::jsonb and core_test.public_view('t3')->'courierWay'='null'::jsonb
+ and core_test.public_view('t4')->'courierWay'='null'::jsonb);
+select core_test.courier_at(-23.5695,-46.6495);
+select core_test.check('still at the other customer''s door: no way that would start there',
+ core_test.public_view('t2')->'courier'<>'null'::jsonb and core_test.public_view('t2')->'courierWay'='null'::jsonb);
+select core_test.courier_at(-23.571,-46.651);
+select core_test.check('nor from behind it, where the closest point is the door itself',
+ core_test.public_view('t2')->'courierWay'='null'::jsonb);
+select core_test.courier_at(-23.568,-46.648);
+select core_test.check('some 300 m into the ride it shows, never the door',
+ core_test.public_view('t2')->'courierWay'->'start'->0='{"latitude": -23.568, "longitude": -46.648}'::jsonb
+ and position('23.57' in (core_test.public_view('t2')->'courierWay')::text)=0);
+select core_test.courier_at(-23.56,-46.65);
+select core_test.check('on another way: no line',core_test.public_view('t2')->'courierWay'='null'::jsonb);
+select core_test.courier_at(-23.56,-46.64);
+update public.courier_locations set recorded_at=recorded_at-interval '3 minutes' where route_id=core_test.s('route_w3');
+select core_test.check('a reading some minutes old keeps the line and hides the minutes',
+ core_test.public_view('t2')->'courierWay'->'seconds'='null'::jsonb
+ and (core_test.public_view('t2')->'courierWay'->>'meters')::int=2000);
+update public.courier_locations set recorded_at=recorded_at+interval '3 minutes' where route_id=core_test.s('route_w3');
+update private.route_paths set path=left(path,length(path)-1) where restaurant_id=core_test.id(101);
+select core_test.check('a broken text gives no line and never breaks the page',
+ core_test.public_view('t2')->>'status'='NEXT' and core_test.public_view('t2')->'courierWay'='null'::jsonb);
+update private.route_paths set path=current_setting('core.way'), fetched_at=now()-interval '91 days' where restaurant_id=core_test.id(101);
+select core_test.check('a way older than 90 days is not used',core_test.public_view('t2')->'courierWay'='null'::jsonb);
+update private.route_paths set restaurant_id=core_test.id(102), fetched_at=now() where restaurant_id=core_test.id(101);
+select core_test.check('nor another store''s',core_test.public_view('t2')->'courierWay'='null'::jsonb);
+select core_test.check('the functions behind it are not reachable by anyone',
+ not has_function_privilege('anon','private.tracking_street_way(uuid,double precision,double precision,timestamptz)','EXECUTE')
+ and not has_function_privilege('authenticated','private.tracking_street_way(uuid,double precision,double precision,timestamptz)','EXECUTE')
+ and not has_function_privilege('anon','private.street_way_ahead(text,double precision,double precision,double precision,double precision)','EXECUTE'));
+delete from private.route_paths;
+update public.orders set latitude=null, longitude=null
+ where id=(select order_id from public.deliveries where id=core_test.s('t1'));
+
 -- "Cheguei" in the courier's app (migration 20261222120100).
 select core_test.check('before the arrival the page has no arrival time',
  core_test.public_view('t2')->'arrivedAt'='null'::jsonb);
@@ -147,7 +201,7 @@ select core_test.check('retried stop goes after the remaining first attempts',
 -- ---------------------------------------------------------
 select core_test.check('answer carries only the public fields',
  (select array_agg(k order by k) from jsonb_object_keys(core_test.public_view('t3')) k)
-  =array['arrivedAt','chat','courier','courierArea','deliveredAt','deliveryCode','destination','distanceMeters','issueReason','promisedAt','restaurantName','startedAt','status','stopsBefore','storeLocation']);
+  =array['arrivedAt','chat','courier','courierArea','courierWay','deliveredAt','deliveryCode','destination','distanceMeters','issueReason','promisedAt','restaurantName','startedAt','status','stopsBefore','storeLocation']);
 select core_test.check('the promise is the order time plus the promised minutes',
  (select o.promised_minutes is not null
    and (core_test.public_view('t3')->>'promisedAt')::timestamptz=o.ordered_at+make_interval(mins=>o.promised_minutes)
