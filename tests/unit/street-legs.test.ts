@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decodePolyline, encodePolyline } from "../../features/route-planning/polyline.ts";
 import type { MapRoute, MapStopState } from "../../features/operations/map/map-routes.ts";
-import { legKey, missesLeg, parseLegs, routeAhead, routeText, tripPoints, tripSegments, tripText, type StreetLegs } from "../../features/operations/map/street-legs.ts";
+import { detourPoints, legKey, missesLeg, parseDetour, parseLegs, routeAhead, routeText, tripPoints, tripSegments, tripText, type StreetLegs } from "../../features/operations/map/street-legs.ts";
 
 const p = (latitude: number, longitude: number) => ({ latitude, longitude });
 const STORE = p(-23, -46.8);
@@ -76,7 +76,49 @@ test("rota na rua: sai do motoboy, segue o que falta e conta só o que falta", (
   assert.equal(routeText({ ...riding, failed: true }, STORE, legs), null);
 });
 
-test("entrega fora da ordem não pede caminho novo: aquele trecho fica reto", () => {
+test("motoboy fora do caminho previsto: pede de onde ele está, segue as ruas e só pede de novo se sair dele", () => {
+  // The delivery is beside the store and the courier comes from the other side of town.
+  const planned = known([STORE, A, STORE]);
+  const far = route(["todo"], { position: p(-23.05, -46.85) });
+  const asked = detourPoints(far, STORE, planned);
+  assert.deepEqual(asked, [far.position, A, STORE]);
+  const legs: StreetLegs = new Map([...planned, ...parseDetour(answer(asked, 600, 6000), asked, "r-1")]);
+  const { segments, left } = routeAhead(far, STORE, legs);
+  assert.deepEqual(ends(segments), [[far.position, A, true]]);
+  assert.deepEqual([left!.seconds, left!.meters].map(Math.round), [600, 6000]);
+  assert.match(routeText(far, STORE, legs)!, /^última entrega em ~10 min \(6\u00a0km\)$/);
+  assert.deepEqual(detourPoints(far, STORE, legs), []);
+  // Riding along it: nothing to ask, and less ahead.
+  const closer = { ...far, position: p(-23.05, -46.82) };
+  assert.deepEqual(detourPoints(closer, STORE, legs), []);
+  assert.ok(routeAhead(closer, STORE, legs).left!.meters < 6000);
+  // Another turn: from the new place. The way is that courier's alone.
+  const lost = { ...far, position: p(-23.09, -46.7) };
+  assert.deepEqual(detourPoints(lost, STORE, legs), [lost.position, A, STORE]);
+  assert.deepEqual(detourPoints({ ...closer, id: "r-2" }, STORE, legs), [closer.position, A, STORE]);
+});
+
+test("caminho novo só com o previsto já conhecido, com GPS e na rua; na volta vai direto à loja", () => {
+  const planned = known([STORE, A, B, STORE]);
+  const position = p(-23.05, -46.85);
+  assert.deepEqual(detourPoints(route(["todo", "todo"], { position }), STORE, new Map()), []);
+  assert.deepEqual(detourPoints(route(["todo", "todo"]), STORE, planned), []);
+  assert.deepEqual(detourPoints(route(["todo", "todo"], { position, status: "PREPARING" }), STORE, planned), []);
+  assert.deepEqual(detourPoints(route(["done", "todo"], { position }), STORE, planned), [position, B, STORE]);
+  assert.deepEqual(detourPoints(route(["done", "done"], { position, status: "RETURNING" }), STORE, planned), [position, STORE]);
+});
+
+test("entrega fora da ordem: com GPS pede o resto da rota, que passa a seguir as ruas", () => {
+  const planned = known([STORE, A, B, C, STORE]);
+  const skipped = route(["todo", "done", "todo"], { position: STORE });
+  const asked = detourPoints(skipped, STORE, planned);
+  assert.deepEqual(asked, [STORE, A, C, STORE]);
+  const legs: StreetLegs = new Map([...planned, ...parseDetour(answer(asked), asked, "r-1")]);
+  assert.deepEqual(ends(routeAhead(skipped, STORE, legs).segments), [[STORE, C, true]]);
+  assert.deepEqual(detourPoints(skipped, STORE, legs), []);
+});
+
+test("entrega fora da ordem e sem GPS: aquele trecho fica reto", () => {
   const legs = known([STORE, A, B, C, STORE]);
   const { segments, left } = routeAhead(route(["todo", "done", "todo"]), STORE, legs);
   assert.deepEqual(ends(segments), [[STORE, A, true], [A, C, false]]);

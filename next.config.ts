@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async rewrites() {
+    // The panel simulation of the public site: a static page, apart from the app (docs/site-simulation.md).
+    return [{ source: "/simulacao", destination: "/site/simulacao/index.html" }];
+  },
   async headers() {
     return [
       {

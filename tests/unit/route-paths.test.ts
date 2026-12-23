@@ -8,9 +8,9 @@ import { withSupabase } from "./support/supabase-rpc.ts";
 
 const at = (n: number) => ({ latitude: -23 - n / 1000, longitude: -46.8 });
 const STORE = "11111111-1111-4111-8111-111111111111";
-const pathsRequest = (points: unknown, headers: Record<string, string> = { authorization: "Bearer fake.test.signature" }) =>
+const pathsRequest = (points: unknown, headers: Record<string, string> = { authorization: "Bearer fake.test.signature" }, extra: object = {}) =>
   new Request("http://localhost/api/routing/paths", { method: "POST",
-    headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ restaurantId: STORE, points }) });
+    headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ restaurantId: STORE, points, ...extra }) });
 const leg = (n: number) => ({ seconds: n, meters: n * 10, path: `p${n}` });
 
 test("pede num pedido só do primeiro ao último trecho que falta; rota enorme é cortada em 25 pontos", () => {
@@ -47,6 +47,23 @@ test("caminhos: tudo guardado não chama o Mapbox; faltando, pede só o pedaço 
     assert.deepEqual(some.legs, [leg(1), leg(50), { seconds: 0, meters: 0, path: "" }]);
     assert.deepEqual(asked, [[at(1), at(2)]]);
     assert.deepEqual(saved[0].p_paths, [{ fromLatitude: at(1).latitude, fromLongitude: -46.8, toLatitude: at(2).latitude, toLongitude: -46.8, ...leg(50) }]);
+  });
+});
+
+test("caminhos: de onde o motoboy está responde, mas aquele ponto não fica guardado", async () => {
+  const saved: { p_paths: Record<string, unknown>[] }[] = [];
+  const fetchPaths = async (points: unknown[]) => points.slice(1).map((_, i) => leg(50 + i));
+  let cached: unknown[] = [{ leg: 1, ...leg(2) }];
+  await withSupabase((name, body) => {
+    if (name === "read_route_paths") return Response.json(cached);
+    saved.push(body as never); return Response.json({ saved: 1 });
+  }, async () => {
+    const ask = async () => (await (await handleRoutePaths(pathsRequest([at(9), at(1), at(2)], undefined, { fromCourier: true }), { fetchPaths })).json()).legs;
+    assert.deepEqual(await ask(), [leg(50), leg(2)]);
+    assert.equal(saved.length, 0);
+    cached = [];
+    assert.deepEqual(await ask(), [leg(50), leg(51)]);
+    assert.deepEqual(saved.map(call => call.p_paths.map(path => path.fromLatitude)), [[at(1).latitude]]);
   });
 });
 

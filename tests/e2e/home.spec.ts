@@ -45,7 +45,7 @@ test("smoke: a página inicial carrega sem erros críticos básicos", async ({
 
 test("site: o painel da loja leva ao login de quem não entrou", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Entrar no painel" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Painel da loja" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Bom ter você aqui.", level: 1, exact: true })).toBeVisible();
 });

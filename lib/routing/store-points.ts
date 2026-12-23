@@ -18,6 +18,7 @@ const isPoint = (value: unknown): value is RoutePoint => {
 
 /**
  * Body { restaurantId, points } (2 to [maxPoints]) from a signed-in member, or the refusal to answer.
+ * [fromCourier]: the first point is where a courier is now, not a place of the store.
  * The database client carries the member's own login: the RPCs check the store.
  */
 export async function readStorePoints(request: Request, maxPoints: number, unavailable: string) {
@@ -27,7 +28,7 @@ export async function readStorePoints(request: Request, maxPoints: number, unava
     return reply({ message: "Formato inválido." }, 415);
   if (Number(request.headers.get("content-length")) > MAX_BODY) return reply({ message: "Requisição muito longa." }, 413);
 
-  let restaurantId: string, points: RoutePoint[];
+  let restaurantId: string, points: RoutePoint[], fromCourier: boolean;
   try {
     const text = await request.text();
     if (text.length > MAX_BODY) return reply({ message: "Requisição muito longa." }, 413);
@@ -36,6 +37,7 @@ export async function readStorePoints(request: Request, maxPoints: number, unava
     if (!Array.isArray(body.points) || body.points.length < 2 || body.points.length > maxPoints || !body.points.every(isPoint))
       throw new Error();
     restaurantId = body.restaurantId;
+    fromCourier = body.fromCourier === true;
     points = body.points.map(p => ({ latitude: p.latitude, longitude: p.longitude }));
   } catch {
     return reply({ message: "Pontos inválidos." }, 400);
@@ -50,7 +52,7 @@ export async function readStorePoints(request: Request, maxPoints: number, unava
     global: { headers: { Authorization: `Bearer ${token}` },
       fetch: (target, init) => fetch(target, { ...init, signal: AbortSignal.timeout(8000) }) },
   });
-  return { restaurantId, points, client };
+  return { restaurantId, points, fromCourier, client };
 }
 
 /** The answer to a store RPC that failed. */
