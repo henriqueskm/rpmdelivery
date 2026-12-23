@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "test-results/**",
     // The packaged printer program (npm run print:build) is generated.
     "tools/print-capture/dist/**",
+    // Third-party library served as it came.
+    "public/site/simulacao/vendor/**",
   ]),
 ]);
 

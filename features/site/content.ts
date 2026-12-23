@@ -12,6 +12,8 @@ export const contact = {
 };
 
 export const storePanelHref = "/dashboard";
+/** The panel with example data, full screen (public/site/simulacao). */
+export const simulationHref = "/simulacao";
 export const courierLoginHref = "/login?perfil=motoboy";
 export const courierAppHref = "https://github.com/henriqueskm/rpmdelivery/releases/latest/download/RpmDelivery-Motoboy.apk";
 
