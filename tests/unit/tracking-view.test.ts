@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  clockTime, distanceText, parseTracking, refreshSeconds, stopsBeforeText, trackingTime, trackingView,
+  arrivalMinutes, clockTime, distanceText, parseTracking, refreshSeconds, stopsBeforeText, trackingTime, trackingView, wayText,
 } from "../../lib/tracking/view.ts";
+import { encodePolyline } from "../../features/route-planning/polyline.ts";
 import {
   MAX_GLIDE_METERS, distanceMeters, glideMs, pointAlong, pointsBounds, publicMapToken,
 } from "../../lib/tracking/motion.ts";
@@ -26,7 +27,7 @@ test("área aproximada e distância só passam quando bem formadas", () => {
 });
 
 test("resposta do get_tracking é validada antes de virar tela", () => {
-  assert.deepEqual(parseTracking(base), { ...base, stopsBefore: 2, promisedAt: null, arrivedAt: null, deliveryCode: false, store: null, chat: null });
+  assert.deepEqual(parseTracking(base), { ...base, courierWay: null, stopsBefore: 2, promisedAt: null, arrivedAt: null, deliveryCode: false, store: null, chat: null });
   // The arrival counts only on the customer's turn.
   assert.equal(parseTracking({ ...base, status: "NEXT", arrivedAt: "2026-11-13T22:55:00Z" })?.arrivedAt, "2026-11-13T22:55:00Z");
   assert.equal(parseTracking({ ...base, arrivedAt: "2026-11-13T22:55:00Z" })?.arrivedAt, null);
@@ -48,6 +49,34 @@ test("resposta do get_tracking é validada antes de virar tela", () => {
     courier: { latitude: -23.5, longitude: -46.6, recordedAt: "2026-11-13T22:50:00Z" } });
   assert.deepEqual(next?.courier, { latitude: -23.5, longitude: -46.6, recordedAt: "2026-11-13T22:50:00Z" });
   assert.equal(parseTracking({ ...base, courier: { latitude: 1, longitude: 2 } })?.courier, null);
+});
+
+test("caminho pelas ruas: do entregador até o cliente, só na vez dele, com minutos e km", () => {
+  const p = (latitude: number, longitude: number) => ({ latitude, longitude });
+  const corners = [p(-23.56, -46.64), p(-23.555, -46.64), p(-23.555, -46.632)];
+  // As the server sends it: the closest point, the next corner and the text after that corner.
+  const rest = encodePolyline(corners).slice(encodePolyline(corners.slice(0, 1)).length);
+  const way = { start: [p(-23.562, -46.64), corners[0]], rest, seconds: 301, meters: 1812 };
+  const next = { ...base, status: "NEXT", courier: { ...p(-23.5621, -46.6401), recordedAt: "2026-11-13T22:50:00Z" },
+    destination: p(-23.5549, -46.6319), courierWay: way };
+  const parsed = parseTracking(next)!;
+  assert.deepEqual(parsed.courierWay, { line: [p(-23.5621, -46.6401), p(-23.562, -46.64), ...corners, p(-23.5549, -46.6319)],
+    seconds: 301, meters: 1812 });
+  assert.equal(arrivalMinutes(parsed), "6 min");
+  assert.equal(wayText(parsed.courierWay!), "a 1,8 km pelas ruas");
+  assert.equal(wayText({ line: [], meters: 12, seconds: 3 }), "a 50 m pelas ruas");
+  // The last corner before the door: nothing after it.
+  assert.equal(parseTracking({ ...next, courierWay: { ...way, rest: "", seconds: 0 } })?.courierWay?.line.length, 4);
+  assert.equal(arrivalMinutes(parseTracking({ ...next, courierWay: { ...way, seconds: 0 } })!), "1 min");
+  // An old reading keeps the line and says no minutes; at the door there is nothing left to count.
+  const old = parseTracking({ ...next, courierWay: { ...way, seconds: null } })!;
+  assert.deepEqual([old.courierWay?.line.length, arrivalMinutes(old)], [6, null]);
+  assert.equal(arrivalMinutes(parseTracking({ ...next, arrivedAt: "2026-11-13T22:55:00Z" })!), null);
+  for (const bad of [null, "x", { ...way, start: [way.start[0]] }, { ...way, start: [p(91, 0), corners[0]] }, { ...way, rest: 5 },
+    { ...way, meters: -1 }]) assert.equal(parseTracking({ ...next, courierWay: bad })?.courierWay, null);
+  // Never before the turn, nor without the courier's own point.
+  assert.equal(parseTracking({ ...next, status: "ON_ROUTE" })?.courierWay, null);
+  assert.equal(parseTracking({ ...next, courier: null })?.courierWay, null);
 });
 
 test("cada status tem título, etapa e mapa quando é o próximo ou já há área do entregador", () => {

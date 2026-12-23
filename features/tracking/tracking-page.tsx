@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import { Brand } from "@/components/brand";
 import {
-  TRACKING_STEPS, clockTime, refreshSeconds, stopsBeforeText, trackingTime, trackingView, type Tracking,
+  TRACKING_STEPS, arrivalMinutes, clockTime, refreshSeconds, stopsBeforeText, trackingTime, trackingView, type Tracking,
 } from "@/lib/tracking/view";
 import { TrackingChat } from "./tracking-chat";
 import { TrackingMap } from "./tracking-map";
@@ -53,7 +53,7 @@ function TrackingDetails({ token, tracking, offline }: { token: string; tracking
           <strong>Código de entrega:</strong> os 4 últimos números do seu telefone. Diga ao entregador na porta.
         </p>}
       </section>
-      {view.showMap && <TrackingMap courier={tracking.courier} courierArea={tracking.courierArea}
+      {view.showMap && <TrackingMap courier={tracking.courier} courierArea={tracking.courierArea} courierWay={tracking.courierWay}
         destination={tracking.destination} store={tracking.store} distanceMeters={tracking.distanceMeters} />}
       {tracking.chat && <TrackingChat token={token} summary={tracking.chat} />}
       <TrackingMascot token={token} tracking={tracking} live={live} />
@@ -97,12 +97,16 @@ function TrackingTimeLine({ tracking }: { tracking: Tracking }) {
   const now = useSyncExternalStore(subscribeClock, readClock, () => 0);
   const time = now ? trackingTime(tracking, now) : null;
   const left = tracking.status !== "PREPARING" && tracking.status !== "DELIVERED" ? clockTime(tracking.startedAt) : null;
-  if (!time && !left) return null;
+  const minutes = arrivalMinutes(tracking);
+  if (!time && !left && !minutes) return null;
   return (
     <div className="tracking-time">
-      {time && <p className={time.late ? "tracking-time-main is-late" : "tracking-time-main"}>
-        <span>{time.label}</span> <strong>{time.time}</strong>
-      </p>}
+      {minutes && <p className="tracking-time-main is-arrival"><span>Chega em cerca de</span> <strong>{minutes}</strong></p>}
+      {/* With the courier on the way here, the store's promise steps back. */}
+      {time && (minutes ? <p className="tracking-time-left">{time.label} {time.time}</p>
+        : <p className={time.late ? "tracking-time-main is-late" : "tracking-time-main"}>
+          <span>{time.label}</span> <strong>{time.time}</strong>
+        </p>)}
       {left && <p className="tracking-time-left">Saiu da loja às {left}</p>}
     </div>
   );

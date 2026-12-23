@@ -1,5 +1,6 @@
 // What the customer's tracking page shows for each answer of get_tracking.
 // Pure: the page component only renders this.
+import { decodePolyline, encodePolyline } from "../../features/route-planning/polyline.ts";
 import { parseChatSummary, type TrackingChatSummary } from "./chat.ts";
 
 export type TrackingStatus =
@@ -11,6 +12,15 @@ export type TrackingPoint = { latitude: number; longitude: number };
 /** Before the customer's turn: the ~1 km cell the courier is in, never the point itself. */
 export type CourierArea = TrackingPoint & { radiusMeters: number; recordedAt: string };
 
+/** The way along the streets still ahead of the courier, from the ones the store's panel already keeps. */
+export type CourierWay = {
+  /** From the courier to this customer's pin. */
+  line: TrackingPoint[];
+  meters: number;
+  /** The ride left; null when the courier's last reading is too old to count from. */
+  seconds: number | null;
+};
+
 export type Tracking = {
   status: TrackingStatus;
   restaurantName: string;
@@ -19,6 +29,8 @@ export type Tracking = {
   /** Exact position, only when this order is next. */
   courier: (TrackingPoint & { recordedAt: string }) | null;
   courierArea: CourierArea | null;
+  /** Only with [courier]; null when no kept way leads from where they are. */
+  courierWay: CourierWay | null;
   /** Courier to this customer's pin: rounded up to 500 m before the turn, to 50 m on it. */
   distanceMeters: number | null;
   destination: TrackingPoint | null;
@@ -57,14 +69,36 @@ function text(value: unknown) {
   return typeof value === "string" && value ? value : null;
 }
 
+/**
+ * The server cuts the kept way at the courier: `start` is the closest point and the next corner, `rest` the
+ * encoded text from that corner on (each pair is relative to the one before it).
+ */
+function courierWay(value: unknown, courier: TrackingPoint | null, destination: TrackingPoint | null): CourierWay | null {
+  const item = record(value);
+  if (!item || !courier || !destination || !Array.isArray(item.start) || typeof item.rest !== "string") return null;
+  const start = item.start.map(point);
+  const [nearest, corner] = start;
+  if (start.length !== 2 || !nearest || !corner) return null;
+  const { meters, seconds } = item;
+  const amount = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
+  if (!amount(meters)) return null;
+  const ahead = decodePolyline(encodePolyline([corner]) + item.rest);
+  if (!ahead.every(point)) return null;
+  // The streets start at the curb: the line still touches the courier and the customer's pin.
+  const line = [courier, nearest, ...ahead, destination].map(({ latitude, longitude }) => ({ latitude, longitude }));
+  return { line, meters, seconds: amount(seconds) ? seconds : null };
+}
+
 /** Narrows the RPC answer; anything unexpected becomes null (shown as an error). */
 export function parseTracking(value: unknown): Tracking | null {
   const item = record(value);
   if (!item || !STATUSES.includes(item.status as TrackingStatus)) return null;
   const restaurantName = text(item.restaurantName);
   if (!restaurantName) return null;
-  const courier = point(item.courier);
+  const position = point(item.courier);
   const recordedAt = text(record(item.courier)?.recordedAt);
+  const courier = position && recordedAt ? { ...position, recordedAt } : null;
+  const destination = point(item.destination);
   const area = point(item.courierArea);
   const areaAt = text(record(item.courierArea)?.recordedAt);
   const radius = record(item.courierArea)?.radiusMeters;
@@ -75,11 +109,12 @@ export function parseTracking(value: unknown): Tracking | null {
     restaurantName,
     issueReason: text(item.issueReason),
     stopsBefore: typeof stops === "number" && Number.isInteger(stops) && stops >= 0 ? stops : null,
-    courier: courier && recordedAt ? { ...courier, recordedAt } : null,
+    courier,
     courierArea: area && areaAt && typeof radius === "number" && radius > 0 && radius <= 5_000
       ? { ...area, radiusMeters: radius, recordedAt: areaAt } : null,
+    courierWay: item.status === "NEXT" ? courierWay(item.courierWay, courier, destination) : null,
     distanceMeters: typeof distance === "number" && Number.isFinite(distance) && distance >= 0 ? Math.round(distance) : null,
-    destination: point(item.destination),
+    destination,
     store: point(item.storeLocation),
     startedAt: text(item.startedAt),
     deliveredAt: text(item.deliveredAt),
@@ -109,13 +144,20 @@ const ISSUE_DETAIL: Record<string, string> = {
   OTHER: "O entregador teve um imprevisto nesta entrega.",
 };
 
+const distanceAmount = (meters: number) => meters >= 1000
+  ? `${(meters / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`
+  : `${meters} m`;
+
 /** "a menos de 2 km de você" before the turn (the server already rounded up), "a 650 m de você" on it. */
 export function distanceText(meters: number | null, approximate: boolean) {
   if (meters === null) return null;
-  const amount = meters >= 1000
-    ? `${(meters / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`
-    : `${meters} m`;
+  const amount = distanceAmount(meters);
   return approximate ? `a menos de ${amount} de você` : `a ${amount} de você`;
+}
+
+/** "a 1,8 km pelas ruas": the kept way measures better than the straight line when there is one. */
+export function wayText(way: CourierWay) {
+  return `a ${distanceAmount(Math.max(50, Math.round(way.meters / 50) * 50))} pelas ruas`;
 }
 
 export function stopsBeforeText(stops: number | null) {
@@ -185,6 +227,12 @@ export function trackingTime(tracking: Tracking, now: number, timeZone?: string)
   if (!time) return null;
   const late = new Date(tracking.promisedAt!).getTime() < now;
   return late ? { label: "Passou da previsão de", time, late } : { label: "Previsão de entrega até", time, late };
+}
+
+/** "6 min" until the courier gets here, on the customer's turn; null at the door or with nothing sure to say. */
+export function arrivalMinutes(tracking: Tracking) {
+  if (tracking.status !== "NEXT" || tracking.arrivedAt || !tracking.courierWay || tracking.courierWay.seconds === null) return null;
+  return `${Math.max(1, Math.ceil(tracking.courierWay.seconds / 60))} min`;
 }
 
 /** Seconds until the next refresh, or null when nothing else will change. */

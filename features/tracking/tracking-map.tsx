@@ -3,13 +3,16 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import type { Map as MapboxMap, Marker } from "mapbox-gl";
 import { useEffect, useRef, useState } from "react";
 import { REFRAME_AFTER_MS, glideMs, pointAlong, pointsBounds, publicMapToken } from "@/lib/tracking/motion";
-import { clockTime, distanceText, refreshSeconds, type CourierArea, type Tracking, type TrackingPoint } from "@/lib/tracking/view";
+import { clockTime, distanceText, refreshSeconds, wayText, type CourierArea, type Tracking, type TrackingPoint } from "@/lib/tracking/view";
 import { courierMarkerElement } from "@/lib/maps/courier-marker";
+import { drawWay } from "./courier-way";
 
-type Points = Pick<Tracking, "courier" | "courierArea" | "destination" | "store">;
+type Points = Pick<Tracking, "courier" | "courierArea" | "courierWay" | "destination" | "store">;
 
 type Live = {
   map: MapboxMap;
+  /** Layers (the area, the way) can go in; markers never wait for it. */
+  loaded: boolean;
   courier: Marker;
   /** Before the turn: the rider in the middle of the area, without the exact-position dot. */
   areaRider: Marker;
@@ -17,6 +20,8 @@ type Live = {
   store: Marker;
   /** Where the courier marker is drawn right now (mid-glide included). */
   shown: TrackingPoint | null;
+  /** The line for the last reading. While the marker glides there, the map still draws the one before. */
+  way: TrackingPoint[] | null;
   frame: number;
   /** The customer is panning or zooming: don't reframe under their finger. */
   userMoved: boolean;
@@ -69,10 +74,10 @@ function areaCorners(area: CourierArea | null): TrackingPoint[] {
   ];
 }
 
-function drawArea({ map }: Live, area: CourierArea | null) {
+function drawArea({ map, loaded }: Live, area: CourierArea | null) {
   const source = map.getSource(AREA_SOURCE) as { setData(data: unknown): void } | undefined;
   if (source) { source.setData(areaShape(area)); return; }
-  if (!map.isStyleLoaded()) return; // The load handler draws it.
+  if (!loaded) return; // The load handler draws it.
   map.addSource(AREA_SOURCE, { type: "geojson", data: areaShape(area) });
   map.addLayer({ id: "courier-area-fill", type: "fill", source: AREA_SOURCE,
     paint: { "fill-color": "#234f8c", "fill-opacity": 0.14 } });
@@ -118,7 +123,7 @@ function prefersReducedMotion() {
 }
 
 /** Moves the markers to the latest reading, gliding the courier, and keeps both in view. */
-function sync(live: Live, { courier, courierArea, destination, store }: Points) {
+function sync(live: Live, { courier, courierArea, courierWay, destination, store }: Points) {
   const { map } = live;
   if (destination) live.destination.setLngLat(lngLat(destination)).addTo(map);
   else live.destination.remove();
@@ -130,7 +135,10 @@ function sync(live: Live, { courier, courierArea, destination, store }: Points) 
   else live.areaRider.remove();
 
   cancelAnimationFrame(live.frame);
+  const before = live.way;
+  live.way = courierWay?.line ?? null;
   if (!courier) {
+    if (live.loaded) drawWay(map, null);
     live.courier.remove();
     live.shown = null;
   } else {
@@ -140,24 +148,28 @@ function sync(live: Live, { courier, courierArea, destination, store }: Points) 
       live.shown = { latitude: courier.latitude, longitude: courier.longitude };
       // A marker needs a position before it joins the map.
       live.courier.setLngLat(lngLat(live.shown)).addTo(map);
+      if (live.loaded) drawWay(map, live.way);
     } else {
+      // The piece being ridden goes away when the marker is through with it.
+      if (live.loaded) drawWay(map, live.way && (before ?? live.way));
       const started = performance.now();
       const step = (now: number) => {
         live.shown = pointAlong(from, courier, (now - started) / duration);
         live.courier.setLngLat(lngLat(live.shown));
         if (now - started < duration) live.frame = requestAnimationFrame(step);
+        else if (live.loaded) drawWay(map, live.way);
       };
       live.frame = requestAnimationFrame(step);
     }
   }
 
-  if (!live.userMoved) reframe(live, { courier, courierArea, destination, store }, true);
+  if (!live.userMoved) reframe(live, { courier, courierArea, courierWay, destination, store }, true);
 }
 
-/** On the street: the courier (or its area) and the customer. Before that: the store and the customer. */
-function framedPoints({ courier, courierArea, destination, store }: Points): TrackingPoint[] {
+/** On the street: the courier (or its area), the way and the customer. Before that: the store and the customer. */
+function framedPoints({ courier, courierArea, courierWay, destination, store }: Points): TrackingPoint[] {
   const ends = courier || courierArea ? [courier, ...areaCorners(courierArea)] : [store];
-  return [...ends, destination].filter((point): point is NonNullable<typeof point> => Boolean(point));
+  return [...ends, ...(courierWay?.line ?? []), destination].filter((point): point is NonNullable<typeof point> => Boolean(point));
 }
 
 /** Fits the courier (or its area, or the store) and the customer's address; `onlyIfHidden` skips it while all are on screen. */
@@ -169,11 +181,11 @@ function reframe({ map }: Live, points: Points, onlyIfHidden: boolean) {
   if (bounds) map.fitBounds(bounds, { ...FIT, duration: prefersReducedMotion() ? 0 : 800 });
 }
 
-export function TrackingMap({ courier, courierArea, destination, store, distanceMeters }: Points & { distanceMeters: number | null }) {
+export function TrackingMap({ courier, courierArea, courierWay, destination, store, distanceMeters }: Points & { distanceMeters: number | null }) {
   const token = publicMapToken(process.env.NEXT_PUBLIC_MAPBOX_MAP_TOKEN);
   const container = useRef<HTMLDivElement>(null);
   const live = useRef<Live | null>(null);
-  const latest = useRef<Points>({ courier, courierArea, destination, store });
+  const latest = useRef<Points>({ courier, courierArea, courierWay, destination, store });
   const [failed, setFailed] = useState(!token);
   const alt = courier && destination ? "Mapa com o entregador e o seu endereço"
     : courier ? "Mapa com a posição do entregador"
@@ -211,8 +223,11 @@ export function TrackingMap({ courier, courierArea, destination, store, distance
       let loaded = false;
       map.on("load", () => {
         loaded = true;
-        // The area is a map layer: it needs the style, unlike the markers.
-        if (created) drawArea(created, latest.current.courierArea);
+        // The area and the way are map layers: they need the style, unlike the markers.
+        if (!created) return;
+        created.loaded = true;
+        drawArea(created, latest.current.courierArea);
+        drawWay(map, created.way);
       });
       // After the first load a missing tile is transient; before it, the map never shows.
       map.on("error", () => { if (!loaded) setFailed(true); });
@@ -234,12 +249,14 @@ export function TrackingMap({ courier, courierArea, destination, store, distance
       });
       created = {
         map,
+        loaded,
         // Anchored at the center of the dot under the wheels (its bottom edge, 7 px up).
         courier: new mapboxgl.Marker({ element: markerElement("courier"), anchor: "bottom", offset: [0, 7] }),
         areaRider: new mapboxgl.Marker({ element: markerElement("area") }),
         destination: new mapboxgl.Marker({ element: markerElement("destination") }),
         store: new mapboxgl.Marker({ element: markerElement("store") }),
         shown: null,
+        way: null,
         frame: 0,
         userMoved: false,
         reframeTimer: 0,
@@ -259,12 +276,12 @@ export function TrackingMap({ courier, courierArea, destination, store, distance
   }, [token]);
 
   useEffect(() => {
-    latest.current = { courier, courierArea, destination, store };
+    latest.current = { courier, courierArea, courierWay, destination, store };
     if (live.current) sync(live.current, latest.current);
-  }, [courier, courierArea, destination, store]);
+  }, [courier, courierArea, courierWay, destination, store]);
 
   const time = clockTime(courier?.recordedAt ?? courierArea?.recordedAt ?? null);
-  const distance = distanceText(distanceMeters, !courier);
+  const distance = courierWay ? wayText(courierWay) : distanceText(distanceMeters, !courier);
   return (
     <figure className="tracking-map">
       {failed

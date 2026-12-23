@@ -31,9 +31,21 @@ Se o Mapbox falhar, a linha fica reta e o painel tenta de novo a cada 5 min, at�
 
 **Ordem de publicação:** o site pode ir ao ar antes da migration. Sem as funções no banco, a rota do servidor responde 503 e o painel continua com as linhas retas, como antes. O servidor usa o `MAPBOX_ACCESS_TOKEN` que já existe.
 
+## No acompanhamento do cliente
+
+Pedido do dono em 2026-12-23: aproveitar na página do cliente (`/acompanhar`) o caminho, os minutos e os km que o painel já guardou.
+
+- **O que ele vê, na vez dele:** a linha azul do motoboy até o endereço dele, "Chega em cerca de 6 min" (a previsão da loja passa para baixo, menor) e "a 1,8 km pelas ruas".
+- **Custo: nenhuma consulta nova de rota.** A página nunca pede rota ao Mapbox: `get_tracking` só lê `private.route_paths`. Sem caminho guardado, ou com o motoboy a mais de 200 m dele, a página fica como antes, sem linha.
+- **O endereço dos outros clientes não sai do servidor.** O caminho guardado começa na loja ou na porta de outro cliente, então o banco corta e só manda o pedaço do motoboy até este cliente. Se o caminho começa na porta de outro cliente, só aparece depois que o motoboy andou 150 m dele. Antes da vez continua só a região aproximada, sem linha e sem minutos.
+- **Posição com mais de 2 min:** a linha fica e os minutos somem, porque a conta já não vale.
+
+Migration `20270101120000_tracking_street_way.sql` (só funções). O site pode ir ao ar antes ou depois dela: sem o campo `courierWay` a página fica como antes.
+
 ## Código e testes
 
 - `lib/routing/paths-handler.ts` e `services/routing/mapbox-directions.ts`: servidor.
 - `features/operations/map/street-legs.ts`: regras puras (linha, corte no motoboy, contas). `use-street-legs.ts`: quando pedir.
+- `private.street_way_ahead` e `private.tracking_street_way` (corte no servidor), `lib/tracking/view.ts` e `features/tracking/courier-way.ts`: página do cliente.
 - `features/operations/courier-return.ts`: previsão de volta.
 - `tests/unit/street-legs.test.ts`, `tests/unit/courier-return.test.ts`, `tests/unit/route-paths.test.ts`, `tests/sql/delivery-core/route-paths-contracts.sql` e `tests/e2e/map-layout.spec.ts`.

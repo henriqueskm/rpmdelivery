@@ -141,6 +141,7 @@ O cliente abre `/acompanhar/<tracking_token>` sem login. O token (UUID aleatóri
 | `restaurantName` | Nome da loja |
 | `stopsBefore` | Paradas antes desta, na mesma ordem de execução da rota (primeiras tentativas, depois novas tentativas). Só com a entrega em rota |
 | `courier` | Último ponto de GPS dos últimos 10 minutos, **só quando a entrega é NEXT** |
+| `courierWay` | Caminho pelas ruas do motoboy até este cliente (`start`, `rest`), `seconds` e `meters` que faltam, **só junto com `courier`** e só se a loja já tem o caminho guardado. Cortado no banco: ver [route-paths.md](route-paths.md) |
 | `destination` | Coordenadas do próprio pedido, só quando NEXT e se houver geocodificação |
 | `issueReason` | Motivo da falha (sem o relato do motoboy), só em ATTEMPT_FAILED |
 | `startedAt`, `deliveredAt` | Saída para entrega e conclusão |

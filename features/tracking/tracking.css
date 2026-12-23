@@ -107,6 +107,7 @@
 /* The promise, large: what the customer most wants to know. */
 .tracking-time { margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .tracking-card .tracking-time-main { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; color: inherit; line-height: 1.2; }
+.tracking-time-main.is-arrival { flex-basis: 100%; }
 .tracking-time-main span { font-size: 13px; color: var(--muted); }
 .tracking-time-main strong { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
 .tracking-time-main.is-late strong { color: #942b1a; }

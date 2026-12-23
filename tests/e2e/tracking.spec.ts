@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { encodePolyline } from "../../features/route-planning/polyline";
 
 const token = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 const started = "2026-11-13T22:40:00Z";
@@ -211,6 +212,51 @@ test("antes da vez o mapa mostra só a região do entregador; na vez, o ponto ex
   // The rider is small: the street under it stays readable.
   const rider = (await exact.locator(".tracking-marker-courier .courier-marker-rider").boundingBox())!;
   expect(rider.width).toBeLessThanOrEqual(44);
+  expect(errors).toEqual([]);
+});
+
+test("na vez do cliente, o caminho pelas ruas com os minutos e os km; fora do caminho, tudo volta como era", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.clock.install({ time: new Date("2026-11-13T22:52:05Z") });
+  // Around the block: down the first street, then along the second one.
+  const corners = [{ latitude: -23.556, longitude: -46.633 }, { latitude: -23.556, longitude: -46.6399 }];
+  const courierWay = { start: [{ latitude: -23.551, longitude: -46.633 }, corners[0]],
+    rest: encodePolyline(corners).slice(encodePolyline(corners.slice(0, 1)).length), seconds: 340, meters: 1260 };
+  const next = { ...states.next, distanceMeters: 900, promisedAt: "2026-11-13T23:10:00Z" };
+  const mock = await mockTracking(page, { body: { ...next, courierWay } });
+  await page.goto(`/acompanhar/${token}`);
+  const map = page.getByRole("region", { name: "Mapa com o entregador e o seu endereço" });
+  await expect(map.locator(".tracking-marker-courier")).toBeVisible();
+  await expect(page.locator(".tracking-time-main")).toHaveText("Chega em cerca de 6 min");
+  await expect(page.getByText(/^Previsão de entrega até \d{2}:\d{2}$/)).toBeVisible();
+  await expect(page.getByText(/às \d{2}:\d{2} · a 1,3 km pelas ruas$/)).toBeVisible();
+
+  // The markers have blue of their own: without them, only the line is blue on the plain test map.
+  await page.addStyleTag({ content: ".mapboxgl-marker { visibility: hidden !important; }" });
+  const blueDots = async () => {
+    const data = (await map.locator("canvas").screenshot()).toString("base64");
+    return page.evaluate(async source => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${source}`)).blob());
+      const canvas = document.createElement("canvas").getContext("2d")!;
+      Object.assign(canvas.canvas, { width: image.width, height: image.height });
+      canvas.drawImage(image, 0, 0);
+      const { data: dots } = canvas.getImageData(0, 0, image.width, image.height);
+      let blue = 0;
+      for (let i = 0; i < dots.length; i += 4) if (Math.abs(dots[i] - 35) < 12 && Math.abs(dots[i + 1] - 79) < 12 && Math.abs(dots[i + 2] - 140) < 12) blue++;
+      return blue;
+    }, data);
+  };
+  await page.clock.runFor(1_000);
+  await expect.poll(blueDots).toBeGreaterThan(300);
+
+  mock.set({ body: { ...next, courierWay: null } });
+  await page.clock.runFor(15_000);
+  await expect(page.locator(".tracking-time-main")).toHaveText(/^Previsão de entrega até/);
+  await expect(page.getByText(/às \d{2}:\d{2} · a 900 m de você$/)).toBeVisible();
+  await page.clock.runFor(1_000);
+  await expect.poll(blueDots).toBe(0);
+  expect(mock.styleLoads()).toBe(1);
+  expect(mock.mapRequests.some(request => request.url.includes("/directions"))).toBe(false);
   expect(errors).toEqual([]);
 });
 
