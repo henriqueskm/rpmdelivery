@@ -282,6 +282,31 @@ for (const layout of ["map", undefined] as const)
     await expect.poll(() => calls.at(-1)?.body.p_decision).toBe("RETRY");
   });
 
+test("motoboy longe do caminho previsto: o painel pede o caminho de onde ele está, uma vez", async ({ page }) => {
+  const board = mapBoard();
+  // The delivery is beside the store, and the courier starts from the other side of town.
+  board.routes = [{ ...board.routes[1], deliveryIds: ["d-105"] }];
+  Object.assign(board.orders.find(order => order.deliveryId === "d-105")!, { latitude: STORE.latitude + 0.0003, longitude: STORE.longitude + 0.0002, deliveryStatus: "NEXT" });
+  const start = { latitude: STORE.latitude - 0.02, longitude: STORE.longitude - 0.04 };
+  board.routePositions = [{ ...board.routePositions[1], ...start }];
+  const { trips } = await openMapStore(page, { layout: "map", board });
+  await tab(page, "Rotas").click();
+  await expect(page.locator("#ops-route-r-2")).toContainText("última entrega em ~2 min (600 m)");
+  expect(trips.map(trip => trip.length)).toEqual([3, 3]);
+  expect(trips[1][0]).toEqual(start);
+  // Along the new way: a little less to ride, and nothing new is asked.
+  const refresh = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  board.routePositions = [{ ...board.routePositions[0], longitude: start.longitude + 0.02 }];
+  await refresh();
+  await expect(page.locator("#ops-route-r-2")).toContainText(/última entrega em ~1 min \([34]\d0\sm\)/);
+  // Off it again so soon: the line waits, straight, before another paid question.
+  board.routePositions = [{ ...board.routePositions[0], latitude: start.latitude - 0.03 }];
+  await refresh();
+  await expect(page.locator("#ops-route-r-2")).not.toContainText("última entrega");
+  await page.waitForTimeout(1_000);
+  expect(trips).toHaveLength(2);
+});
+
 test("entrega ao lado da loja fica por cima da placa da loja, com e sem a rota em destaque", async ({ page }) => {
   const board = mapBoard();
   // Some 40 m away: at the zoom that shows the whole route, on the store's own sign. Its courier is there too.
