@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { courierReturns, couriersInOrder, courierTask, nextBack, returnText } from "../../features/operations/courier-return.ts";
+import { courierReturns, couriersInOrder, courierTask, freeTimeText, nextBack, returnText } from "../../features/operations/courier-return.ts";
 import { mapRoutes } from "../../features/operations/map/map-routes.ts";
 import { legKey, returnSeconds, type StreetLeg, type StreetLegs } from "../../features/operations/map/street-legs.ts";
 import type { DemoState } from "../../features/operations/model.ts";
@@ -51,6 +51,11 @@ test("sem GPS, com ocorrência, na loja ou sem o caminho das ruas não há previ
   assert.equal(returnText(null), "sem previsão");
   assert.equal(returnText(50), "chegando");
   assert.equal(returnText(700), "volta em ~12 min");
+});
+
+test("tempo livre: minutos até uma hora, depois horas e, passado um dia, dias", () => {
+  const texts = [0, 59, 60, 90, 120, 1439, 1440, 1470, 1560, 4380].map(freeTimeText);
+  assert.deepEqual(texts, ["0 min", "59 min", "1 h", "1 h 30 min", "2 h", "23 h 59 min", "1 d", "1 d", "1 d 2 h", "3 d 1 h"]);
 });
 
 test("quem volta antes fica em cima, logo depois da fila; a Montagem avisa só quando ninguém está livre", () => {

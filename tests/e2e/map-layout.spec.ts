@@ -329,3 +329,35 @@ test("áreas verdes do mapa ficam suaves, para as ruas e os nomes aparecerem", a
   // 30% of the green over white: 255 × 0.7 of red and blue left.
   await expect.poll(async () => { const [red, green, blue] = await ground(); return green > 250 && Math.abs(red - 179) < 6 && Math.abs(blue - 179) < 6; }).toBe(true);
 });
+
+test("tempo do motoboy livre em horas e dias, igual nas colunas e no mapa inteiro, sem sair da linha", async ({ page }) => {
+  const board = mapBoard();
+  const free = (shiftId: string, name: string, minutes: number) => {
+    const since = new Date(Date.now() - minutes * 60_000).toISOString();
+    return { shiftId, name, status: "AVAILABLE", linkActive: true, requestedAt: since, availableSince: since };
+  };
+  board.couriers = [free("s-6", "Marcos Vinícius de Albuquerque Pereira", 1560), free("s-7", "Carla Dias", 1439), free("s-8", "João Martins", 90), free("s-9", "Ana Souza", 5)];
+  await openMapStore(page, { board });
+  const pills = page.locator(".ops-courier .ops-courier-pill");
+  const check = async (layout: string) => {
+    await expect(pills).toHaveText([/^Disponível · 1 d 2 h$/, /^Disponível · 23 h 59 min$|^Disponível · 1 d$/, /^Disponível · 1 h 3[01] min$/, /^Disponível · [56] min$/]);
+    const rows = await page.locator(".ops-courier").evaluateAll(items => items.map(item => {
+      const pill = item.querySelector(".ops-courier-pill")!.getBoundingClientRect();
+      return { spare: item.getBoundingClientRect().right - pill.right, name: item.querySelector(".ops-courier-name")!.getBoundingClientRect().width };
+    }));
+    for (const row of rows) {
+      expect(row.spare).toBeGreaterThanOrEqual(0);
+      expect(row.name).toBeGreaterThan(60);
+    }
+    await page.screenshot({ path: test.info().outputPath(`tempo-livre-${layout}.png`) });
+  };
+  const mobileTab = page.getByRole("tab", { name: /^Motoboys/ });
+  await expect(page.locator(".ops-workspace")).toBeVisible();
+  if (await mobileTab.isVisible()) await mobileTab.click();
+  await check("colunas");
+  await page.getByRole("button", { name: "Cozinha da Vila, abrir menu" }).click();
+  await page.getByRole("radio", { name: "Mapa inteiro" }).check();
+  await page.keyboard.press("Escape");
+  await tab(page, "Motoboys").click();
+  await check("mapa-inteiro");
+});
