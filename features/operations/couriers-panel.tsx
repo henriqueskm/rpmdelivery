@@ -4,7 +4,7 @@ import {
   plural,
   type DemoState,
 } from "./model";
-import { couriersInOrder, courierTask, returnText, type CourierReturns } from "./courier-return";
+import { couriersInOrder, courierTask, freeTimeText, returnText, type CourierReturns } from "./courier-return";
 import type { MapRoute } from "./map/map-routes";
 import { Badge, Empty, Icon } from "./ui";
 import { courierLocationOff, locationOffLabel, locationOffReasonText } from "./location-off";
@@ -109,7 +109,7 @@ export function CouriersPanel({ state, now, managementHref, onReviewShift, onMar
                   {/* "1º" and the highlighted row already say it; the word stays for screen readers. */}
                   {position === 0 && <span className="ops-visually-hidden">Próximo da fila</span>}
                   <span className={`ops-courier-status status-${back === null ? "unknown" : statusKey[label]}`}>
-                    <span className="ops-courier-pill">{forecast ?? label}{position >= 0 && ` · ${c.availableMinutes} min`}</span>
+                    <span className="ops-courier-pill">{forecast ?? label}{position >= 0 && ` · ${freeTimeText(c.availableMinutes)}`}</span>
                   </span>
                 </div>
                 {task && <small className="ops-courier-task">{task}</small>}

@@ -25,6 +25,15 @@ export function returnText(seconds: number | null): string {
   return minutes <= 1 ? "chegando" : `volta em ~${minutes} min`;
 }
 
+/** How long a courier has been free: "59 min", "1 h 30 min", "1 d 2 h". Past a day the minutes go. */
+export function freeTimeText(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const [big, small] = hours < 24 ? [`${hours} h`, minutes % 60 && `${minutes % 60} min`]
+    : [`${Math.floor(hours / 24)} d`, hours % 24 && `${hours % 24} h`];
+  return small ? `${big} ${small}` : big;
+}
+
 /** The line first (who is free, by arrival), then who is back sooner, then the others. */
 export function couriersInOrder(state: DemoState, returns: CourierReturns = {}): DemoCourier[] {
   const free = availableCouriers(state);
