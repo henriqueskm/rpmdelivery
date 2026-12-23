@@ -39,6 +39,15 @@ export function parseLegs(value: unknown, points: Point[]): [string, StreetLeg][
   });
 }
 
+/** The way asked from where a courier was, to the next place of the route: only that route uses it. */
+const courierKey = (routeId: string, to: Point) => `${routeId}>${at(to)}`;
+
+/** The answer for [detourPoints]: its first way belongs to the courier, the others to any route. */
+export function parseDetour(value: unknown, points: Point[], routeId: string): [string, StreetLeg][] {
+  const first = legKey(points[0], points[1]);
+  return parseLegs(value, points).map(([key, leg]) => [key === first ? courierKey(routeId, points[1]) : key, leg]);
+}
+
 /** Two pieces of the same kind, one after the other, are one line. */
 const join = (segments: Segment[], next: Segment) => {
   const last = segments.at(-1);
@@ -57,7 +66,7 @@ export function tripSegments(points: Point[], legs: StreetLegs): Segment[] {
 }
 
 /** Cuts [line] where the courier is; null when they are somewhere else. */
-function cutAt(line: Point[], courier: Point): { line: Point[]; left: number } | null {
+function cutAt(line: Point[], courier: Point): { line: Point[]; left: number; away: number } | null {
   let best = { away: Infinity, index: 0, point: line[0] };
   const cos = Math.cos(courier.latitude * Math.PI / 180);
   for (let i = 1; i < line.length; i++) {
@@ -73,14 +82,15 @@ function cutAt(line: Point[], courier: Point): { line: Point[]; left: number } |
   if (best.away > ON_THE_WAY_METERS) return null;
   const rest = [best.point, ...line.slice(best.index)];
   const total = lineMeters(line);
-  return { line: [courier, ...rest], left: total ? lineMeters(rest) / total : 0 };
+  return { line: [courier, ...rest], left: total ? lineMeters(rest) / total : 0, away: best.away };
 }
 const lineMeters = (line: Point[]) => line.slice(1).reduce((sum, point, i) => sum + distanceMeters(line[i], point), 0);
 
 /**
  * What is ahead of a route: from the courier (or the last delivery, or the store) through the stops still
  * to do, or back to the store. [left] is the ride until the last of them; null when some part, or where the courier is, is unknown.
- * It only uses the ways of the planned order, so following a route never asks for anything new.
+ * The first part follows the planned way, or the one asked from where the courier was ([detourPoints]),
+ * whichever they are riding.
  */
 export function routeAhead(route: MapRoute, store: Point | undefined, legs: StreetLegs): {
   segments: Segment[]; left: { seconds: number; meters: number } | null;
@@ -94,12 +104,14 @@ export function routeAhead(route: MapRoute, store: Point | undefined, legs: Stre
   let left: { seconds: number; meters: number } | null = { seconds: 0, meters: 0 };
   targets.forEach((index, n) => {
     const to = index < placed.length ? placed[index].at : store!;
-    // The planned way starts at the stop before: after a delivery out of order it no longer leads here.
-    const follows = n === 0 || targets[n - 1] === index - 1;
-    const leg = store && follows ? legs.get(legKey(planned[index], planned[index + 1])) : undefined;
+    // From the stop before in what is left: a delivery out of order changes which one that is.
+    let leg = n > 0 ? legs.get(legKey(placed[targets[n - 1]].at, to)) : planned.length ? legs.get(legKey(planned[index], to)) : undefined;
     const riding = n === 0 ? route.position : undefined;
-    const cut = leg && riding && cutAt(leg.line, riding);
-    // On another way than the planned one: nobody knows which, so that part is straight.
+    let cut = leg && riding && cutAt(leg.line, riding);
+    const detour = riding && legs.get(courierKey(route.id, to));
+    const detourCut = detour && cutAt(detour.line, riding);
+    if (detourCut && (!cut || detourCut.away < cut.away)) { leg = detour; cut = detourCut; }
+    // On neither way: until a new one is asked, that part is straight.
     if (leg && (cut || !riding)) {
       join(segments, { points: cut ? cut.line : leg.line, street: true });
       const share = cut ? cut.left : 1;
@@ -112,6 +124,19 @@ export function routeAhead(route: MapRoute, store: Point | undefined, legs: Stre
     from = to;
   });
   return { segments, left: targets.length ? left : null };
+}
+
+/**
+ * What to ask when the courier is not on a known way, or delivered out of order: from where they are,
+ * through what is left, back to the store. Empty when the line already follows the streets, and while the
+ * planned way is still on its way (the courier may well be on it).
+ */
+export function detourPoints(route: MapRoute, store: Point | undefined, legs: StreetLegs): Point[] {
+  if (!route.position || !store || route.status === "PREPARING") return [];
+  if (missesLeg(tripPoints(store, route.stops.map(stop => stop.at)), legs)) return [];
+  if (routeAhead(route, store, legs).segments.every(segment => segment.street)) return [];
+  const left = route.status === "RETURNING" ? [] : route.stops.flatMap(stop => stop.at && stop.state !== "done" ? [stop.at] : []);
+  return [route.position, ...left, store].map(({ latitude, longitude }) => ({ latitude, longitude }));
 }
 
 /** The whole trip, back at the store, with the time at each door: the same count as "Sugerir rotas". */

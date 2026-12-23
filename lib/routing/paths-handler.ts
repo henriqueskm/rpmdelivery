@@ -5,6 +5,8 @@ import { readStorePoints, reply, rpcFailure, type RoutePoint } from "./store-poi
 /**
  * POST /api/routing/paths — the way along the streets of one route, for the panel's maps.
  * Body: { restaurantId, points: [{latitude, longitude}] }: the store, each stop in order, the store again.
+ * With { fromCourier: true } the first point is where the courier is, off the planned way: that first
+ * stretch is answered and never saved, so the cache keeps no trail of anybody.
  * Reads what the store already has (read_route_paths, members only) and asks Mapbox, in one request, only
  * for the stretch still missing; saves it (save_route_paths) so the same pair is never paid twice.
  * Answers { legs: [{ seconds, meters, path } | null] }, one per point and the next; null where no way is
@@ -34,7 +36,7 @@ export function missingStretches(known: boolean[]): [number, number][] {
 export async function handleRoutePaths(request: Request, { fetchPaths = fetchStreetPaths } = {}) {
   const input = await readStorePoints(request, MAX_POINTS, UNAVAILABLE);
   if (input instanceof Response) return input;
-  const { restaurantId, points, client } = input;
+  const { restaurantId, points, fromCourier, client } = input;
   const cached = await client.rpc("read_route_paths", { p_restaurant_id: restaurantId, p_points: points });
   if (cached.error) return rpcFailure(cached, UNAVAILABLE);
 
@@ -54,6 +56,7 @@ export async function handleRoutePaths(request: Request, { fetchPaths = fetchStr
         const at = from + i;
         if (legs[at]) return;
         legs[at] = leg;
+        if (fromCourier && at === 0) return;
         fresh.push({ fromLatitude: points[at].latitude, fromLongitude: points[at].longitude,
           toLatitude: points[at + 1].latitude, toLongitude: points[at + 1].longitude, ...leg });
       });

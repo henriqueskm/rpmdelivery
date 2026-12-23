@@ -383,8 +383,7 @@ function OperationsWorkspace({
   // The ways along the streets, asked once per trip: the routes not finished yet and the one being built.
   // Without a map on screen they still say when each courier is back.
   const chosenStops = selected.map(id => state.orders.find(order => order.id === id)?.location);
-  const legs = useStreetLegs({ restaurantId: live?.restaurantId, store: state.restaurantLocation, building: chosenStops,
-    routes: map.routes.map(route => route.stops.map(stop => stop.at)) });
+  const legs = useStreetLegs({ restaurantId: live?.restaurantId, store: state.restaurantLocation, building: chosenStops, routes: map.routes });
   const chosenEstimate = live ? tripText(state.restaurantLocation, chosenStops, legs) : null;
   const estimates = Object.fromEntries(!live ? [] : map.routes.flatMap(route => {
     const text = routeText(route, state.restaurantLocation, legs);
