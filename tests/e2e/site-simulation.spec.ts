@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 test("simulação: do site até a rota na rua, sem falar com nenhum servidor de fora", async ({ page, baseURL }) => {
+  // The map is drawn by the CPU here: more time, and no camera moves in between.
+  test.slow();
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = [];
   const outside: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
