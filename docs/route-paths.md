@@ -41,6 +41,7 @@ Pedido do dono em 2026-12-23: aproveitar na página do cliente (`/acompanhar`) o
 - **O que ele vê, na vez dele:** a linha azul do motoboy até o endereço dele, "Chega em cerca de 6 min" (a previsão da loja passa para baixo, menor) e "a 1,8 km pelas ruas".
 - **Custo: nenhuma consulta nova de rota.** A página nunca pede rota ao Mapbox: `get_tracking` só lê `private.route_paths`. Sem caminho guardado, ou com o motoboy a mais de 200 m dele, a página fica como antes, sem linha.
 - **O endereço dos outros clientes não sai do servidor.** O caminho guardado começa na loja ou na porta de outro cliente, então o banco corta e só manda o pedaço do motoboy até este cliente. Se o caminho começa na porta de outro cliente, só aparece depois que o motoboy andou 150 m dele. Antes da vez continua só a região aproximada, sem linha e sem minutos.
+- **Chegou na porta** (GPS ou "Cheguei" no app): a linha, os minutos e a distância somem. **Cliente sem internet:** os minutos somem até a página voltar a atualizar.
 - **Posição com mais de 2 min:** a linha fica e os minutos somem, porque a conta já não vale.
 
 Migration `20270101120000_tracking_street_way.sql` (só funções). O site pode ir ao ar antes ou depois dela: sem o campo `courierWay` a página fica como antes.

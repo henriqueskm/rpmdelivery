@@ -112,6 +112,7 @@
 .tracking-time-main strong { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
 .tracking-time-main.is-late strong { color: #942b1a; }
 .tracking-card .tracking-time-left { margin: 0; font-size: 12px; }
+.tracking-time-left .is-late { color: #942b1a; }
 
 .tracking-offline { margin: 0; }
 .tracking-footer { margin-top: auto; padding-top: 16px; text-align: center; font-size: 11px; color: #5d665b; }

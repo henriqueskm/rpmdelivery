@@ -29,7 +29,7 @@ export type Tracking = {
   /** Exact position, only when this order is next. */
   courier: (TrackingPoint & { recordedAt: string }) | null;
   courierArea: CourierArea | null;
-  /** Only with [courier]; null when no kept way leads from where they are. */
+  /** Only with [courier], until they are at the door; null when no kept way leads from where they are. */
   courierWay: CourierWay | null;
   /** Courier to this customer's pin: rounded up to 500 m before the turn, to 50 m on it. */
   distanceMeters: number | null;
@@ -99,6 +99,7 @@ export function parseTracking(value: unknown): Tracking | null {
   const recordedAt = text(record(item.courier)?.recordedAt);
   const courier = position && recordedAt ? { ...position, recordedAt } : null;
   const destination = point(item.destination);
+  const arrivedAt = item.status === "NEXT" ? text(item.arrivedAt) : null;
   const area = point(item.courierArea);
   const areaAt = text(record(item.courierArea)?.recordedAt);
   const radius = record(item.courierArea)?.radiusMeters;
@@ -112,14 +113,14 @@ export function parseTracking(value: unknown): Tracking | null {
     courier,
     courierArea: area && areaAt && typeof radius === "number" && radius > 0 && radius <= 5_000
       ? { ...area, radiusMeters: radius, recordedAt: areaAt } : null,
-    courierWay: item.status === "NEXT" ? courierWay(item.courierWay, courier, destination) : null,
+    courierWay: item.status === "NEXT" && !arrivedAt ? courierWay(item.courierWay, courier, destination) : null,
     distanceMeters: typeof distance === "number" && Number.isFinite(distance) && distance >= 0 ? Math.round(distance) : null,
     destination,
     store: point(item.storeLocation),
     startedAt: text(item.startedAt),
     deliveredAt: text(item.deliveredAt),
     promisedAt: text(item.promisedAt),
-    arrivedAt: item.status === "NEXT" ? text(item.arrivedAt) : null,
+    arrivedAt,
     deliveryCode: item.deliveryCode === true
       && (item.status === "PREPARING" || item.status === "ON_ROUTE" || item.status === "NEXT"),
     chat: parseChatSummary(item.chat),
@@ -231,7 +232,7 @@ export function trackingTime(tracking: Tracking, now: number, timeZone?: string)
 
 /** "6 min" until the courier gets here, on the customer's turn; null at the door or with nothing sure to say. */
 export function arrivalMinutes(tracking: Tracking) {
-  if (tracking.status !== "NEXT" || tracking.arrivedAt || !tracking.courierWay || tracking.courierWay.seconds === null) return null;
+  if (!tracking.courierWay || tracking.courierWay.seconds === null) return null;
   return `${Math.max(1, Math.ceil(tracking.courierWay.seconds / 60))} min`;
 }
 

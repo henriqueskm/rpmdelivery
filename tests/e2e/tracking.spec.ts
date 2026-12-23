@@ -249,6 +249,23 @@ test("na vez do cliente, o caminho pelas ruas com os minutos e os km; fora do ca
   await page.clock.runFor(1_000);
   await expect.poll(blueDots).toBeGreaterThan(300);
 
+  // The minutes would stand still without a connection: they go, and come back with it.
+  mock.set("abort");
+  await page.clock.runFor(15_000);
+  await expect(page.getByText("Sem conexão. Tentando atualizar…")).toBeVisible();
+  await expect(page.locator(".tracking-time-main")).toHaveText(/^Previsão de entrega até/);
+  mock.set({ body: { ...next, courierWay } });
+  await page.clock.runFor(15_000);
+  await expect(page.locator(".tracking-time-main")).toHaveText("Chega em cerca de 6 min");
+
+  // At the door there is nothing left to ride, whatever the GPS says.
+  mock.set({ body: { ...next, courierWay, arrivedAt: "2026-11-13T22:52:30Z" } });
+  await page.clock.runFor(15_000);
+  await expect(page.getByRole("heading", { name: "O entregador chegou!" })).toBeVisible();
+  await expect(page.getByText(/Posição do entregador às \d{2}:\d{2}$/)).toBeVisible();
+  await page.clock.runFor(1_000);
+  await expect.poll(blueDots).toBe(0);
+
   mock.set({ body: { ...next, courierWay: null } });
   await page.clock.runFor(15_000);
   await expect(page.locator(".tracking-time-main")).toHaveText(/^Previsão de entrega até/);

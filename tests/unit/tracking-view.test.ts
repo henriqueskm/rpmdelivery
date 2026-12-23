@@ -71,7 +71,7 @@ test("caminho pelas ruas: do entregador até o cliente, só na vez dele, com min
   // An old reading keeps the line and says no minutes; at the door there is nothing left to count.
   const old = parseTracking({ ...next, courierWay: { ...way, seconds: null } })!;
   assert.deepEqual([old.courierWay?.line.length, arrivalMinutes(old)], [6, null]);
-  assert.equal(arrivalMinutes(parseTracking({ ...next, arrivedAt: "2026-11-13T22:55:00Z" })!), null);
+  assert.equal(parseTracking({ ...next, arrivedAt: "2026-11-13T22:55:00Z" })?.courierWay, null);
   for (const bad of [null, "x", { ...way, start: [way.start[0]] }, { ...way, start: [p(91, 0), corners[0]] }, { ...way, rest: 5 },
     { ...way, meters: -1 }]) assert.equal(parseTracking({ ...next, courierWay: bad })?.courierWay, null);
   // Never before the turn, nor without the courier's own point.
