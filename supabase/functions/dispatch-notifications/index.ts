@@ -1,7 +1,8 @@
 // POST { routeId } with the signed-in user's JWT (courier of the route or
 // store member). Sends the route's pending customer messages and records each
 // result:
-//   - WhatsApp through Meta's Cloud API ("saiu para entrega", "você é o próximo");
+//   - WhatsApp ("saiu para entrega", "está chegando"): from the store's own number when it linked one
+//     (Orkesio, _shared/store-whatsapp), otherwise from the platform's through Meta's Cloud API;
 //   - browser notifications (web push) to the customers who turned them on in
 //     the tracking page ("saiu", "você é o próximo", "está chegando", "entregue");
 //   - the progress of the route's iFood orders (courier, pickup, on the way, at the door), so they reach
@@ -31,12 +32,16 @@ import {
 import { readIfoodConfig } from "../_shared/ifood.ts";
 import { sendIfoodSteps } from "../_shared/ifood-steps.ts";
 import { pingOutboxes } from "../_shared/integrations/outbox.ts";
+import { readStoreChannel, sendRouteMessages } from "../_shared/store-whatsapp/inbox.ts";
+import { readOrkesioConfig } from "../_shared/store-whatsapp/orkesio.ts";
 
 type DenoRuntime = {
   env: { get(name: string): string | undefined };
   serve(handler: (request: Request) => Response | Promise<Response>): unknown;
 };
 const runtime = (globalThis as unknown as { Deno: DenoRuntime }).Deno;
+/** Lets work go on after the answer (Supabase's own). */
+const background = (globalThis as unknown as { EdgeRuntime?: { waitUntil(work: Promise<unknown>): void } }).EdgeRuntime;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CORS = {
@@ -114,7 +119,8 @@ runtime.serve(async (request) => {
   const whatsapp = readWhatsAppConfig((name) => runtime.env.get(name));
   const push = readPushConfig((name) => runtime.env.get(name));
   const ifoodConfig = readIfoodConfig((name) => runtime.env.get(name));
-  if (!baseUrl || !serviceKey || (!whatsapp && !push && !ifoodConfig)) return reply(503, { error: "NOTIFICATIONS_NOT_CONFIGURED" });
+  const orkesio = readOrkesioConfig((name) => runtime.env.get(name));
+  if (!baseUrl || !serviceKey || (!whatsapp && !push && !ifoodConfig && !orkesio)) return reply(503, { error: "NOTIFICATIONS_NOT_CONFIGURED" });
 
   const jwt = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!jwt) return reply(401, { error: "RPM_AUTH_REQUIRED" });
@@ -154,8 +160,23 @@ runtime.serve(async (request) => {
     counts[result.outcome === "SENT" ? "sent" : result.outcome === "RETRY" ? "retry" : "failed"] += 1;
   };
 
+  // The store's own number, when it linked one: then the platform's number never writes to its customers.
+  // It sends a message every second or two, longer than the courier's app waits, so it goes on after the answer.
+  const service = async (name: string, args: Record<string, unknown>) => {
+    const answer = await rpc(baseUrl, serviceKey, name, args);
+    return { ok: answer.ok, payload: answer.payload };
+  };
+  const opened = orkesio ? await service("open_route_whatsapp", { p_user_id: user.id, p_route_id: routeId }) : null;
+  const storeChannel = opened?.ok ? readStoreChannel(opened.payload) : null;
+  if (orkesio && storeChannel) {
+    const sending = sendRouteMessages(orkesio, service, storeChannel, { userId: user.id, routeId }, record)
+      .catch(() => console.warn("dispatch-notifications: store WhatsApp not finished"));
+    if (background) background.waitUntil(sending); else await sending;
+  }
+
   const channels: [string, (items: unknown[]) => Promise<void>][] = [];
-  if (whatsapp) channels.push(["claim_route_notifications", async (items) => {
+  // Not when it is unknown whether the store linked its own (opened failed): the next call asks again.
+  if (whatsapp && !storeChannel && opened?.ok !== false) channels.push(["claim_route_notifications", async (items) => {
     for (const item of items as ClaimedNotification[]) await record(item.notificationId, await sendWhatsApp(whatsapp, item));
   }]);
   if (push) channels.push(["claim_route_push", async (items) => {

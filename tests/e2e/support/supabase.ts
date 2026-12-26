@@ -159,7 +159,9 @@ export async function mockSupabase(page: Page, options: Options = {}) {
         ?? (name === "get_neighborhood_centers" ? (): RpcReply => ({ json: [] }) : undefined)
         // Integrações: no link yet, iFood not linked.
         ?? (name === "get_store_integrations" ? (): RpcReply => ({ json: { canManage: (options.role ?? "OWNER") !== "OPERATOR",
-          integrations: [], attention: [], ifood: null } }) : undefined);
+          integrations: [], attention: [], ifood: null } }) : undefined)
+        // "WhatsApp da loja": no number linked.
+        ?? (name === "get_store_whatsapp" ? (): RpcReply => ({ json: { canManage: (options.role ?? "OWNER") !== "OPERATOR", link: null } }) : undefined);
       if (!handler) {
         calls.unexpected.push(path);
         await reply({ message: "Unexpected mock endpoint" }, 500);
