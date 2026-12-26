@@ -29,9 +29,16 @@ A troca de senha acontece toda no site, em `/redefinir-senha`, para motoboys e l
 2. **Abrir o link:** o link do e-mail traz a sessão de recuperação no endereço (fluxo implícito do site). Por isso ele funciona em qualquer aparelho, ao contrário do PKCE do app, que exigiria o celular que pediu.
 3. **Criar a senha nova:** `updateUser({ password })`, com pelo menos 8 caracteres. Depois, o site sai da sessão neste navegador e manda entrar de novo no app ou no painel. Link expirado ou já usado mostra "Esse link não vale mais" e permite pedir outro.
 
-**Configuração no Supabase (feita pelo dono do projeto, no painel do Supabase):**
-- **Authentication → URL Configuration → Redirect URLs:** incluir `https://rpmdelivery.vercel.app/redefinir-senha`. Sem isso, o link volta para o Site URL e a troca não abre.
-- **E-mail:** o envio que vem pronto no Supabase tem limite baixo por hora e pode só entregar para os e-mails da equipe do projeto. Teste com um e-mail de fora da equipe. Se não chegar, configure um SMTP próprio (por exemplo, o Gmail da RPM com senha de app) em Authentication → Emails → SMTP Settings. Isso vale também para a confirmação do cadastro.
+## E-mails de confirmação e de senha
+
+Feito no painel do Supabase pelo dono do projeto; nada disso é publicado pelo repositório.
+
+- **Authentication → URL Configuration → Site URL:** `https://www.rpmdelivery.com.br`. É para onde o link vai quando o endereço pedido não está na lista abaixo.
+- **Redirect URLs:** `https://www.rpmdelivery.com.br/**`, `https://rpmdelivery.com.br/**`, `https://rpmdelivery.vercel.app/**` (o app do motoboy ainda abre a troca de senha por esse endereço) e `rpmdelivery://auth/confirm` (confirmação feita pelo app).
+- **Authentication → Emails → SMTP Settings:** o envio que vem pronto no Supabase sai como "Supabase Auth", manda 2 e-mails por hora e só para a equipe do projeto. Com SMTP próprio, o nome do remetente é "RpmDelivery" e o limite começa em 30 por hora. A senha do SMTP fica só no Supabase.
+- **Authentication → Emails → Templates:** cole `supabase/templates/confirmation.html` em "Confirm sign up" e `supabase/templates/recovery.html` em "Reset password". O assunto está na primeira linha de cada arquivo.
+
+Depois de mudar, teste com um e-mail de fora da equipe: cadastro pelo site, cadastro pelo app e "Esqueci a senha".
 
 ## Configuração local real
 
