@@ -6,6 +6,8 @@ Depois, quando o motoboy chega a **500 m** do endereço do cliente da vez, esse 
 
 **No máximo duas mensagens por pedido.** Até a migration `20261209120000` havia também o "Você é o próximo" pelo WhatsApp, mas ele podia chegar 20 minutos antes do motoboy. Ele continua na página de acompanhamento e nas notificações do navegador. Mensagens dele que já estavam na fila ainda saem.
 
+**De qual número sai:** a loja que ligou o próprio WhatsApp em Integrações envia pelo número dela ([store-whatsapp.md](store-whatsapp.md)). As outras continuam no número da plataforma, pela Meta, como descrito abaixo.
+
 Para a simulação familiar usamos o **número de teste da Meta** (WhatsApp Cloud API): não exige cartão e envia para até 5 números verificados. Com restaurante real, o envio passa a ser pago por mensagem (confira a tabela oficial da Meta antes de precificar).
 
 ## Como funciona

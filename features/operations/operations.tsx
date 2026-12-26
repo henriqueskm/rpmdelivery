@@ -31,6 +31,7 @@ import { clockTime } from "./deadlines";
 import { usePrinterInbox } from "./live/use-printer-inbox";
 import { useIfoodSync } from "./live/use-ifood-sync";
 import { useIntegrationsSync } from "./live/use-integrations-sync";
+import { useWhatsAppAlert } from "./live/use-whatsapp-alert";
 import { integrationOrdersKey } from "@/lib/integrations/store-integrations";
 import { sortPrinted } from "./live/printed-ifood";
 import { useAutoPrinted } from "./live/use-auto-printed";
@@ -48,6 +49,7 @@ import { EditingBar, SelectionBar, TappedOrder } from "./map/map-cards";
 import { MapFilters } from "./map/map-filters";
 import { MapWorkspace } from "./map/map-workspace";
 import { routeText, tripText } from "./map/street-legs";
+import Link from "next/link";
 import { useMapLayout } from "./map/use-map-layout";
 import { useStreetLegs } from "./map/use-street-legs";
 import { usePanelLayout } from "./map/use-panel-layout";
@@ -348,6 +350,8 @@ function OperationsWorkspace({
   /** Real data: Cardápio Web, Saipos/Suitable and Anota AI send the progress back; what needs the store. */
   const integrationsKey = integrationOrdersKey(live ? state.orders : []);
   const integrations = useIntegrationsSync(live?.restaurantId ?? null, integrationsKey);
+  /** Real data: the store's own WhatsApp dropped and the customers stopped getting the messages. */
+  const whatsApp = useWhatsAppAlert(live?.restaurantId ?? null);
   // An iFood order the panel already gets from iFood is not saved again from its printed receipt.
   const ifoodNumbers = state.orders.filter(order => order.origin?.source === "IFOOD").map(order => order.reference).join("\n");
   const ifoodActive = ifood.status === "connected" || ifood.status === "waiting";
@@ -575,6 +579,13 @@ function OperationsWorkspace({
           <div className="ops-demo-banner ops-offline-banner ops-ifood-banner" role="alert">
             <span>{integrations.alerts.map((text, index) => <span key={index} className="ops-ifood-alert">{text}</span>)}</span>
             <button type="button" onClick={integrations.dismiss}>Entendi</button>
+          </div>
+        )}
+        {live && whatsApp.alert && (
+          <div className="ops-demo-banner ops-offline-banner ops-ifood-banner" role="alert">
+            <span>{whatsApp.alert}</span>
+            {integrationsHref && <Link href={integrationsHref}>Conectar de novo</Link>}
+            <button type="button" onClick={whatsApp.dismiss}>Entendi</button>
           </div>
         )}
         {/* A route waiting for its release holds a courier at the counter: impossible to miss, one click away. */}

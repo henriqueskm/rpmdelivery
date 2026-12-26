@@ -9,6 +9,7 @@ import { loadStoreIntegrations } from "@/services/integrations";
 import { IfoodCard } from "./ifood-card";
 import { IntegrationCard } from "./integration-card";
 import { PROVIDERS } from "./providers";
+import { WhatsAppCard } from "./whatsapp/whatsapp-card";
 import "@/features/invitations/invitations.css";
 import "./integrations.css";
 
@@ -45,6 +46,7 @@ export function IntegrationsPage() {
       <ul>{data.attention.map(item => <li key={item.id}>{attentionText(item)}</li>)}</ul>
     </div>}
     {data && !data.canManage && <p className="notice" role="note">Somente o dono ou um gerente da loja liga, pausa ou desliga integrações.</p>}
+    <div className="integrations-list"><WhatsAppCard restaurantId={state.restaurant.id} /></div>
     {data && <div className="integrations-list">
       <IfoodCard ifood={data.ifood} />
       {PROVIDERS.map(definition => <IntegrationCard key={definition.provider} definition={definition}

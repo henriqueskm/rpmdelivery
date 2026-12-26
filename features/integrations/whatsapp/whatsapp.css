@@ -1,0 +1,11 @@
+.whatsapp-connect { display: grid; gap: 10px; }
+.whatsapp-steps { margin: 0; padding-left: 20px; list-style: decimal; display: grid; gap: 6px; line-height: 1.5; font-size: 14px; }
+.whatsapp-qr { display: grid; place-items: center; width: min(100%, 264px); aspect-ratio: 1; margin: 4px auto; padding: 12px; background: white; border: 1px solid var(--line); border-radius: 12px; }
+.whatsapp-qr img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.whatsapp-code { display: block; padding: 14px 12px; border: 1px solid var(--line); border-radius: 12px; text-align: center; font-size: 28px; font-weight: 700; letter-spacing: 3px; font-variant-numeric: tabular-nums; user-select: all; }
+.whatsapp-other-way summary { display: flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.whatsapp-other-way summary::before { content: "›"; flex: none; width: 16px; font-size: 18px; line-height: 1; }
+.whatsapp-other-way[open] summary::before { transform: rotate(90deg); transform-origin: 4px 50%; }
+.whatsapp-other-way summary::-webkit-details-marker { display: none; }
+.whatsapp-other-way form { display: grid; gap: 10px; padding-top: 4px; }
+.whatsapp-other-way .field { margin-bottom: 0; }
