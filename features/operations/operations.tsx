@@ -36,6 +36,7 @@ import { integrationOrdersKey } from "@/lib/integrations/store-integrations";
 import { sortPrinted } from "./live/printed-ifood";
 import { useAutoPrinted } from "./live/use-auto-printed";
 import { printedSummary, printedToIncoming, type IncomingOrder } from "./live/printed-order";
+import { useShell } from "@/features/shell/shell-context";
 import { StoreMenu } from "./store-menu";
 import { RouteTracker, routesToRelease, type RouteActions } from "./route-tracker";
 import { ConfirmDialog, type Confirmation } from "./live/confirm-dialog";
@@ -251,6 +252,7 @@ function OperationsWorkspace({
     reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, cancelOrder, editOrder, requeue,
     resolveMissing, viewedAlerts, dismissAlerts, tabKey,
   } = useOperationsController(scenario, now, live);
+  const { returns: panelReturns } = useShell();
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   /** Real data: the waiting order being edited. */
   const editDialog = useRef<HTMLDialogElement>(null);
@@ -338,7 +340,7 @@ function OperationsWorkspace({
   const [dismissedFree, setDismissedFree] = useState<Record<string, number>>({});
   /** Real data, store's choice: the route for the courier first in line is built by the panel itself. */
   const autoBlocked = saving || selected.length > 0 || !!editingId || suggestionsOpen !== null;
-  const auto = useAutoDispatch({ restaurantId: live?.restaurantId ?? null, state, now, blocked: autoBlocked, assign: autoAssign, grow: autoGrow });
+  const auto = useAutoDispatch({ restaurantId: live?.restaurantId ?? null, state, now, blocked: autoBlocked, assign: autoAssign, grow: autoGrow, returns: panelReturns });
   const autoNotice = autoDispatchNotice(auto.status, auto.building, autoBlocked, clockTime);
   const freeNotice = live && !editingId && !auto.on ? freeCourierNotice(availableCouriers(state)[0],
     state.orders.filter(order => order.delivery === "WAITING" && order.location).length, dismissedFree) : null;
@@ -346,12 +348,12 @@ function OperationsWorkspace({
   /** Real data: orders read from the printer on this computer, checked one at a time in the new-order form. */
   const printer = usePrinterInbox(!!live);
   /** Real data: new iFood orders come in on their own (stores the platform linked to iFood). */
-  const ifood = useIfoodSync(live?.restaurantId ?? null, live?.refresh ?? noRefresh);
+  const ifood = useIfoodSync(live?.restaurantId ?? null, live?.refresh ?? noRefresh, panelReturns);
   /** Real data: Cardápio Web, Saipos/Suitable and Anota AI send the progress back; what needs the store. */
   const integrationsKey = integrationOrdersKey(live ? state.orders : []);
-  const integrations = useIntegrationsSync(live?.restaurantId ?? null, integrationsKey);
+  const integrations = useIntegrationsSync(live?.restaurantId ?? null, integrationsKey, panelReturns);
   /** Real data: the store's own WhatsApp dropped and the customers stopped getting the messages. */
-  const whatsApp = useWhatsAppAlert(live?.restaurantId ?? null);
+  const whatsApp = useWhatsAppAlert(live?.restaurantId ?? null, panelReturns);
   // An iFood order the panel already gets from iFood is not saved again from its printed receipt.
   const ifoodNumbers = state.orders.filter(order => order.origin?.source === "IFOOD").map(order => order.reference).join("\n");
   const ifoodActive = ifood.status === "connected" || ifood.status === "waiting";

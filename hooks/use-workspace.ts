@@ -110,18 +110,26 @@ export function useWorkspace(destination: Destination) {
   }, [router, retry]);
 
   const userId = state.status === "ready" ? state.user.id : null;
+  /** Asks again without leaving the screen: the store's name, or where this account belongs, may have changed. */
+  const recheck = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const access = await loadAccess(userId);
+      const target = elsewhere(destination, access);
+      if (target) { router.replace(target); return; }
+      setState(current => current.status === "ready" && current.user.id === userId
+        ? { ...current, restaurant: access.store, admin: access.admin } : current);
+    } catch { /* Sem conexão agora: tenta na próxima. */ }
+  }, [userId, destination, router]);
   useEffect(() => {
     const every = RECHECK_MS[destination];
     if (!userId || !every) return;
     const timer = setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      loadAccess(userId).then(access => {
-        const target = elsewhere(destination, access);
-        if (target) router.replace(target);
-      }).catch(() => { /* Sem conexão agora: tenta na próxima. */ });
+      void recheck();
     }, every);
     return () => clearInterval(timer);
-  }, [userId, destination, router]);
+  }, [userId, destination, recheck]);
 
-  return { state, retry };
+  return { state, retry, recheck };
 }
