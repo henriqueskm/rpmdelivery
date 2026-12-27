@@ -1,9 +1,9 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { sections, simulationHref, steps, storePanelHref } from "./content";
 import { ClosingSections } from "./closing-sections";
 import { ProductSections } from "./product-sections";
+import { SiteImage } from "./site-image";
 import { StepGlyph } from "./site-icons";
 import "./site.css";
 
@@ -56,11 +56,11 @@ function Hero() {
         <div className="site-stage">
           <div className="site-browser">
             <div className="site-browser-bar" aria-hidden="true"><i /><i /><i /></div>
-            <Image src="/site/painel.webp" width={1600} height={1000} priority unoptimized
+            <SiteImage name="painel" sizes="(max-width: 900px) 85vw, 760px" first
               alt="Painel da loja: pedidos aguardando despacho com o prazo de cada um, rota sendo montada com três entregas e fila de motoboys disponíveis." />
           </div>
           <div className="site-phone site-hero-phone">
-            <Image src="/site/app-rota.webp" width={390} height={844} unoptimized
+            <SiteImage name="app-rota" sizes="(max-width: 1000px) 110px, 170px" first
               alt="App do motoboy mostrando a entrega atual, o endereço, o valor a cobrar e o botão de deslizar para confirmar." />
           </div>
         </div>
@@ -105,7 +105,8 @@ function TryIt() {
         </div>
         <a className="site-browser site-try-shot" href={simulationHref} tabIndex={-1} aria-hidden="true">
           <span className="site-browser-bar"><i /><i /><i /></span>
-          <Image src="/site/simulacao.webp" width={2560} height={1440} unoptimized alt="" />
+          {/* On the phone it is a square cut out of the middle, so it is wider than what shows. */}
+          <SiteImage name="simulacao" sizes="(max-width: 760px) 115vw, (max-width: 1300px) 95vw, 1240px" alt="" />
         </a>
       </div>
     </section>

@@ -48,6 +48,7 @@ import { Icon } from "./ui";
 import { courierReturns, nextBack } from "./courier-return";
 import { EditingBar, SelectionBar, TappedOrder } from "./map/map-cards";
 import { MapFilters } from "./map/map-filters";
+import { PanelPageSkeleton, PanelSkeleton } from "./panel-skeleton";
 import { MapWorkspace } from "./map/map-workspace";
 import { routeText, tripText } from "./map/street-legs";
 import Link from "next/link";
@@ -116,7 +117,8 @@ export function Operations({
       window.requestAnimationFrame(() => scenarioRef.current?.focus());
     }
   }
-  if (!now) return <main className="operations"><p role="status">{restaurantId ? "Carregando a operação da loja…" : "Carregando demonstração operacional…"}</p></main>;
+  if (!now) return restaurantId ? <PanelPageSkeleton />
+    : <main className="operations"><p role="status">Carregando demonstração operacional…</p></main>;
   if (restaurantId) return (
     <LiveOperations
       restaurantId={restaurantId}
@@ -200,7 +202,7 @@ function LiveOperations({ restaurantId, ...props }: {
       <button className="ops-primary" onClick={retry}>Tentar novamente</button>
     </div>
   );
-  if (!live) return shell(<p className="ops-load-error" role="status">Carregando a operação da loja…</p>);
+  if (!live) return shell(<PanelSkeleton />);
   return (
     <OperationsWorkspace {...props} preview={false} scenario="empty" onScenario={() => {}}
       live={live} offline={state.status === "ready" && state.offline} />

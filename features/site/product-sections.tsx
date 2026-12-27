@@ -1,5 +1,5 @@
-import Image from "next/image";
 import { clientFeatures, courierExtras, courierScreens, storeFeatures, type Feature } from "./content";
+import { SiteImage } from "./site-image";
 import { CheckGlyph } from "./site-icons";
 
 /** The three sides of the system: store panel, courier app and the customer's tracking page. */
@@ -19,11 +19,11 @@ export function ProductSections() {
           </div>
           <div className="site-duo">
             <div className="site-shot">
-              <Image src="/site/montagem-automatica.webp" width={1200} height={1085} unoptimized
+              <SiteImage name="montagem-automatica" sizes="(max-width: 1100px) 72vw, 800px"
                 alt="Montagem automática: duas rotas propostas com número de entregas, tempo, distância e aviso de atraso previsto." />
             </div>
             <div className="site-phone">
-              <Image src="/site/painel-celular.webp" width={600} height={1149} unoptimized
+              <SiteImage name="painel-celular" sizes="(max-width: 1100px) 22vw, 230px"
                 alt="Painel da loja aberto no celular, com abas Pedidos, Montagem e Motoboys." />
             </div>
           </div>
@@ -40,8 +40,8 @@ export function ProductSections() {
           </p>
           <div className="site-phones">
             {courierScreens.map(screen => (
-              <figure key={screen.src}>
-                <div className="site-phone"><Image src={screen.src} width={390} height={844} unoptimized alt={screen.alt} /></div>
+              <figure key={screen.image}>
+                <div className="site-phone"><SiteImage name={screen.image} sizes="264px" alt={screen.alt} /></div>
                 <figcaption><strong>{screen.title}</strong>{screen.text}</figcaption>
               </figure>
             ))}
@@ -53,7 +53,7 @@ export function ProductSections() {
       <section className="site-band" id="cliente">
         <div className="site-wrap site-split site-split-reverse">
           <div className="site-phone site-client-phone">
-            <Image src="/site/rastreio.webp" width={800} height={889} unoptimized
+            <SiteImage name="rastreio" sizes="304px"
               alt="Página de acompanhamento do cliente: Seu pedido está a caminho, com as etapas e o aviso de uma entrega antes da sua." />
           </div>
           <div>
