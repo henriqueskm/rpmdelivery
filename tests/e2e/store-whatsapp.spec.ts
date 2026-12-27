@@ -50,7 +50,7 @@ test("WhatsApp da loja: o dono lê o QR Code, pausa e desliga", async ({ page })
   await page.goto("/integracoes");
   await expect(card(page).getByText("Desligado", { exact: true })).toBeVisible();
   await openService(page, "WhatsApp da loja");
-  await expect(card(page).getByText(/existe o risco de o WhatsApp bloquear o número/)).toBeVisible();
+  await expect(card(page).getByText(/O cliente recebe dois avisos do número da loja/)).toBeVisible();
   await card(page).getByRole("button", { name: "Conectar por QR Code" }).click();
   await expect(card(page).getByAltText("Código QR para conectar o WhatsApp da loja")).toBeVisible();
   expect(store.s.calls).toEqual([{ restaurantId: testRestaurant.id, action: "connect" }]);

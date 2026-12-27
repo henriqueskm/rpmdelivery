@@ -38,7 +38,6 @@ span.service-line { padding-right: 44px; }
 .invite-page .service-body .field-hint { margin-top: 6px; font-size: 13px; }
 .service-body .notice:not(.error) { background: #f1f3ed; }
 .service-fact :is(strong, code) { color: var(--foreground); font-size: 13px; overflow-wrap: anywhere; }
-.invite-page .service-body .service-warning { padding: 10px 12px; border-radius: 8px; background: #fff7e6; color: #5f430f; font-size: 13px; }
 .service-form { display: grid; gap: 12px; max-width: 460px; }
 .service-form .field { margin-bottom: 0; }
 .service-body .field input { height: 46px; font-size: 16px; }

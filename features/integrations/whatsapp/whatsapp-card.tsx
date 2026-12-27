@@ -55,8 +55,6 @@ export function WhatsAppCard({ restaurantId }: { restaurantId: string }) {
   return <><h2 className="group-title">Avisos aos clientes</h2><div className="setting-list"><ServiceCard id="integration-whatsapp" name="WhatsApp da loja" mark={<ChatIcon />} state={state} busy={pending} needsAction={dropped && canManage}>
     <p>O cliente recebe dois avisos do número da loja: quando o pedido sai para entrega, com o link de acompanhamento, e quando o motoboy está chegando.</p>
     {linked && phone && <p className="service-fact">Número: <strong>{phone}{link.profileName ? ` · ${link.profileName}` : ""}</strong></p>}
-    {/* The store agrees to this before linking: it stays in sight, above the button. */}
-    {!linked && canManage && <p className="service-warning">A ligação não é a oficial da Meta: existe o risco de o WhatsApp bloquear o número. Para diminuir esse risco, só saem esses dois avisos. Quem faz a ligação é a Orkesio, que passa a receber as conversas do número como um aparelho conectado. O WhatsApp continua funcionando normal no celular.</p>}
     {canManage && (!linked || dropped) && <WhatsAppConnect restaurantId={restaurantId} again={linked} onConnected={connected} />}
     {linked && canManage && <ServiceActions name="o WhatsApp da loja" paused={link.paused} canPause={!dropped} pending={pending}
       warning="Os clientes param de receber os avisos, e o RpmDelivery sai dos aparelhos conectados do celular."
