@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openService } from "./support/integrations";
 import { mockSupabase, testRestaurant, type RpcHandler } from "./support/supabase";
 
 async function signIn(page: Page) {
@@ -25,12 +26,17 @@ test("integrações: pelo menu da loja, iFood e os sistemas que vêm aí", async
 
   const ifood = page.getByRole("region", { name: "iFood" });
   await expect(ifood.getByText("Desligado", { exact: true })).toBeVisible();
+  // Closed, a card is its name and its state; opened, it explains itself.
+  await expect(ifood.getByText(/Quem liga o iFood/)).toBeHidden();
+  await openService(page, "iFood");
   await expect(ifood.getByText(/Quem liga o iFood é a equipe do RpmDelivery/)).toBeVisible();
   const cardapioWeb = page.getByRole("region", { name: "Cardápio Web" });
   await expect(cardapioWeb.getByText("Desligado", { exact: true })).toBeVisible();
+  await openService(page, "Cardápio Web");
   await expect(cardapioWeb.getByRole("button", { name: "Conectar ao Cardápio Web" })).toBeVisible();
   const anotaAi = page.getByRole("region", { name: "Anota AI" });
   await expect(anotaAi.getByText("Desligado", { exact: true })).toBeVisible();
+  await openService(page, "Anota AI");
   await expect(anotaAi.getByRole("button", { name: "Ligar o Anota AI" })).toBeVisible();
   const suitable = page.getByRole("region", { name: "Suitable" });
   await expect(suitable.getByText("Em breve", { exact: true })).toBeVisible();
@@ -61,8 +67,9 @@ test("integrações: o dono pausa, liga de novo e desliga (perguntando antes)", 
   await expect(page.getByRole("region", { name: "iFood" }).getByText("Ligado", { exact: true })).toBeVisible();
   const card = page.getByRole("region", { name: "Cardápio Web" });
   await expect(card.getByText("Ligado", { exact: true })).toBeVisible();
-  await expect(card.getByText("Conta: Pizzaria da Vila (CW)")).toBeVisible();
   await expect(card.getByText(/Último pedido ou aviso às/)).toBeVisible();
+  await openService(page, "Cardápio Web");
+  await expect(card.getByText("Conta: Pizzaria da Vila (CW)")).toBeVisible();
 
   await card.getByRole("button", { name: "Pausar" }).click();
   await expect(card.getByText("Pausado", { exact: true })).toBeVisible();
@@ -105,6 +112,7 @@ test("integrações: o operador só consulta; o que pede atenção aparece no pa
   await expect(page.getByText("Somente o dono ou um gerente da loja liga, pausa ou desliga integrações.")).toBeVisible();
   const card = page.getByRole("region", { name: "Saipos" });
   await expect(card.getByText("Ligado", { exact: true })).toBeVisible();
-  await expect(card.getByRole("button")).toHaveCount(0);
+  await openService(page, "Saipos");
+  await expect(card.getByRole("button", { name: /Pausar|Desligar|Gerar/ })).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "OD-77" })).toBeVisible();
 });

@@ -1,0 +1,78 @@
+/*
+ * The store's pages, in the side menu's manner: white groups, one line per item, explanations behind the "?".
+ * Used by Dados da loja, Integrações, Motoboys e convites and Relatórios.
+ */
+.invite-page.store-screen { margin: 0 auto; max-width: 820px; width: 100%; min-width: 0; padding-bottom: 40px; }
+.store-screen .help-title[data-level="h1"] { min-height: 44px; margin: 20px 0 8px; }
+.shell-page .store-screen .help-title[data-level="h1"] { margin-top: 8px; }
+.invite-page.store-screen h1 { margin: 0; font-size: clamp(24px, 3vw, 30px); }
+.store-screen .help-title[data-level="h2"] { min-height: 44px; margin-top: 18px; }
+.invite-page.store-screen h2 { margin: 0; color: #45524a; font-size: 14px; font-weight: 650; }
+.invite-page.store-screen .group-title { display: flex; align-items: center; min-height: 44px; margin-top: 18px; }
+.invite-page.store-screen .help-title[data-level="h1"] + .group-title,
+.invite-page.store-screen .help-title[data-level="h1"] + section .group-title { margin-top: 0; }
+.store-screen > .notice { margin-bottom: 12px; font-size: 13px; }
+.store-screen > .store-read-only { background: #edf0ea; }
+.store-screen .button { width: auto; min-height: 44px; padding: 8px 18px; font-size: 14px; }
+.store-screen :is(.button, .text-button) { transition: background-color 140ms ease, transform 120ms ease; }
+.store-screen :is(.button, .text-button):active:not(:disabled) { transform: scale(0.98); }
+.store-screen .text-button { font-size: 13px; }
+.store-screen .button.primary:disabled { background: #e4e8e1; color: #647068; }
+
+/* ---------- A group of lines ---------- */
+.setting-list { background: #fff; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.setting-list > * + * { border-top: 1px solid #edf0ea; }
+.setting-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; min-height: 56px; padding: 5px 16px; }
+.setting-name { display: flex; align-items: center; min-width: 0; min-height: 44px; padding: 4px 0; font-size: 15px; line-height: 1.3; }
+.setting-name :is(label, span) { min-width: 0; }
+.setting-control { display: flex; align-items: center; justify-content: flex-end; min-width: 0; }
+.setting-row > p { grid-column: 1 / -1; padding-bottom: 9px; }
+.setting-row > .help-text { max-width: 68ch; }
+.setting-note { color: var(--muted); font-size: 13px; line-height: 1.45; margin-top: -5px; }
+.invite-page .setting-error { color: #942b1a; font-size: 13px; font-weight: 600; }
+.setting-row[data-sub] { border-top: 0; padding-left: 32px; padding-top: 0; }
+.setting-row[data-wide] { grid-template-columns: minmax(0, 1fr); padding-bottom: 14px; }
+.setting-row[data-wide] .setting-control { display: block; }
+
+.setting-text, .setting-number input { height: 44px; border: 1px solid #cbd2c8; border-radius: 8px; background: #fff; color: var(--foreground); font-size: 16px; }
+.setting-text { width: min(340px, 44vw); padding: 0 12px; }
+.setting-text::placeholder { color: #7d857c; }
+.setting-number { display: grid; grid-template-columns: 64px 32px; align-items: center; gap: 8px; }
+.setting-number input { width: 100%; padding: 0 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.setting-number span { color: var(--muted); font-size: 13px; }
+:is(.setting-text, .setting-number input):focus { border-color: #b7421c; outline: 2px solid #bd401b24; outline-offset: 1px; }
+:is(.setting-text, .setting-number input)[aria-invalid="true"] { border-color: #b3261e; }
+:is(.setting-text, .setting-number input):disabled { background: #f1f3ed; color: #55625a; opacity: 1; -webkit-text-fill-color: currentColor; }
+
+/* What only appears once there is something to save, and what came of it. */
+.setting-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 16px; padding: 10px 16px; }
+.invite-page .setting-save p { flex: 1 1 220px; font-size: 13px; }
+.invite-page .setting-message { margin: 0; padding: 10px 16px; color: #215a30; font-size: 13px; line-height: 1.5; }
+.invite-page .setting-message[data-error] { color: #942b1a; font-weight: 600; }
+.setting-empty { padding: 16px; }
+.invite-page .setting-empty { font-size: 14px; }
+
+/* ---------- Asking before what cannot be undone (ask-first.tsx) ---------- */
+.ask-first { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fafbf8; }
+.invite-page .ask-first p { margin: 0; font-size: 14px; line-height: 1.5; }
+.ask-first strong { color: var(--foreground); }
+.ask-first-answers { display: flex; flex-wrap: wrap; gap: 8px; }
+.store-screen .ask-first-yes { background: #8e331c; color: #fff; }
+
+/* ---------- Choosing one of a few ---------- */
+.segments { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(84px, 1fr); gap: 3px; max-width: 100%; }
+.segments button { min-width: 0; min-height: 44px; padding: 0 12px; border: 0; border-radius: 9px; background: #e9ede6; color: inherit; font-size: 14px; white-space: nowrap; }
+.segments button[aria-pressed="true"] { background: #fdf4ef; box-shadow: inset 0 0 0 1.5px #bd401b; color: #a23413; font-weight: 650; }
+
+@media (max-width: 560px) {
+  .setting-row { column-gap: 8px; padding-inline: 14px; }
+  .setting-save, .invite-page .setting-message { padding-inline: 14px; }
+  .setting-row[data-sub] { padding-left: 26px; }
+  .setting-number { grid-template-columns: 56px 30px; gap: 6px; }
+  .setting-row[data-stack] { grid-template-columns: minmax(0, 1fr); padding-bottom: 12px; }
+  .setting-row[data-stack] .setting-text { width: 100%; }
+  .segments { display: grid; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .store-screen :is(.button, .text-button) { transition: none; }
+}

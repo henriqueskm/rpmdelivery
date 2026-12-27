@@ -10,9 +10,9 @@ let shown: ReturnNotice | null = null;
 /**
  * Back from Cardápio Web (or from the CW App Store's Instalar): read once from the address, which is
  * then cleaned, so a reload does not repeat it. ?cardapio-web=confirmar links the store now, with
- * the signed-in user, and reloads the page's links.
+ * the signed-in user, and reloads the page's links. The card opens to show what came of it.
  */
-export function useCardapioWebReturn(reload: () => void): ReturnNotice | null {
+export function useCardapioWebReturn(reload: () => void, callAttention: () => void): ReturnNotice | null {
   const [notice, setNotice] = useState<ReturnNotice | null>(shown);
   useEffect(() => {
     const search = window.location.search;
@@ -28,6 +28,7 @@ export function useCardapioWebReturn(reload: () => void): ReturnNotice | null {
       () => { show(returnNotice("?cardapio-web=ligado")); reload(); },
       cause => show({ tone: "error", text: cause instanceof Error ? cause.message : "Não foi possível terminar a conexão." }));
   }, [reload]);
+  useEffect(() => { if (notice) callAttention(); }, [notice, callAttention]);
   return notice;
 }
 

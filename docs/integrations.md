@@ -13,7 +13,7 @@ Migration: `20261225120000_store_integrations.sql` (aditiva). Testes: `tests/sql
 | Segredos do vínculo | `private.store_integration_secrets` | Tokens OAuth, client secret, token da loja. Só as funções (service_role) leem. Apagados ao desligar. |
 | Registro de eventos | `private.integration_events` | Entrada e saída, sem dados pessoais (tipo, ids, status, erro curto). Guarda 30 dias. O id do evento do sistema torna o reenvio um duplicado. |
 | Fila de andamento | `private.integration_order_actions` | O andamento da entrega dos pedidos de uma integração, gravado pela própria rota. |
-| Tela Integrações | `/integracoes`, `features/integrations/` | Um cartão por sistema, no menu da loja. |
+| Tela Integrações | `/integracoes`, `features/integrations/` | Uma linha por sistema, que abre com um clique, no menu da loja. |
 
 ## Funções do banco (service_role, para as Edge Functions)
 
@@ -79,7 +79,13 @@ Sem dados pessoais nos registros e nas respostas: só ids, tipos e contagens.
 
 - `available: true` quando as funções do sistema existirem (antes disso o cartão diz "Em breve");
 - `Connect`: como a loja liga (botão do OAuth, formulário do Merchant ID, credenciais geradas). Aparece para dono ou gerente enquanto não está ligado;
-- `Details`: o que o cartão mostra depois de ligado.
+- `Details`: o que o cartão mostra depois de ligado;
+- `mark`: as duas letras do quadradinho (não usamos o logo de outra marca sem autorização).
+
+Cada sistema é uma linha fechada, com nome, o que está acontecendo e se está ligado (`service-card.tsx`). Um clique abre.
+O conteúdo continua montado com a linha fechada, para não perder o que foi digitado nem a credencial mostrada uma vez só.
+O cartão abre sozinho quando espera algo da loja: `callAttention()` (volta do Cardápio Web, credenciais ainda não coladas),
+autorização pela metade ou WhatsApp desconectado.
 
 Pausar, ligar de novo e desligar (perguntando antes) são da própria tela.
 

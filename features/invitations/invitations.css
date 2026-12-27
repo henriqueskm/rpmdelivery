@@ -7,7 +7,6 @@
 .invite-page p { line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
 .invite-page a, .invite-page button { min-height: 44px; touch-action: manipulation; }
 .invite-page nav a { display: inline-flex; align-items: center; }
-.invite-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; align-items: start; }
 .invite-card { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
 .invite-card + .invite-card { margin-top: 12px; }
 .invite-card p { font-size: 14px; }
@@ -26,4 +25,4 @@
 .invite-message { margin-top: 16px; }
 .invite-note { font-size: 13px; margin: 12px 0; }
 .invite-section { margin: 24px 0; }
-@media (max-width: 680px) { .invite-page { padding: 18px; } .invite-grid { grid-template-columns: 1fr; } .invite-card { padding: 16px; } }
+@media (max-width: 680px) { .invite-page { padding: 18px; } .invite-card { padding: 16px; } }

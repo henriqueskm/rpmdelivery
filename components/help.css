@@ -1,0 +1,12 @@
+/* The "?" and what it opens (components/help.tsx). */
+.help-button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; }
+.help-button span { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid #aab5ac; border-radius: 50%; color: #5d6b62; font-size: 11px; font-weight: 650; line-height: 1; }
+.help-button[aria-expanded="true"] span { border-color: #1d2c24; background: #1d2c24; color: #fff; }
+@media (hover: hover) { .help-button:hover { background: #f1f3ef; } }
+.help-text { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.help-text[hidden] { display: none; }
+
+.help-title { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
+.help-title > :is(h1, h2) { margin: 0; min-width: 0; }
+.help-title-aside { margin-left: auto; }
+.help-title > .help-text { flex-basis: 100%; max-width: 68ch; padding-bottom: 8px; }

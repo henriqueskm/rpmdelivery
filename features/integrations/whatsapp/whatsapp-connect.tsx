@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { FormField } from "@/components/form-field";
 import { formatStorePhone, isStorePhone, shownPairCode, type WhatsAppNow } from "@/lib/whatsapp/store-whatsapp";
+import { Steps } from "../service-card";
 import { connectWhatsApp, readWhatsAppNow } from "@/services/store-whatsapp";
 
 /** The code on screen changes every 20 seconds: always show the newest. */
@@ -60,32 +61,32 @@ export function WhatsAppConnect({ restaurantId, again, onConnected }: {
 
   if (waiting) return <div className="whatsapp-connect">
     {way === "qr" ? <>
-      <ol className="whatsapp-steps">
+      <Steps>
         <li>No celular da loja, abra o WhatsApp.</li>
         <li>Toque em <strong>Aparelhos conectados</strong> e em <strong>Conectar um aparelho</strong>.</li>
         <li>Aponte a câmera para este código.</li>
-      </ol>
+      </Steps>
       <div className="whatsapp-qr">{now.qrCode
         // eslint-disable-next-line @next/next/no-img-element -- a data URL that changes every 20 seconds
         ? <img src={now.qrCode} alt="Código QR para conectar o WhatsApp da loja" width={240} height={240} />
         : <p role="status">Gerando o código…</p>}</div>
     </> : <>
-      <ol className="whatsapp-steps">
+      <Steps>
         <li>No celular da loja, abra o WhatsApp.</li>
         <li>Toque em <strong>Aparelhos conectados</strong>, em <strong>Conectar um aparelho</strong> e em <strong>Conectar com número de telefone</strong>.</li>
         <li>Digite este código:</li>
-      </ol>
+      </Steps>
       {now.pairCode ? <output className="whatsapp-code" aria-label="Código para digitar no WhatsApp">{shownPairCode(now.pairCode)}</output>
         : <p role="status">Gerando o código…</p>}
     </>}
-    <p className="integration-detail" role="status">Esperando o celular confirmar. O código vale por cerca de 3 minutos.</p>
+    <p className="service-hint" role="status">Esperando o celular confirmar. O código vale por cerca de 3 minutos.</p>
   </div>;
 
   return <div className="whatsapp-connect">
     {expired && <p className="notice" role="status">{now.reason === "code_timeout"
       ? "O código venceu antes de o celular confirmar. Gere outro."
       : "A ligação não foi concluída. Tente de novo."}</p>}
-    <div className="invite-actions">
+    <div className="service-actions">
       <button type="button" className="button primary" disabled={pending} onClick={() => start("qr")}>
         {pending && way === "qr" ? "Gerando o código…" : again ? "Conectar de novo" : "Conectar por QR Code"}
       </button>
@@ -101,6 +102,6 @@ export function WhatsAppConnect({ restaurantId, again, onConnected }: {
         </button>
       </form>
     </details>
-    {error && <p className="notice error invite-message" role="alert">{error}</p>}
+    {error && <p className="notice error" role="alert">{error}</p>}
   </div>;
 }

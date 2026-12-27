@@ -3,13 +3,15 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { Brand } from "@/components/brand";
-import { WorkspaceStatus } from "@/components/workspace-status";
+import { HelpTitle } from "@/components/help";
+import { CardsSkeleton, WorkspaceStatus } from "@/components/workspace-status";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { getSupabase } from "@/lib/supabase/client";
 import {
   NEIGHBORHOOD_LIMIT, PERIODS, lateShare, minutesText, parseReport, periodText, withoutPin, type DeliveryReport,
 } from "./report";
 import "@/features/invitations/invitations.css";
+import "@/components/settings-list.css";
 import "./reports.css";
 
 // Mapbox only loads in the browser, and only when there is something to show.
@@ -19,7 +21,10 @@ const HeatMap = dynamic(() => import("./heat-map").then(m => m.HeatMap), {
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; report: DeliveryReport };
 
-const deliveries = (n: number) => n === 1 ? "1 entrega" : `${n} entregas`;
+const number = (n: number) => n.toLocaleString("pt-BR");
+const deliveries = (n: number) => n === 1 ? "1 entrega" : `${number(n)} entregas`;
+/** Kept on one line. */
+const notDelivered = (n: number) => (n === 1 ? "1 não entregue" : `${number(n)} não entregues`).replaceAll(" ", "\u00a0");
 
 /**
  * "Relatórios": how long the deliveries take, how many were late, by courier and by bairro, and a
@@ -49,32 +54,34 @@ export function Reports() {
   const choose = (next: number) => { if (next !== days) { setLoad({ status: "loading" }); setDays(next); } };
   const report = load.status === "ready" ? load.report : null;
 
-  return <main className="invite-page reports-page">
+  return <main className="invite-page store-screen reports-page">
     <header className="invite-header"><Brand href="/dashboard" /><nav><Link href="/dashboard">Voltar à operação</Link><span>{state.restaurant.name}</span></nav></header>
-    <h1>Relatórios</h1>
-    <p>Quanto tempo as entregas levam, quantas atrasaram, e onde a loja mais entrega. Conta cada entrega no dia em que o motoboy a confirmou.</p>
+    <HelpTitle level="h1" title="Relatórios"
+      help="Quanto tempo as entregas levam, quantas atrasaram, e onde a loja mais entrega. Conta cada entrega no dia em que o motoboy a confirmou." />
 
-    <div className="reports-periods" role="group" aria-label="Período">
-      {PERIODS.map(period => <button key={period.days} type="button" aria-pressed={days === period.days}
-        onClick={() => choose(period.days)}>{period.label}</button>)}
+    <div className="reports-when">
+      <div className="segments" role="group" aria-label="Período">
+        {PERIODS.map(period => <button key={period.days} type="button" aria-pressed={days === period.days}
+          onClick={() => choose(period.days)}>{period.label}</button>)}
+      </div>
+      {report && <p className="reports-period">{periodText(report)}</p>}
     </div>
 
-    {load.status === "loading" && <p role="status">Carregando o relatório…</p>}
+    {load.status === "loading" && <CardsSkeleton label="Carregando o relatório…" />}
     {load.status === "error" && <div className="notice error invite-section" role="alert">
       Não foi possível carregar o relatório.{" "}
       <button type="button" className="text-button" onClick={() => { setLoad({ status: "loading" }); setAttempt(n => n + 1); }}>Tentar de novo</button>
     </div>}
 
     {report && <section aria-label="Resumo" className="reports-section">
-      <p className="reports-period">{periodText(report)}</p>
       {report.summary.delivered === 0 && report.summary.failed === 0
         ? <p className="reports-empty">Nenhuma entrega neste período.</p>
         : <dl className="reports-tiles">
           <div className="reports-tile">
             <dt>Entregas</dt>
-            <dd>{report.summary.delivered}</dd>
+            <dd>{number(report.summary.delivered)}</dd>
             <dd className="reports-tile-note">{report.summary.failed
-              ? `${report.summary.failed === 1 ? "1 não entregue" : `${report.summary.failed} não entregues`}`
+              ? notDelivered(report.summary.failed)
               : "Todas entregues"}</dd>
           </div>
           <div className="reports-tile">
@@ -84,7 +91,7 @@ export function Reports() {
           </div>
           <div className={`reports-tile${report.summary.late ? " reports-tile-late" : ""}`}>
             <dt>Atrasadas</dt>
-            <dd>{report.summary.late} <small>({lateShare(report.summary.late, report.summary.delivered)})</small></dd>
+            <dd>{number(report.summary.late)} <small>({lateShare(report.summary.late, report.summary.delivered)})</small></dd>
             <dd className="reports-tile-note">{report.summary.late
               ? `Em média ${minutesText(report.summary.avgLateMinutes)} depois do prazo`
               : "Todas no prazo"}</dd>
@@ -92,45 +99,50 @@ export function Reports() {
         </dl>}
     </section>}
 
-    {report && report.couriers.length > 0 && <section className="invite-card reports-section" aria-labelledby="reports-couriers">
-      <h2 id="reports-couriers">Por motoboy</h2>
-      <div className="reports-table-wrap">
+    {report && report.couriers.length > 0 && <section className="reports-section" aria-labelledby="reports-couriers">
+      <h2 id="reports-couriers" className="group-title">Por motoboy</h2>
+      <div className="setting-list reports-table-wrap">
         <table className="reports-table">
           <thead><tr>
-            <th scope="col">Motoboy</th><th scope="col">Entregas</th><th scope="col">Não entregues</th>
-            <th scope="col">Tempo médio</th><th scope="col">Na rua</th><th scope="col">Atrasadas</th>
+            <th scope="col">Motoboy</th><th scope="col">Entregas</th><th scope="col" className="reports-wide">Não entregues</th>
+            <th scope="col">Tempo médio</th><th scope="col" className="reports-wide">Na rua</th><th scope="col">Atrasadas</th>
           </tr></thead>
           <tbody>{report.couriers.map((row, index) => <tr key={`${row.name}-${index}`}>
-            <th scope="row">{row.name}</th><td>{row.delivered}</td><td>{row.failed}</td>
-            <td>{minutesText(row.avgMinutes)}</td><td>{minutesText(row.avgStreetMinutes)}</td>
-            <td>{row.late} <small>({lateShare(row.late, row.delivered)})</small></td>
+            <th scope="row">{row.name}<span className="reports-narrow">{minutesText(row.avgStreetMinutes)} na rua{row.failed > 0 && ` · ${notDelivered(row.failed)}`}</span></th>
+            <td>{number(row.delivered)}</td><td className="reports-wide">{number(row.failed)}</td>
+            <td>{minutesText(row.avgMinutes)}</td><td className="reports-wide">{minutesText(row.avgStreetMinutes)}</td>
+            <td>{number(row.late)} <small>({lateShare(row.late, row.delivered)})</small></td>
           </tr>)}</tbody>
         </table>
       </div>
     </section>}
 
-    {report && report.neighborhoods.length > 0 && <section className="invite-card reports-section" aria-labelledby="reports-bairros">
-      <h2 id="reports-bairros">Por bairro</h2>
-      <div className="reports-table-wrap">
+    {report && report.neighborhoods.length > 0 && <section className="reports-section" aria-labelledby="reports-bairros">
+      <h2 id="reports-bairros" className="group-title">Por bairro</h2>
+      <div className="setting-list reports-table-wrap">
         <table className="reports-table">
           <thead><tr>
             <th scope="col">Bairro</th><th scope="col">Entregas</th><th scope="col">Tempo médio</th><th scope="col">Atrasadas</th>
           </tr></thead>
           <tbody>{report.neighborhoods.map((row, index) => <tr key={`${row.name ?? ""}-${index}`}>
-            <th scope="row">{row.name ?? <em>Sem bairro</em>}</th><td>{row.delivered}</td>
-            <td>{minutesText(row.avgMinutes)}</td><td>{row.late} <small>({lateShare(row.late, row.delivered)})</small></td>
+            <th scope="row">{row.name ?? <em>Sem bairro</em>}</th><td>{number(row.delivered)}</td>
+            <td>{minutesText(row.avgMinutes)}</td><td>{number(row.late)} <small>({lateShare(row.late, row.delivered)})</small></td>
           </tr>)}</tbody>
         </table>
       </div>
-      {report.neighborhoods.length >= NEIGHBORHOOD_LIMIT && <p>Mostrando os {NEIGHBORHOOD_LIMIT} bairros com mais entregas.</p>}
+      {report.neighborhoods.length >= NEIGHBORHOOD_LIMIT && <p className="reports-more">Mostrando os {NEIGHBORHOOD_LIMIT} bairros com mais entregas.</p>}
     </section>}
 
-    {report && report.summary.delivered > 0 && <section className="invite-card reports-section" aria-labelledby="reports-map">
-      <h2 id="reports-map">Mapa de calor</h2>
-      <p>Onde a loja mais entrega: quanto mais quente a cor, mais entregas. Os endereços aparecem arredondados a cerca de 100 m.</p>
+    {report && report.summary.delivered > 0 && <section className="reports-section" aria-labelledby="reports-map">
+      <HelpTitle id="reports-map" title="Mapa de calor"
+        help="Onde a loja mais entrega: quanto mais quente a cor, mais entregas. Os endereços aparecem arredondados a cerca de 100 m." />
       {report.spots.length > 0 ? <HeatMap spots={report.spots} /> : <p className="reports-map-off">Nenhuma entrega com ponto no mapa neste período.</p>}
-      <p className="reports-map-legend" aria-hidden="true"><span className="reports-map-scale" />Poucas entregas → muitas</p>
-      {withoutPin(report) > 0 && <p>{deliveries(withoutPin(report))} sem ponto no mapa {withoutPin(report) === 1 ? "fica" : "ficam"} de fora do mapa, mas {withoutPin(report) === 1 ? "conta" : "contam"} nos números.</p>}
+      <div className="reports-map-legend">
+        {report.spots.length > 0 && <>
+          <span aria-hidden="true">Poucas</span><span className="reports-map-scale" aria-hidden="true" /><span aria-hidden="true">Muitas entregas</span>
+        </>}
+        {withoutPin(report) > 0 && <p>{deliveries(withoutPin(report))} sem ponto no mapa {withoutPin(report) === 1 ? "conta" : "contam"} só nos números.</p>}
+      </div>
     </section>}
   </main>;
 }

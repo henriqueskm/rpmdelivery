@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openService } from "./support/integrations";
 import { mockSupabase, testRestaurant } from "./support/supabase";
 
 async function signIn(page: Page) {
@@ -38,6 +39,7 @@ test("Saipos: o dono cola o Merchant ID, gera as credenciais, vê uma vez e liga
 
   const card = page.getByRole("region", { name: "Saipos" });
   await expect(card.getByText("Desligado", { exact: true })).toBeVisible();
+  await openService(page, "Saipos");
   await expect(card.getByText(/Deixe esse cadastro aberto até salvar/)).toBeVisible();
   const field = card.getByLabel("Merchant ID");
   const generate = card.getByRole("button", { name: "Gerar credenciais" });
@@ -77,7 +79,7 @@ test("Saipos: o dono cola o Merchant ID, gera as credenciais, vê uma vez e liga
   // New credentials: asked first, then shown once more.
   await card.getByRole("button", { name: "Gerar novas credenciais" }).click();
   const confirm = card.getByRole("group", { name: "Gerar novas credenciais" });
-  await expect(confirm.getByText(/As credenciais atuais param de valer na hora/)).toBeVisible();
+  await expect(confirm.getByText(/As atuais param de valer na hora/)).toBeVisible();
   await confirm.getByRole("button", { name: "Gerar novas" }).click();
   await expect(card.getByRole("group", { name: "Credenciais para a Saipos" }).getByText(credentials(3).clientId)).toBeVisible();
   expect(asked[2]).toEqual({ restaurantId: testRestaurant.id, provider: "SAIPOS", merchantId: MERCHANT });
@@ -90,7 +92,8 @@ test("Saipos: o operador vê o Merchant ID, sem gerar credenciais; Suitable aind
   await signIn(page);
   await page.goto("/integracoes");
   const card = page.getByRole("region", { name: "Saipos" });
+  await openService(page, "Saipos");
   await expect(card.getByText(MERCHANT)).toBeVisible();
-  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: /Pausar|Desligar|Gerar/ })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Suitable" }).getByText("Em breve", { exact: true })).toBeVisible();
 });

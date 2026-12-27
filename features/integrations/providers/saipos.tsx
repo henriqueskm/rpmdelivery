@@ -15,6 +15,7 @@ const system: OpenDeliverySystem = {
 export const saipos: ProviderDefinition = {
   provider: "SAIPOS",
   name: "Saipos",
+  mark: "Sa",
   summary: "Quando a loja pede entregador na Saipos, o pedido entra sozinho, e o andamento da entrega volta para a Saipos.",
   available: true,
   Connect: (props: ProviderCardProps) => <OpenDeliveryConnect {...props} system={system} />,

@@ -26,8 +26,8 @@ test("dados da loja: o dono troca nome, celular e endereço confirmado", async (
 
   // Name and phone only: the address keys stay out of the command.
   await page.getByLabel("Nome da loja").fill("Cozinha da Vila Nova");
-  await page.getByLabel("Celular da loja (opcional)").fill("11987654321");
-  await expect(page.getByLabel("Celular da loja (opcional)")).toHaveValue("(11) 98765-4321");
+  await page.getByLabel("Celular da loja", { exact: true }).fill("11987654321");
+  await expect(page.getByLabel("Celular da loja", { exact: true })).toHaveValue("(11) 98765-4321");
   await page.getByRole("button", { name: "Salvar dados da loja" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Dados da loja salvos." })).toBeVisible();
   expect(saved[0]).toEqual({ p_restaurant_id: testRestaurant.id, p_name: "Cozinha da Vila Nova", p_phone: "+5511987654321" });
@@ -36,6 +36,8 @@ test("dados da loja: o dono troca nome, celular e endereço confirmado", async (
   await page.getByRole("button", { name: "Trocar endereço" }).click();
   const save = page.getByRole("button", { name: "Salvar dados da loja" });
   await expect(save).toBeDisabled();
+  await expect(page.getByText("Escolha um endereço da lista ou mantenha o atual.")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Endereço", exact: true })).toBeFocused();
   await page.getByRole("combobox", { name: "Endereço", exact: true }).fill("Rua das Flores, 120");
   await page.getByRole("option", { name: "Rua das Flores, 120 São Paulo, Brasil" }).click();
   await expect(page.getByText("✓ Endereço confirmado", { exact: true })).toBeVisible();
@@ -56,10 +58,11 @@ test("dados da loja: o operador só consulta", async ({ page }) => {
   await expect(page.getByText("Somente o dono ou um gerente da loja altera estes dados.")).toBeVisible();
   await expect(page.getByLabel("Nome da loja")).toBeDisabled();
   await expect(page.getByRole("button", { name: "Trocar endereço" })).toHaveCount(0);
-  // The montagem limits are read-only too.
-  const limits = page.getByRole("form", { name: "Montagem automática" });
-  await expect(limits.getByText("Somente o dono ou um gerente da loja altera estes limites.")).toBeVisible();
-  await expect(limits.getByLabel("Entregas por rota")).toBeDisabled();
+  // So are the routes and the delivery code.
+  await expect(page.getByLabel("Entregas por rota")).toBeDisabled();
+  await expect(page.getByRole("switch", { name: "Despacho automático" })).toBeDisabled();
+  await expect(page.getByRole("switch", { name: "Pedir código na entrega" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Salvar/ })).toHaveCount(0);
 });
 
 test("dados da loja: o dono ajusta os limites da montagem automática", async ({ page }) => {
@@ -73,17 +76,20 @@ test("dados da loja: o dono ajusta os limites da montagem automática", async ({
   } });
   await signIn(page);
   await page.goto("/loja");
-  const limits = page.getByRole("form", { name: "Montagem automática" });
+  const limits = page.getByRole("form", { name: "Limites das rotas" });
   await expect(limits.getByLabel("Entregas por rota")).toHaveValue("8");
-  await expect(limits.getByLabel("Desvio máximo para ir no caminho (minutos)")).toHaveValue("7");
-  await expect(limits.getByLabel("Bairros vizinhos até (km)")).toHaveValue("1,5");
+  await expect(limits.getByLabel("Desvio máximo no caminho", { exact: true })).toHaveValue("7");
+  await expect(limits.getByLabel("Bairros vizinhos até", { exact: true })).toHaveValue("1,5");
+  // The button is there once there is something to save.
+  await expect(limits.getByRole("button", { name: "Salvar limites" })).toHaveCount(0);
 
   // Out of range: nothing is sent.
   await limits.getByLabel("Entregas por rota").fill("9");
+  await expect(limits.getByText("De 1 a 8 entregas.")).toBeVisible();
   await expect(limits.getByRole("button", { name: "Salvar limites" })).toBeDisabled();
   await limits.getByLabel("Entregas por rota").fill("5");
-  await limits.getByLabel("Desvio máximo para ir no caminho (minutos)").fill("12");
-  await limits.getByLabel("Bairros vizinhos até (km)").fill("2,5");
+  await limits.getByLabel("Desvio máximo no caminho", { exact: true }).fill("12");
+  await limits.getByLabel("Bairros vizinhos até", { exact: true }).fill("2,5");
   await limits.getByRole("button", { name: "Salvar limites" }).click();
   await expect(limits.getByRole("status")).toContainText("Limites salvos.");
   expect(saved).toEqual([{ p_restaurant_id: testRestaurant.id, p_max_stops: 5, p_max_detour_minutes: 12, p_neighbor_meters: 2500 }]);
@@ -101,58 +107,70 @@ test("dados da loja: o dono liga o despacho automático com a espera para juntar
   await signIn(page);
   await page.goto("/loja");
   const auto = page.getByRole("form", { name: "Despacho automático" });
-  const toggle = auto.getByRole("checkbox", { name: "Montar as rotas sozinho" });
+  const toggle = auto.getByRole("switch", { name: "Despacho automático" });
+  const wait = auto.getByLabel("Esperar para juntar pedidos", { exact: true });
   await expect(toggle).not.toBeChecked();
-  await expect(auto.getByLabel("Esperar para juntar pedidos (minutos)")).toHaveValue("5");
-  // Out of range: nothing is sent.
-  await auto.getByLabel("Esperar para juntar pedidos (minutos)").fill("31");
-  await expect(auto.getByRole("button", { name: "Salvar" })).toBeDisabled();
-  await auto.getByLabel("Esperar para juntar pedidos (minutos)").fill("3");
-  await toggle.check();
-  await auto.screenshot({ path: test.info().outputPath("auto-dispatch-card.png") });
-  await auto.getByRole("button", { name: "Salvar" }).click();
+  await expect(wait).toHaveCount(0);
+  // The switch saves at once, and the wait appears with it.
+  await toggle.click();
+  await expect(toggle).toBeChecked();
   await expect(auto.getByRole("status")).toContainText("Despacho automático ligado.");
-  expect(saved).toEqual([{ p_restaurant_id: testRestaurant.id, p_on: true, p_hold_minutes: 3 }]);
+  await expect(wait).toHaveValue("5");
+  // Out of range: nothing is sent.
+  await wait.fill("31");
+  await expect(auto.getByRole("button", { name: "Salvar espera" })).toBeDisabled();
+  await wait.fill("3");
+  await auto.getByRole("button", { name: "Salvar espera" }).click();
+  await expect(auto.getByRole("button", { name: "Salvar espera" })).toHaveCount(0);
+  await expect(wait).toHaveValue("3");
+  await toggle.click();
+  await expect(auto.getByRole("status")).toContainText("Despacho automático desligado.");
+  expect(saved).toEqual([{ p_restaurant_id: testRestaurant.id, p_on: true, p_hold_minutes: 5 },
+    { p_restaurant_id: testRestaurant.id, p_on: true, p_hold_minutes: 3 }, { p_restaurant_id: testRestaurant.id, p_on: false, p_hold_minutes: 3 }]);
 });
 
-test("dados da loja: o operador não liga o despacho automático", async ({ page }) => {
-  await mockSupabase(page, { existing: true, role: "OPERATOR" });
+test("dados da loja: se os ajustes das rotas não carregam, tenta de novo ali mesmo", async ({ page }) => {
+  let broken = true;
+  await mockSupabase(page, { existing: true, rpc: { get_route_settings: () => broken
+    ? { status: 500, json: { message: "boom" } }
+    : { json: { maxStops: 8, maxDetourMinutes: 7, neighborMeters: 1500, autoDispatch: false, autoDispatchHoldMinutes: 5, deliveryCodeRequired: false, canEdit: true } } } });
   await signIn(page);
   await page.goto("/loja");
-  const auto = page.getByRole("form", { name: "Despacho automático" });
-  await expect(auto.getByText("Somente o dono ou um gerente da loja liga ou desliga.")).toBeVisible();
-  await expect(auto.getByRole("checkbox", { name: "Montar as rotas sozinho" })).toBeDisabled();
+  const alert = page.getByRole("alert").filter({ hasText: "Não foi possível carregar os ajustes das rotas" });
+  await expect(alert).toBeVisible();
+  broken = false;
+  await alert.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(page.getByRole("switch", { name: "Despacho automático" })).toBeVisible();
+  await expect(alert).toHaveCount(0);
 });
 
-test("dados da loja: o dono liga o código na entrega", async ({ page }) => {
+test("dados da loja: o dono liga o código na entrega; se não salvar, o interruptor volta", async ({ page }) => {
   const saved: Record<string, unknown>[] = [];
   await mockSupabase(page, { existing: true, rpc: {
     set_delivery_code_required: body => {
       saved.push(body);
+      if (saved.length === 2) return { status: 500, json: { message: "boom" } };
       return { json: { maxStops: 8, maxDetourMinutes: 7, neighborMeters: 1500, autoDispatch: false,
         autoDispatchHoldMinutes: 5, deliveryCodeRequired: body.p_on, canEdit: true } };
     },
   } });
   await signIn(page);
   await page.goto("/loja");
-  const card = page.getByRole("form", { name: "Código na entrega" });
-  const toggle = card.getByRole("checkbox", { name: "Pedir código na entrega" });
+  const card = page.getByRole("group", { name: "Código na entrega" });
+  const toggle = card.getByRole("switch", { name: "Pedir código na entrega" });
   await expect(toggle).not.toBeChecked();
-  await expect(card).toContainText("4 últimos números do telefone");
-  await toggle.check();
-  await card.screenshot({ path: test.info().outputPath("delivery-code-card.png") });
-  await card.getByRole("button", { name: "Salvar" }).click();
+  await expect(card.getByText(/app 1\.0\.17 ou mais novo/)).toBeVisible();
+  // The whole explanation waits behind the "?".
+  await expect(card.getByText(/4 últimos números do telefone/)).toBeHidden();
+  await card.getByRole("button", { name: "O que é: Pedir código na entrega" }).click();
+  await expect(card.getByText(/4 últimos números do telefone/)).toBeVisible();
+  await toggle.click();
   await expect(card.getByRole("status")).toContainText("Código na entrega ligado.");
-  expect(saved).toEqual([{ p_restaurant_id: testRestaurant.id, p_on: true }]);
-});
-
-test("dados da loja: o operador não liga o código na entrega", async ({ page }) => {
-  await mockSupabase(page, { existing: true, role: "OPERATOR" });
-  await signIn(page);
-  await page.goto("/loja");
-  const card = page.getByRole("form", { name: "Código na entrega" });
-  await expect(card.getByText("Somente o dono ou um gerente da loja liga ou desliga.")).toBeVisible();
-  await expect(card.getByRole("checkbox", { name: "Pedir código na entrega" })).toBeDisabled();
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(card.getByRole("alert")).toContainText("Não foi possível salvar.");
+  await expect(toggle).toBeChecked();
+  expect(saved).toEqual([{ p_restaurant_id: testRestaurant.id, p_on: true }, { p_restaurant_id: testRestaurant.id, p_on: false }]);
 });
 
 test("painel avisa a entrega confirmada longe do endereço", async ({ page }) => {

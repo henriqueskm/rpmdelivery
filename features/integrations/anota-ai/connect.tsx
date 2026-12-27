@@ -4,6 +4,7 @@ import { FormField } from "@/components/form-field";
 import { ANOTA_AI_PAGE_ID, ANOTA_AI_PAGE_TOKEN } from "@/lib/integrations/anota-ai";
 import { connectAnotaAi } from "@/services/anota-ai";
 import type { ProviderCardProps } from "../providers/types";
+import { Steps } from "../service-card";
 import "./anota-ai.css";
 
 /**
@@ -28,11 +29,11 @@ export function AnotaAiConnect({ restaurantId, link, reload }: ProviderCardProps
     finally { setPending(false); }
   }
 
-  return <form className="anota-connect" onSubmit={submit} aria-busy={pending} aria-label="Ligar o Anota AI">
-    <ol className="anota-steps">
+  return <form className="service-form" onSubmit={submit} aria-busy={pending} aria-label="Ligar o Anota AI">
+    <Steps>
       <li>No painel do Anota AI, abra Configuração Geral → Integrações.</li>
       <li>Copie o ID da loja e a Chave de integração e cole abaixo.</li>
-    </ol>
+    </Steps>
     <FormField label="ID da loja" id="anota-ai-page-id" name="pageId" autoComplete="off" spellCheck={false}
       value={pageId} maxLength={64} disabled={pending} aria-invalid={pageId !== "" && !idValid}
       onChange={event => { setPageId(event.target.value); setError(null); }} />
@@ -45,21 +46,21 @@ export function AnotaAiConnect({ restaurantId, link, reload }: ProviderCardProps
         onChange={event => setFinalize(event.currentTarget.checked)} />
       Marcar como finalizado no Anota AI quando o motoboy entregar
     </label>
-    <p id="anota-ai-finalize-help" className="integration-detail">Desmarque se outro sistema da loja (um PDV ligado ao Anota AI) já finaliza os pedidos.</p>
-    <div className="invite-actions">
+    <p id="anota-ai-finalize-help" className="service-hint">Desmarque se outro sistema da loja (um PDV ligado ao Anota AI) já finaliza os pedidos.</p>
+    <div className="service-actions">
       <button className="button primary" type="submit" disabled={!idValid || !keyValid || pending}>{pending ? "Ligando…" : "Ligar o Anota AI"}</button>
     </div>
-    {error && <p className="notice error invite-message" role="alert">{error}</p>}
+    {error && <p className="notice error" role="alert">{error}</p>}
   </form>;
 }
 
 /** Linked: the store's id there and what goes back. To change either, Desligar and link again. */
 export function AnotaAiDetails({ link }: ProviderCardProps) {
   const finalize = link?.settings?.statusSync !== false;
-  return <div className="integration-details">
-    <p className="integration-detail">ID da loja no Anota AI: <code className="anota-code">{link?.externalAccountId}</code></p>
-    <p className="integration-detail">Os pedidos de entrega entram aqui quando a loja aceita no Anota AI. {finalize
+  return <>
+    <p className="service-fact">ID da loja no Anota AI: <code className="anota-code">{link?.externalAccountId}</code></p>
+    <p>{finalize
       ? "Quando o motoboy entrega, o pedido vira Finalizado no Anota AI."
       : "O RpmDelivery não finaliza os pedidos no Anota AI: o sistema da loja faz isso."} Não lance à mão os cupons do Anota AI que a impressora capturar.</p>
-  </div>;
+  </>;
 }

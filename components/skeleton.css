@@ -5,8 +5,9 @@
 /* Said to screen readers; the eye has the outline. */
 .skeleton-status { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.page-skeleton { width: 100%; max-width: 1040px; margin: 0 auto; padding: 36px clamp(16px, 4vw, 36px); }
-.page-skeleton > div { display: grid; gap: 16px; }
+.page-skeleton { width: 100%; max-width: 820px; margin: 0 auto; padding: 24px; }
+.shell-page .page-skeleton { padding-top: 28px; }
+.cards-skeleton { display: grid; gap: 16px; margin-top: 14px; }
+@media (max-width: 680px) { .page-skeleton { padding-inline: 18px; } }
 .skeleton-title { width: min(280px, 60%); height: 30px; }
-.skeleton-line { width: min(460px, 85%); height: 14px; margin-bottom: 12px; }
 .skeleton-card { height: 148px; border-radius: 12px; }

@@ -96,7 +96,7 @@ export function whatsAppCardState(data: StoreWhatsApp, now = new Date()): WhatsA
   if (!link?.connectedAt) return { label: "Desligado", tone: "off", detail: null };
   if (link.status === "DISCONNECTED") return { label: "Desconectado", tone: "pending",
     detail: `Os clientes não estão recebendo os avisos. ${offReason(link.reason)}` };
-  if (link.paused) return { label: "Pausado", tone: "paused", detail: "Os clientes não estão recebendo os avisos. Ligue de novo quando quiser." };
+  if (link.paused) return { label: "Pausado", tone: "paused", detail: "Os clientes não estão recebendo os avisos." };
   if (link.status === "CONNECTING") return { label: "Reconectando", tone: "pending", detail: "A ligação caiu e está voltando sozinha." };
   const last = shortTime(link.lastSentAt, now);
   const lines = [last ? `Último aviso enviado às ${last}.` : "Nenhum aviso enviado ainda."];

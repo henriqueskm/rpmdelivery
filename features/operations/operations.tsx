@@ -56,6 +56,8 @@ import { useMapLayout } from "./map/use-map-layout";
 import { useStreetLegs } from "./map/use-street-legs";
 import { usePanelLayout } from "./map/use-panel-layout";
 import { availableCouriers, courierLabel, plural } from "./model";
+// These files override one another by order, so they must leave the build as one chunk: importing one
+// of them from a lazy dialog splits it, and the browser may then insert the pieces in another order.
 import "./operations.css";
 import "./operations-deadlines.css";
 import "./automatic.css";

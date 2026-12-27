@@ -17,3 +17,23 @@ fica no "?" da linha (`menu-computer.tsx`), e só o estado curto, como "Programa
 
 A partir de 1100 px a página abre ao lado do menu; abaixo disso ocupa a janela. A Administração ocupa sempre a
 janela toda. Testes: `tests/e2e/store-shell.spec.ts`.
+
+## Visual das páginas
+
+Relatórios, Integrações, Dados da loja e Motoboys e convites seguem o menu: grupos brancos, uma linha por item e pouco
+texto à vista. As peças ficam em `components/`:
+
+- `help.tsx`: o "?" ao lado de um nome e a explicação que ele abre (`HelpTitle` para títulos, `useHelp` para linhas).
+- `settings-list.tsx` e `.css`: a linha com nome e controle, o número com a unidade e o texto. A classe `store-screen` na
+  página liga o conjunto.
+- `switch.tsx`: liga e desliga **na hora**, sem botão Salvar. O `SavedSwitch` muda ao toque e volta se o servidor recusar.
+- `ask-first.tsx`: a pergunta antes do que não tem volta (desligar, revogar, trocar credenciais). O foco começa em Cancelar.
+
+Regras: o nome aparece sempre; a descrição fica no "?"; fica à vista só o que a loja precisa saber **antes** de usar (o
+risco do WhatsApp, a versão do app para o código na entrega); o botão Salvar só aparece quando há algo a salvar. O
+resultado de uma ação aparece no grupo em que ela foi feita; erro é sempre vermelho.
+
+**Ordem dos estilos.** Ao entrar pelo login, o navegador pode inserir os arquivos de CSS em outra ordem. Por isso, uma regra
+que substitui a de outro arquivo precisa vencer pela especificidade, não por vir depois. Os arquivos importados em
+`operations.tsx` dependem da ordem entre si: não importe nenhum deles num diálogo carregado com `dynamic`, senão o Next os
+separa (foi assim que o botão "Sugerir rotas" às vezes sumia no celular).

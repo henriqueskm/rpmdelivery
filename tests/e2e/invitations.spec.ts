@@ -95,10 +95,32 @@ test("OWNER/MANAGER gera QR/código, aprova e revoga; OPERATOR é bloqueado", as
   await expect(page.getByText("ABCD-EF12-3456-7890-ABCD", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Aprovar", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Vínculo aprovado");
-  await page.getByRole("button", { name: "Revogar convite", exact: true }).click();
+  // It asks first; giving up hands the focus back to the button.
+  const revoke = page.getByRole("button", { name: /^Revogar convite/ });
+  await revoke.click();
+  const ask = page.getByRole("group", { name: "Revogar convite" });
+  await expect(ask.getByRole("button", { name: "Cancelar" })).toBeFocused();
+  await ask.getByRole("button", { name: "Cancelar" }).click();
+  await expect(revoke).toBeFocused();
+  expect(calls.some(call => call.name === "revoke_courier_invite")).toBe(false);
+  await revoke.click();
+  await ask.getByRole("button", { name: "Sim, revogar" }).click();
+  await page.getByText("1 convite encerrado").click();
   await expect(page.getByText("Revogado", { exact: true })).toBeVisible();
   expect(calls.find(call => call.name === "review_courier_membership")?.body).toEqual({ p_restaurant_id: restaurantId, p_relationship_id: "44444444-4444-4444-8444-444444444444", p_approve: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+test("um erro ao aprovar aparece como erro, junto das solicitações", async ({ page }) => {
+  await mockInvitations(page);
+  await page.route("**/rest/v1/rpc/review_courier_membership", route => route.request().method() === "OPTIONS" ? route.fallback()
+    : route.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, json: { message: "boom" } }));
+  await page.goto("/login"); await login(page);
+  await page.goto("/motoboys");
+  const requests = page.getByRole("region", { name: "Solicitações pendentes" });
+  await requests.getByRole("button", { name: "Aprovar", exact: true }).click();
+  await expect(requests.getByRole("alert")).not.toBeEmpty();
+  await expect(requests.getByRole("status")).toHaveCount(0);
+  await expect(requests.getByRole("button", { name: "Aprovar", exact: true })).toBeEnabled();
 });
 test("OPERATOR não recebe controles de gestão", async ({ page }) => {
   await mockInvitations(page, { operator: true });
@@ -178,9 +200,7 @@ test("gestão e convite mantêm ordem de foco, toque, reflow e evidências em de
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Rejeitar", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Atualizar solicitações", exact: true })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(page.getByLabel("Validade (horas)", { exact: true })).toBeFocused();
+    await expect(page.getByLabel("Validade", { exact: true })).toBeFocused();
     if (width === 320) {
       await page.getByRole("button", { name: "Gerar convite", exact: true }).click();
     }

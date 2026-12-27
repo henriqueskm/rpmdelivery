@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openService } from "./support/integrations";
 import { mockSupabase, testRestaurant } from "./support/supabase";
 
 async function signIn(page: Page) {
@@ -38,6 +39,7 @@ test("Anota AI: o dono cola o ID da loja e a Chave de integração e liga", asyn
 
   const card = page.getByRole("region", { name: "Anota AI" });
   await expect(card.getByText("Desligado", { exact: true })).toBeVisible();
+  await openService(page, "Anota AI");
   await expect(card.getByText(/Configuração Geral → Integrações/)).toBeVisible();
   const id = card.getByLabel("ID da loja");
   const key = card.getByLabel("Chave de integração", { exact: true });
@@ -87,6 +89,7 @@ test("Anota AI: loja com PDV liga sem finalizar os pedidos no Anota AI", async (
   await page.goto("/integracoes");
 
   const card = page.getByRole("region", { name: "Anota AI" });
+  await openService(page, "Anota AI");
   await card.getByLabel("ID da loja").fill(PAGE_ID);
   await card.getByLabel("Chave de integração", { exact: true }).fill(KEY);
   await card.getByRole("checkbox", { name: /Marcar como finalizado/ }).uncheck();
