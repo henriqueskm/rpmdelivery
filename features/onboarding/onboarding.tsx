@@ -30,6 +30,7 @@ export function Onboarding() {
       <WorkspaceStatus
         message={state.status === "error" ? state.message : undefined}
         retry={retry}
+        card
       />
     );
 

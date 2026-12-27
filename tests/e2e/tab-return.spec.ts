@@ -35,7 +35,7 @@ test("voltar à aba não recarrega o painel nem apaga o que estava na tela", asy
   await leaveAndComeBack(page);
   expect(userChecks).toBe(checked);
   await expect(menu).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Preparando seu espaço…" })).toHaveCount(0);
+  await expect(page.getByText(/Preparando seu espaço|Carregando a operação/)).toHaveCount(0);
 
   // Integrações: o que foi digitado continua no campo.
   await menu.getByRole("link", { name: "Integrações" }).click();

@@ -1,0 +1,10 @@
+{
+  "painel": { "width": 1600, "height": 1000, "smaller": [640, 960, 1280] },
+  "app-rota": { "width": 780, "height": 1688, "smaller": [480] },
+  "app-resumo": { "width": 780, "height": 1688, "smaller": [480] },
+  "app-chat": { "width": 780, "height": 1688, "smaller": [480] },
+  "montagem-automatica": { "width": 1200, "height": 1085, "smaller": [640, 960] },
+  "painel-celular": { "width": 600, "height": 1149, "smaller": [320] },
+  "rastreio": { "width": 800, "height": 889, "smaller": [480, 640] },
+  "simulacao": { "width": 2560, "height": 1440, "smaller": [960, 1280, 1600] }
+}

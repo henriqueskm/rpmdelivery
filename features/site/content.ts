@@ -1,4 +1,5 @@
 // Text and links of the public site (rpmdelivery.com.br). Kept apart from the markup so copy changes stay small.
+import type { SiteImageName } from "./site-image";
 
 const whatsappNumber = "5511916178326";
 
@@ -43,10 +44,10 @@ export const storeFeatures: Feature[] = [
   { title: "Fechamento do dia e relatórios", text: "Quanto cada motoboy recebe, relatório das entregas e mapa de calor dos pedidos." },
 ];
 
-export const courierScreens = [
-  { src: "/site/app-rota.webp", title: "A entrega da vez", text: "Endereço, observação, quanto cobrar e como. Desliza para confirmar.", alt: "Tela Minha rota com cliente, endereço, prazo, forma de pagamento e botão de deslizar." },
-  { src: "/site/app-resumo.webp", title: "O dia na palma da mão", text: "Entregas feitas, valor da encosta e quanto ele tem a receber hoje.", alt: "Resumo de hoje aberto sobre a rota: R$ 58,00 a receber, 4 entregas, encosta e valor das entregas." },
-  { src: "/site/app-chat.webp", title: "Conversa com a loja", text: "Respostas prontas como “Estou chegando”, sem precisar ligar.", alt: "Conversa entre o motoboy e a loja, com respostas rápidas como Estou chegando." },
+export const courierScreens: { image: SiteImageName; title: string; text: string; alt: string }[] = [
+  { image: "app-rota", title: "A entrega da vez", text: "Endereço, observação, quanto cobrar e como. Desliza para confirmar.", alt: "Tela Minha rota com cliente, endereço, prazo, forma de pagamento e botão de deslizar." },
+  { image: "app-resumo", title: "O dia na palma da mão", text: "Entregas feitas, valor da encosta e quanto ele tem a receber hoje.", alt: "Resumo de hoje aberto sobre a rota: R$ 58,00 a receber, 4 entregas, encosta e valor das entregas." },
+  { image: "app-chat", title: "Conversa com a loja", text: "Respostas prontas como “Estou chegando”, sem precisar ligar.", alt: "Conversa entre o motoboy e a loja, com respostas rápidas como Estou chegando." },
 ];
 
 export const courierExtras = [
