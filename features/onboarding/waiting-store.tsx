@@ -21,7 +21,7 @@ export function WaitingStore() {
   // The notice of the signup may not have gone out (no connection at that moment): asked again here.
   useEffect(() => { if (pending) pingAdminAlerts(); }, [pending]);
   if (state.status !== "ready" || !state.restaurant)
-    return <WorkspaceStatus message={state.status === "error" ? state.message : undefined} retry={retry} />;
+    return <WorkspaceStatus message={state.status === "error" ? state.message : undefined} retry={retry} card />;
   const { name, status, createdAt } = state.restaurant;
   return (
     <AuthShell>

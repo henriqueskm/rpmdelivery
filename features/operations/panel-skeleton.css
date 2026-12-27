@@ -1,0 +1,5 @@
+.panel-skeleton-account { width: 140px; height: 32px; margin-left: auto; }
+.panel-skeleton-heading { width: 96px; height: 16px; }
+.panel-skeleton-row { height: 84px; margin: 12px 14px; }
+.panel-skeleton-map { min-height: 60dvh; border-radius: 10px; }
+@media (min-width: 1100px) { .panel-skeleton-map { flex: 1; } }

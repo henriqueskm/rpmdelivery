@@ -1,0 +1,12 @@
+/* The outline of a screen while it loads. Neutral greens of the page, never the brand's orange. */
+.skeleton { display: block; border-radius: 8px; background: #e4e9e1; animation: skeleton-pulse 1.4s ease-in-out infinite alternate; }
+@keyframes skeleton-pulse { from { opacity: 1; } to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+/* Said to screen readers; the eye has the outline. */
+.skeleton-status { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.page-skeleton { width: 100%; max-width: 1040px; margin: 0 auto; padding: 36px clamp(16px, 4vw, 36px); }
+.page-skeleton > div { display: grid; gap: 16px; }
+.skeleton-title { width: min(280px, 60%); height: 30px; }
+.skeleton-line { width: min(460px, 85%); height: 14px; margin-bottom: 12px; }
+.skeleton-card { height: 148px; border-radius: 12px; }
