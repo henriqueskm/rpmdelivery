@@ -80,7 +80,12 @@ export function StoreShell({ children }: { children: ReactNode }) {
   }
   /** Escapes in a row close the dialog without asking: what was typed comes back, or the address follows. */
   function closedByBrowser(element: HTMLDialogElement) {
-    if (typed.current) { element.showModal(); typed.current.focus(); }
+    if (typed.current) {
+      // Shown again, the shell would cover a question already open: that one is asked anew, on top.
+      confirm.current?.close();
+      element.showModal();
+      typed.current.focus();
+    }
     backToPanel();
   }
   function noteTyping(event: SyntheticEvent<HTMLElement>) {
