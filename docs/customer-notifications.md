@@ -1,8 +1,8 @@
 # Avisos automáticos ao cliente — "saiu para entrega" e "está chegando"
 
-Quando o motoboy toca **Iniciar rota**, cada cliente da rota recebe no WhatsApp: "Seu pedido de *Loja* saiu para entrega. Acompanhe por aqui: *link*". Ninguém na loja precisa enviar nada, e o telefone do cliente nunca passa pelo motoboy.
+Quando o motoboy toca **Iniciar rota**, cada cliente da rota recebe no WhatsApp que o pedido saiu para entrega, com o link de acompanhamento (textos do número da loja em [store-whatsapp.md](store-whatsapp.md); os da Meta são os modelos abaixo). Ninguém na loja precisa enviar nada, e o telefone do cliente nunca passa pelo motoboy.
 
-Depois, quando o motoboy chega a **500 m** do endereço do cliente da vez, esse cliente recebe: "Seu pedido de *Loja* está chegando! Vá recebê-lo na porta. Acompanhe: *link*". Uma vez por pedido, e só para pedidos com o endereço no mapa.
+Depois, quando o motoboy chega a **500 m** do endereço do cliente da vez, esse cliente recebe o aviso de que o pedido está chegando, também com o link. Uma vez por pedido, e só para pedidos com o endereço no mapa.
 
 **No máximo duas mensagens por pedido.** Até a migration `20261209120000` havia também o "Você é o próximo" pelo WhatsApp, mas ele podia chegar 20 minutos antes do motoboy. Ele continua na página de acompanhamento e nas notificações do navegador. Mensagens dele que já estavam na fila ainda saem.
 

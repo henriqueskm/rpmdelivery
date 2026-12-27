@@ -23,11 +23,16 @@ test("sem servidor ou site em https os avisos pela loja ficam desligados", () =>
   assert.deepEqual(read({ ORKESIO_SERVER_URL: " https://rpm.orkesio.dev/ ", PUBLIC_SITE_URL: "https://rpm.example/app" }), config);
 });
 
-test("os dois avisos: as palavras de sempre, sem marcas vindas do nome da loja", () => {
+test("os dois avisos: as palavras aprovadas, sem marcas vindas do nome da loja", () => {
   const link = "https://rpm.example/acompanhar/3f2504e0-4f89-41d3-9a0c-0305e82c3301";
-  assert.equal(messageText(config, item("n1")), `Seu pedido de *Pizzaria Boa name* saiu para entrega. Acompanhe por aqui: ${link}`);
+  const left = "🛵 Seu pedido de *Pizzaria Boa name* saiu para entrega!\n\n"
+    + `No link você acompanha a entrega pelo mapa, vê a previsão e pode falar com o motoboy pelo chat:\n${link}`;
+  assert.equal(messageText(config, item("n1")), left);
+  assert.equal(messageText(config, { ...item("n1"), deliveryCode: false }), left);
+  assert.equal(messageText(config, { ...item("n1"), deliveryCode: true }),
+    `${left}\n\n🔑 O *código de entrega* também está no link. Informe ao motoboy quando ele chegar.`);
   assert.equal(messageText(config, item("n1", "COURIER_NEARBY")),
-    `Seu pedido de *Pizzaria Boa name* está chegando! Vá recebê-lo na porta. Acompanhe: ${link}`);
+    `📍 Seu pedido de *Pizzaria Boa name* está chegando! O motoboy já está perto do seu endereço.\n\nAcompanhe por aqui:\n${link}`);
   assert.throws(() => messageText(config, item("n1", "DELIVERY_COMPLETED")), /UNSUPPORTED_TYPE/);
   assert.throws(() => messageText(config, { ...item("n1"), trackingToken: "../x" }), /INVALID_TRACKING_TOKEN/);
   assert.throws(() => sendText(config, inbox, { ...item("n1"), to: "11912345678" }), /INVALID_PHONE/);
