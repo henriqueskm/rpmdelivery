@@ -78,14 +78,21 @@ function recipient(phone: string) {
   return phone.slice(1);
 }
 
-/** Same words the customer already got: docs/customer-notifications.md. An unknown kind is never sent. */
+/** The words Henrique approved: docs/store-whatsapp.md. An unknown kind is never sent. */
 export function messageText(config: OrkesioConfig, item: ClaimedNotification): string {
   if (!TRACKING_TOKEN.test(item.trackingToken)) throw new Error("INVALID_TRACKING_TOKEN");
   const store = oneLine(item.restaurantName);
   if (!store) throw new Error("INVALID_STORE_NAME");
   const link = `${config.siteUrl}/acompanhar/${item.trackingToken.toLowerCase()}`;
-  if (item.type === "TRACKING_LINK") return `Seu pedido de *${store}* saiu para entrega. Acompanhe por aqui: ${link}`;
-  if (item.type === "COURIER_NEARBY") return `Seu pedido de *${store}* está chegando! Vá recebê-lo na porta. Acompanhe: ${link}`;
+  if (item.type === "TRACKING_LINK") return [
+    `🛵 Seu pedido de *${store}* saiu para entrega!`,
+    `No link você acompanha a entrega pelo mapa, vê a previsão e pode falar com o motoboy pelo chat:\n${link}`,
+    ...(item.deliveryCode === true
+      ? ["🔑 O *código de entrega* também está no link. Informe ao motoboy quando ele chegar."] : []),
+  ].join("\n\n");
+  if (item.type === "COURIER_NEARBY") {
+    return `📍 Seu pedido de *${store}* está chegando! O motoboy já está perto do seu endereço.\n\nAcompanhe por aqui:\n${link}`;
+  }
   throw new Error("UNSUPPORTED_TYPE");
 }
 

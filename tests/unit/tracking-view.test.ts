@@ -27,7 +27,7 @@ test("área aproximada e distância só passam quando bem formadas", () => {
 });
 
 test("resposta do get_tracking é validada antes de virar tela", () => {
-  assert.deepEqual(parseTracking(base), { ...base, courierWay: null, stopsBefore: 2, promisedAt: null, arrivedAt: null, deliveryCode: false, store: null, chat: null });
+  assert.deepEqual(parseTracking(base), { ...base, courierWay: null, stopsBefore: 2, promisedAt: null, arrivedAt: null, deliveryCode: false, deliveryCodeDigits: null, store: null, chat: null });
   // The arrival counts only on the customer's turn.
   assert.equal(parseTracking({ ...base, status: "NEXT", arrivedAt: "2026-11-13T22:55:00Z" })?.arrivedAt, "2026-11-13T22:55:00Z");
   assert.equal(parseTracking({ ...base, arrivedAt: "2026-11-13T22:55:00Z" })?.arrivedAt, null);
@@ -36,6 +36,11 @@ test("resposta do get_tracking é validada antes de virar tela", () => {
   assert.equal(parseTracking({ ...base, deliveryCode: true })?.deliveryCode, true);
   assert.equal(parseTracking({ ...base, status: "DELIVERED", deliveryCode: true })?.deliveryCode, false);
   assert.equal(parseTracking({ ...base, deliveryCode: "true" })?.deliveryCode, false);
+  // Its digits: only with the code asked, and only four of them.
+  const digits = (more: object) => parseTracking({ ...base, deliveryCode: true, deliveryCodeDigits: "0482", ...more })?.deliveryCodeDigits;
+  assert.equal(digits({}), "0482");
+  for (const none of [{ deliveryCode: false }, { status: "DELIVERED" }, { deliveryCodeDigits: "482" },
+    { deliveryCodeDigits: 4821 }, { deliveryCodeDigits: "48a1" }, { deliveryCodeDigits: null }]) assert.equal(digits(none), null);
   assert.deepEqual(parseTracking({ ...base, storeLocation: { latitude: -23.01, longitude: -46.83 } })?.store,
     { latitude: -23.01, longitude: -46.83 });
   for (const bad of [null, [], "x", { ...base, status: "LOST" }, { ...base, restaurantName: "" }])

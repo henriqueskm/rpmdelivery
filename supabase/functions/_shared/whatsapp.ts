@@ -22,6 +22,8 @@ export type ClaimedNotification = {
   to: string;
   trackingToken: string;
   restaurantName: string;
+  /** The store asks this customer for a code at the door (not iFood's). Absent before 20270104120000. */
+  deliveryCode?: boolean;
 };
 
 export type SendOutcome = {

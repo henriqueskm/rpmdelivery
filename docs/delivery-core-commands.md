@@ -595,8 +595,11 @@ iFood** e tem o **celular do cliente** (`customer_phone`; contato de app ou núm
 lugar do "Entregue", com "Peça ao cliente os 4 últimos números do telefone dele.", e manda para
 `complete_delivery_with_code`. Sem internet o código não fica guardado no celular: os números ficam no cartão para tentar de novo.
 
-**Cliente:** a página de acompanhamento traz `deliveryCode` enquanto o pedido está vindo e mostra "Código de entrega: os 4
-últimos números do seu telefone. Diga ao entregador na porta." Nunca os números.
+**Cliente:** enquanto o pedido está vindo, a página de acompanhamento mostra os 4 números ("Código de entrega", com "Diga ao
+entregador só quando ele chegar."). Vêm em `deliveryCodeDigits` (migration `20270104120000`, pedido do Henrique em 27/12/2026;
+antes a página só dizia que eram os 4 últimos do telefone). Quem tem o link vê o código: o link só vai para o celular do
+cliente ou é passado pela loja. O motoboy não tem como lê-lo: a mesma migration tira dele a leitura direta da tabela
+`deliveries` (o app só usa os comandos).
 
 **Implantação:** primeiro a migration (com a opção desligada nada muda), depois o painel e o app 1.0.17. Só ligar a opção
 numa loja quando os motoboys dela estiverem no 1.0.17: no app antigo, a parada com código abre o cartão do iFood, que

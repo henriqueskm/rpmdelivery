@@ -65,12 +65,21 @@ select core_test.check('the route carries no customer phone, no code, no app con
  and core_test.as_actor(96,'select public.get_courier_route()')::text not like '%5678%'
  and core_test.as_actor(96,'select public.get_courier_route()')::text not like '%95555%'
  and core_test.as_actor(96,'select public.get_courier_route()')::text not like '%0800%');
-select core_test.check('the customer''s page says a code will be asked, without the digits',
+select core_test.check('the customer''s page shows the code, only for an order that asks for one',
  (public.get_tracking((select tracking_token from public.deliveries where id=core_test.s('qc1')))->>'deliveryCode')::boolean
  and not (public.get_tracking((select tracking_token from public.deliveries where id=core_test.s('qc3')))->>'deliveryCode')::boolean
- and public.get_tracking((select tracking_token from public.deliveries where id=core_test.s('qc1')))::text not like '%"1234"%');
+ and public.get_tracking((select tracking_token from public.deliveries where id=core_test.s('qc1')))->>'deliveryCodeDigits'='1234'
+ and public.get_tracking((select tracking_token from public.deliveries where id=core_test.s('qc3')))->'deliveryCodeDigits'='null'::jsonb);
 
 select core_test.as_actor(96,format($s$select public.start_route(%L,1)$s$,core_test.s('route_q')));
+select set_config('core.claim_q',public.claim_route_notifications(core_test.id(96),core_test.s('route_q'))::text,false);
+select core_test.check('"saiu para entrega" says which orders ask for a code: the store''s, never iFood''s',
+ (select bool_and((c->>'deliveryCode')::boolean) and count(*)=2 from jsonb_array_elements(current_setting('core.claim_q')::jsonb) c
+   join public.deliveries d on d.tracking_token=(c->>'trackingToken')::uuid
+   where d.id in (core_test.s('qc1'),core_test.s('qc2')))
+ and not exists (select 1 from jsonb_array_elements(current_setting('core.claim_q')::jsonb) c
+   join public.deliveries d on d.tracking_token=(c->>'trackingToken')::uuid
+   where d.id not in (core_test.s('qc1'),core_test.s('qc2')) and (c->>'deliveryCode')::boolean is distinct from false));
 
 -- ---------------------------------------------------------
 -- At the door
@@ -112,6 +121,8 @@ select core_test.check('the right code completes the delivery, even far from the
 select core_test.check('a retry after a lost answer is the same delivery, whatever the digits',
  (core_test.as_actor(96,format($s$select public.complete_delivery_with_code(core_test.id(8612),%L,%L,'0000')$s$,
    core_test.s('route_q'),core_test.s('qc1')))->>'replayed')::boolean);
+select core_test.check('delivered, the customer''s page no longer shows the code',
+ public.get_tracking((select tracking_token from public.deliveries where id=core_test.s('qc1')))->'deliveryCodeDigits'='null'::jsonb);
 select core_test.check('and nothing was recorded twice',
  (select count(*)=1 from public.delivery_attempts where delivery_id=core_test.s('qc1')));
 select core_test.check('the digits are never stored',
@@ -120,6 +131,9 @@ select core_test.check('the digits are never stored',
 
 -- The store turns it off with qc2 on the street: the plain "Entregue" works again.
 select core_test.as_actor(95,$s$select public.set_delivery_code_required(core_test.id(125),false)$s$);
+select core_test.check('turned off, the customer''s page stops showing the code',
+ (select not (t->>'deliveryCode')::boolean and t->'deliveryCodeDigits'='null'::jsonb
+   from public.get_tracking((select tracking_token from public.deliveries where id=core_test.s('qc2'))) t));
 select core_test.check('turned off, the stop no longer asks and the code command says so',
  (select not (s->>'codeRequired')::boolean from jsonb_array_elements(core_test.as_actor(96,'select public.get_courier_route()')->'stops') s
    where (s->>'deliveryId')::uuid=core_test.s('qc2'))
