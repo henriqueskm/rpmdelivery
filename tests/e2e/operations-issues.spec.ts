@@ -152,15 +152,15 @@ test("lembrete suave repete até resolver a última ocorrência, mesmo com o avi
   await expect(page.getByRole("button",{name:"Silenciar alertas"})).toBeVisible();expect(await reminders()).toEqual([]);
   // A new issue: the usual signal now, the reminder one interval later; closing the notice does not stop it.
   await page.getByRole("button",{name:"Simular nova ocorrência",exact:true}).click();
-  await expect.poll(reminders).toEqual([playing(20)]);
+  await expect.poll(reminders).toEqual([playing(8)]);
   await page.getByRole("button",{name:"Fechar aviso sem resolver ocorrências"}).click();
-  await expect(page.locator(".ops-new-issue")).toHaveCount(0);expect(await reminders()).toEqual([playing(20)]);
+  await expect(page.locator(".ops-new-issue")).toHaveCount(0);expect(await reminders()).toEqual([playing(8)]);
   // Muted stops it; turned on again with the issue still open, it is heard right away.
-  await sound("Silenciar alertas");await expect.poll(reminders).toEqual([stopped(20)]);
-  await sound("Ativar som de alertas");await expect.poll(reminders).toEqual([stopped(20),playing(0)]);
+  await sound("Silenciar alertas");await expect.poll(reminders).toEqual([stopped(8)]);
+  await sound("Ativar som de alertas");await expect.poll(reminders).toEqual([stopped(8),playing(0)]);
   await page.getByRole("button",{name:/ocorrências? para decidir$/}).click();
   await center(page).getByRole("button",{name:/Tentar novamente/}).first().click();
-  await expect.poll(reminders).toEqual([stopped(20),stopped(0)]);
+  await expect.poll(reminders).toEqual([stopped(8),stopped(0)]);
 });
 test("áudio bloqueado ou indisponível mantém opt-in desligado e alertas visuais utilizáveis",async({page})=>{
   for(const blocked of [false,true]){

@@ -1,6 +1,6 @@
 // The reminder that an occurrence is still open: two low, round notes that fade out like a small bell.
 // Slow attack and no harsh harmonics, so it can repeat through a whole shift without tiring anyone.
-export const REMINDER_SECONDS = 20;
+export const REMINDER_SECONDS = 8;
 export const CHIME_SECONDS = 1.8;
 
 const PEAK = 0.08;

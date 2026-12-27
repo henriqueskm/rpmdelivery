@@ -1,10 +1,10 @@
 import { REMINDER_SECONDS, softChime } from "./soft-chime.ts";
 
-// Local two-note signal, and a softer reminder that repeats while something is open. Context is created/resumed only inside an explicit user gesture.
+// Local two-note signal, and a softer reminder that repeats while something is open.
 export function createAlertSound() {
   let context: AudioContext | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let enabled = false, nextAllowedAt = 0;
+  let enabled = false, nextAllowedAt = 0, turns = 0;
   const nodes = new Set<OscillatorNode>();
   let reminding = false, reminder: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
   function cancel() {
@@ -37,22 +37,27 @@ export function createAlertSound() {
     reminding = active;
     if (active) startReminder(REMINDER_SECONDS); else stopReminder();
   }
+  /** False while the browser holds the sound back (it waits for the first click on the page) or has none. */
   async function enable() {
     if (typeof AudioContext === "undefined") return false;
+    const turn = turns;
     try {
       context ??= new AudioContext();
       let deadline: ReturnType<typeof setTimeout> | undefined;
       try {
         await Promise.race([context.resume(), new Promise<never>((_,reject) => {deadline = setTimeout(() => reject(new Error("audio unavailable")), 2500);})]);
       } finally {clearTimeout(deadline);}
-      enabled = context.state === "running";
-    } catch {enabled = false;}
+    } catch {}
+    // Silenced while the browser was still answering: stays silent.
+    if (turn !== turns) return enabled;
+    // Read from the context, not from this attempt: another one may have worked meanwhile.
+    enabled = context?.state === "running";
     // Turned on with something already open: the first chime is heard right away.
     startReminder(0);
     return enabled;
   }
   function disable() {
-    enabled = false; cancel();
+    enabled = false; turns++; cancel();
     // Disconnected at once: the context is suspended next, and a scheduled fade would be heard on the way back.
     reminder?.gain.disconnect(); stopReminder();
     if (context?.state === "running") void context.suspend().catch(() => {});

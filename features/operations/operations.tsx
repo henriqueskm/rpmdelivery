@@ -292,7 +292,7 @@ function OperationsWorkspace({
   /** Real data: "Faltou item" from the couriers, for the store to resolve in the Central. */
   const missingReports = live?.board.missingItems;
   const openMissing = useMemo(() => openReports(missingReports), [missingReports]);
-  const alerts=useIssueAlerts(state,viewedAlerts,openMissing.length>0);
+  const alerts=useIssueAlerts(state,viewedAlerts,{otherOpen:openMissing.length>0,onByDefault:!!live});
   /** Real data: the conversations with the couriers of the day ("Conversas"). */
   const chat = useShiftChats(!!live, live?.receivedAt ?? 0);
   const boardChats = live?.board.chats;

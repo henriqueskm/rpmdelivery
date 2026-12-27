@@ -157,6 +157,65 @@ test("ocorrência decidida pela Central e rota mudada em outro aparelho", async 
   expect(errors).toEqual([]);
 });
 
+test("som das ocorrências já vem ligado, repete até resolver tudo e Silenciar fica valendo no computador", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { reminders: string[]; allowSound: boolean };
+    w.reminders = [];
+    // Like a page just reloaded: the browser holds the sound until the first click.
+    w.allowSound = false;
+    window.addEventListener("click", () => { w.allowSound = true; }, true);
+    const start = AudioBufferSourceNode.prototype.start, stop = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.start = function (...args) { w.reminders.push("start"); return start.apply(this, args); };
+    AudioBufferSourceNode.prototype.stop = function (...args) { w.reminders.push("stop"); return stop.apply(this, args); };
+    const resume = AudioContext.prototype.resume;
+    AudioContext.prototype.resume = function () { return w.allowSound ? resume.call(this) : Promise.reject(new Error("blocked")); };
+    const state = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, "state")!;
+    Object.defineProperty(AudioContext.prototype, "state", { configurable: true,
+      get() { return w.allowSound ? state.get!.call(this) : "suspended"; } });
+  });
+  const reminders = () => page.evaluate(() => (window as unknown as { reminders: string[] }).reminders);
+  const mute = page.getByRole("button", { name: "Silenciar alertas" }), unmute = page.getByRole("button", { name: "Ativar som de alertas" });
+  const backend = storeBackend();
+  backend.board.missingItems.push(missingGuarana());
+  await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  // The click that signs in already lets the sound start.
+  await openPanel(page);
+  await expect(mute).toBeVisible();
+  await expect.poll(reminders).toEqual(["start"]);
+
+  // Reloaded: silent until the first click anywhere, then on by itself.
+  await page.reload();
+  await expect(unmute).toBeVisible();
+  expect(await reminders()).toEqual([]);
+  await page.locator(".ops-body").click({ position: { x: 2, y: 2 } });
+  await expect(mute).toBeVisible();
+  await expect.poll(reminders).toEqual(["start"]);
+
+  // One solved, "Faltou item" still open: it goes on. Both solved: it stops.
+  await page.getByRole("button", { name: "2 ocorrências para decidir" }).click();
+  const center = page.getByRole("dialog", { name: "Central de ocorrências" });
+  await center.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(center.getByRole("tab", { name: "Pendentes (1)" })).toBeVisible();
+  expect(await reminders()).toEqual(["start"]);
+  await center.getByRole("article", { name: "Faltou item no pedido #1051" }).getByRole("button", { name: "Já resolvido" }).click();
+  await expect.poll(reminders).toEqual(["start", "stop"]);
+  await center.getByRole("button", { name: "Fechar Central de ocorrências" }).click();
+
+  // Silenced by the store: stays silent after a reload, whatever is clicked, until the store turns it on.
+  await mute.click();
+  await expect(unmute).toBeVisible();
+  await page.reload();
+  await page.locator(".ops-body").click({ position: { x: 2, y: 2 } });
+  await expect(unmute).toBeVisible();
+  await unmute.click();
+  await expect(mute).toBeVisible();
+  await page.reload();
+  await page.locator(".ops-body").click({ position: { x: 2, y: 2 } });
+  await expect(mute).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("sem conexão: primeira leitura permite tentar de novo e queda depois mantém o painel", async ({ page }) => {
   const backend = storeBackend();
   await mockSupabase(page, { existing: true, rpc: backend.handlers });

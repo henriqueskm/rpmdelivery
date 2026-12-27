@@ -535,7 +535,7 @@ O motoboy esquecia um item (o refrigerante, por exemplo) e só descobria depois 
 | `resolve_missing_items(restaurant, report, resolution, refund_cents)` | Só membros da loja. `SEND`: cria um pedido para o mesmo cliente e endereço (com o pino), só com o que faltou, `PAID` (não cobrar), referência "#1048 faltou" e a observação "Faltou do pedido #1048: …". Ele entra em Aguardando despacho para qualquer motoboy, e repetir não cria outro. `REFUND`: grava o valor (R$ 0,01 a R$ 100.000), e o reembolso é feito fora do app (Pix ou o app do pedido). `DONE`: só fecha. Outra decisão depois da primeira: `RPM_ISSUE_CLOSED`. |
 
 **Painel:** o quadro (`get_operations_board`) traz `missingItems`, com as ocorrências abertas e as das últimas 24 horas.
-- Uma ocorrência nova toca o som de alerta e, enquanto não for resolvida, um lembrete suave a cada 20 s.
+- Uma ocorrência nova toca o som de alerta e, enquanto não for resolvida, um lembrete suave a cada 8 s. No painel real o som já vem ligado; "Silenciar som" vale para aquele computador até a loja ativar de novo. O navegador só libera som depois do primeiro clique na página: até lá o botão mostra "Ativar som", e qualquer clique ou tecla liga.
 - Aparece o aviso "Faltou item no pedido #1048", com o botão "Resolver na Central".
 - O contador de pendências soma essas ocorrências.
 - Na Central de ocorrências, cada uma tem "Enviar o que faltou", "Reembolsar o cliente" (pede o valor), "Já resolvido" e "Conversar com o motoboy".
