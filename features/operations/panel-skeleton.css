@@ -1,5 +1,46 @@
-.panel-skeleton-account { width: 140px; height: 32px; margin-left: auto; }
+/* Both outlines are on the page; the page's class shows one (panel-skeleton.tsx). */
+.operations:not(.is-map) > .ops-header > :is(.is-action, .ops-map-filters, .panel-skeleton-tools),
+.operations:not(.is-map) > :is(.panel-skeleton-map, .ops-map-tabs),
+.is-map > .panel-skeleton > .ops-workspace { display: none; }
+
+/* ---------- Columns ---------- */
 .panel-skeleton-heading { width: 96px; height: 16px; }
 .panel-skeleton-row { height: 84px; margin: 12px 14px; }
-.panel-skeleton-map { min-height: 60dvh; border-radius: 10px; }
-@media (min-width: 1100px) { .panel-skeleton-map { flex: 1; } }
+.panel-skeleton-float.is-account { width: 140px; height: 32px; }
+.panel-skeleton-float > .skeleton { width: 100%; height: 100%; }
+
+/* ---------- "Mapa inteiro": the same places and sizes of map-layout.css ---------- */
+.panel-skeleton-map {
+  position: fixed; inset: 0; z-index: 0; background: #e6eae1 center / 1200px 800px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' fill='none' stroke='%23f7f9f4'%3E%3Cg stroke-width='16'%3E%3Cpath d='M0 260 1200 260M0 620 1200 620M330 0V800M860 0V800'/%3E%3C/g%3E%3Cg stroke-width='7'%3E%3Cpath d='M0 90H1200M0 430H1200M0 730H1200M120 0V800M560 0V800M700 0V800M1040 0V800'/%3E%3C/g%3E%3C/svg%3E");
+}
+.is-map .panel-skeleton-float { display: grid; place-items: center; flex: none; height: 54px; border-radius: 14px; background: #fff; box-shadow: var(--float); }
+.is-map .panel-skeleton-float > .skeleton { width: calc(100% - 28px); height: 14px; }
+.is-map .panel-skeleton-float.is-action { width: 151px; }
+.is-map .panel-skeleton-float.is-filter { width: 190px; }
+.is-map .panel-skeleton-float.is-filter:first-child { width: 219px; }
+.is-map .panel-skeleton-float.is-account { width: 150px; }
+.is-map .panel-skeleton-float.is-tool { width: 54px; }
+.is-map .panel-skeleton-tools { display: flex; flex: none; gap: 8px; }
+.panel-skeleton-tab { display: grid; justify-items: center; align-content: center; gap: 8px; height: 66px; }
+.panel-skeleton-tab > .skeleton { width: 22px; height: 22px; }
+.panel-skeleton-tab > .skeleton + .skeleton { width: 48px; height: 10px; }
+@media (max-width: 1540px) { .is-map .panel-skeleton-float.is-account { width: 42px; } }
+@media (max-width: 1300px) {
+  .is-map .panel-skeleton-float.is-action { width: 54px; }
+  .is-map .panel-skeleton-float.is-filter { width: 172px; }
+  .is-map .panel-skeleton-float.is-filter:first-child { width: 199px; }
+  .is-map .panel-skeleton-float.is-tool { width: 46px; }
+  .is-map .panel-skeleton-tools { gap: 6px; }
+}
+@media (max-width: 1120px) {
+  .is-map .panel-skeleton-float.is-filter { width: 120px; }
+  .is-map .panel-skeleton-float.is-filter:first-child { width: 130px; }
+  .is-map .panel-skeleton-float.is-filter:last-child { width: 88px; }
+}
+@media (max-width: 760px) {
+  .is-map .panel-skeleton-float { height: 46px; border-radius: 12px; }
+  .is-map .panel-skeleton-float.is-action { flex: 1; width: auto; }
+  .is-map .panel-skeleton-float.is-filter:nth-child(n) { width: auto; height: 44px; }
+  .panel-skeleton-tab { height: 54px; }
+}

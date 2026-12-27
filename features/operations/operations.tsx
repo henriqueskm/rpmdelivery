@@ -48,7 +48,7 @@ import { Icon } from "./ui";
 import { courierReturns, nextBack } from "./courier-return";
 import { EditingBar, SelectionBar, TappedOrder } from "./map/map-cards";
 import { MapFilters } from "./map/map-filters";
-import { PanelPageSkeleton, PanelSkeleton } from "./panel-skeleton";
+import { PanelHeaderSkeleton, PanelPageSkeleton, PanelSkeleton, usePanelSkeletonClass } from "./panel-skeleton";
 import { MapWorkspace } from "./map/map-workspace";
 import { routeText, tripText } from "./map/street-legs";
 import Link from "next/link";
@@ -175,11 +175,14 @@ function LiveOperations({ restaurantId, ...props }: {
   const board = state.status === "ready" ? state.board : undefined;
   const receivedAt = state.status === "ready" ? state.receivedAt : 0;
   const live = useMemo(() => board && { restaurantId, board, receivedAt, refresh }, [board, receivedAt, restaurantId, refresh]);
+  const loadingClass = usePanelSkeletonClass();
+  const loading = state.status === "loading";
   // Before the first board arrives the store still sees who is signed in and can leave.
   const shell = (content: ReactNode) => (
-    <main className="operations">
+    <main className={loading ? loadingClass : "operations"}>
       <header className="ops-header">
         <Brand href="/dashboard" />
+        {loading && <PanelHeaderSkeleton />}
         <div className="ops-account">
           {props.storeHref
             ? <StoreMenu restaurantName={props.restaurantName} email={props.email} storeHref={props.storeHref} reportsHref={props.reportsHref}
