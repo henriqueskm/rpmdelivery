@@ -457,37 +457,39 @@ test("sugerir rotas: junta pela rua e pelo caminho, explica o motivo e preenche 
   await expect(free).toContainText("Bruno Alves está livre");
   await expect(free).toContainText("4 pedidos esperando com endereço no mapa");
   await free.getByRole("button", { name: "Sugerir rotas" }).click();
-  const dialog = page.getByRole("dialog", { name: "Sugestões de rota" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("Sem os tempos das ruas agora: tempos estimados pela distância.");
-  await expect(dialog).toContainText("de bairros vizinhos (até 1,5 km)");
-  await expect(dialog.getByRole("link", { name: "Ajustar limites em Dados da loja" })).toHaveAttribute("href", "/loja");
+  const panel = page.getByRole("region", { name: "Sugestões de rota" });
+  await expect(panel).toContainText("Sem os tempos das ruas agora: tempos estimados pela distância.");
+  await panel.getByRole("button", { name: "Como as rotas são montadas" }).click();
+  await expect(panel).toContainText("de bairro vizinho (até 1,5 km)");
+  await expect(panel.getByRole("link", { name: "Ajustar limites em Dados da loja" })).toHaveAttribute("href", "/loja");
   // The store first, then the pinned waiting orders, most urgent first.
   expect(legRequests[0]).toMatchObject({ restaurantId: testRestaurant.id });
   expect((legRequests[0] as { points: unknown[] }).points[0]).toEqual({ latitude: -23.0, longitude: -46.8 });
   expect((legRequests[0] as { points: unknown[] }).points).toHaveLength(5);
 
-  const first = dialog.getByRole("listitem", { name: "Rota sugerida 1" });
-  await expect(first).toContainText("3 entregas");
-  await expect(first).toContainText("Motoboy: Bruno Alves · próximo da fila");
-  const stops = first.locator(".ops-suggestion-stops > li");
+  await expect(panel).toContainText("2 rotas para 1 motoboy livre");
+  await expect(panel).toContainText("3 entregas");
+  await expect(panel.getByLabel("Motoboy da rota 1")).toHaveValue("s-bruno");
+  const stops = panel.getByRole("list", { name: "Entregas da rota 1" }).getByRole("listitem");
   await expect(stops.nth(0)).toContainText("#2101 Paula Rocha");
-  await expect(stops.nth(0)).toContainText("Pedido base da rota");
+  await expect(stops.nth(0)).toContainText("Mais urgente da rota");
   await expect(stops.nth(1)).toContainText("#2102 Rui Campos");
   await expect(stops.nth(1)).toContainText("Mesma rua de #2101");
   // Further down the same way, in a bairro the history says is next door.
   await expect(stops.nth(2)).toContainText("#2103 Sara Lopes");
-  await expect(stops.nth(2)).toContainText(/Bairro vizinho de #210[12] \(centros a 1,4 km\)/);
-  const second = dialog.getByRole("listitem", { name: "Rota sugerida 2" });
-  await expect(second).toContainText("#2104 Tito Alves");
-  await expect(second).toContainText("Sem motoboy disponível agora");
-  await expect(dialog).toContainText("2 pedidos ficaram de fora por não ter o endereço confirmado no mapa: #1048, #1049.");
+  await expect(stops.nth(2)).toContainText(/Bairro vizinho de #210[12]/);
+  await panel.getByRole("button", { name: /^Rota 2/ }).click();
+  await expect(panel.getByRole("list", { name: "Entregas da rota 2" })).toContainText("#2104 Tito Alves");
+  await expect(panel).toContainText("Sem motoboy livre");
+  await expect(panel.getByRole("button", { name: "Atribuir rota" })).toBeDisabled();
+  await expect(panel).toContainText("2 pedidos ficaram de fora por não ter o endereço confirmado no mapa: #1048, #1049.");
   const width = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
   expect(width[0]).toBeLessThanOrEqual(width[1]);
 
-  // The suggestion only fills the Montagem; the store assigns as usual.
-  await first.getByRole("button", { name: "Usar esta rota na montagem" }).click();
-  await expect(dialog).toBeHidden();
+  // To change it by hand, the route goes to the Montagem; nothing is saved until the store assigns.
+  await panel.getByRole("button", { name: /^Rota 1/ }).click();
+  await panel.getByRole("button", { name: "Ajustar na montagem" }).click();
+  await expect(panel).toHaveCount(0);
   const sequence = page.getByLabel("Sequência planejada").locator(".ops-sequence > li");
   await expect(sequence).toHaveCount(3);
   await expect(sequence.nth(0)).toContainText("#2101 · Paula Rocha");
@@ -625,13 +627,16 @@ test("sugerir rotas com os tempos das ruas e os limites da loja", async ({ page 
   await expect(free).toHaveCount(0);
   await showArea(page, /^Montagem/);
   await page.getByRole("button", { name: "Sugerir rotas" }).click();
-  const dialog = page.getByRole("dialog", { name: "Sugestões de rota" });
-  await expect(dialog).toContainText("Tempos pelas ruas, sem trânsito.");
-  await expect(dialog).toContainText("de bairros vizinhos (até 1,5 km) e os que ficam no caminho (até 5 min a mais)");
-  await expect(dialog).toContainText("com até 2 entregas por rota");
+  const panel = page.getByRole("region", { name: "Sugestões de rota" });
+  await panel.getByRole("button", { name: "Como as rotas são montadas" }).click();
+  await expect(panel).toContainText("Minutos e km já contam a volta para a loja, sem trânsito.");
+  await expect(panel).toContainText("de bairro vizinho (até 1,5 km). Por último, quem fica no caminho (até 5 min a mais)");
+  await expect(panel).toContainText("Vão até 2 entregas por rota");
+  await expect(panel).not.toContainText("Sem os tempos das ruas");
   // Separated by the street times; each alone.
-  await expect(dialog.getByRole("listitem", { name: "Rota sugerida 1" })).toContainText("1 entrega");
-  await expect(dialog.getByRole("listitem", { name: "Rota sugerida 2" })).toContainText("1 entrega");
+  await expect(panel.getByRole("list", { name: "Entregas da rota 1" }).getByRole("listitem")).toHaveCount(1);
+  await panel.getByRole("button", { name: /^Rota 2/ }).click();
+  await expect(panel.getByRole("list", { name: "Entregas da rota 2" }).getByRole("listitem")).toHaveCount(1);
 });
 
 test("sugerir rotas com dois motoboys livres divide a rota para nenhum ficar parado", async ({ page }) => {
@@ -661,34 +666,30 @@ test("sugerir rotas com dois motoboys livres divide a rota para nenhum ficar par
   await free.getByRole("button", { name: "Agora não" }).click();
   await showArea(page, /^Montagem/);
   await page.getByRole("button", { name: "Sugerir rotas" }).click();
-  const dialog = page.getByRole("dialog", { name: "Sugestões de rota" });
-  await expect(dialog).toContainText("Com mais motoboys livres do que rotas, divide as maiores para nenhum ficar parado.");
+  const panel = page.getByRole("region", { name: "Sugestões de rota" });
+  const stops = (route: number) => panel.getByRole("list", { name: `Entregas da rota ${route}` }).getByRole("listitem");
+  await expect(stops(1)).toHaveCount(2);
+  await expect(stops(1).nth(0)).toContainText("#2201 Paula Rocha");
+  await expect(stops(1).nth(1)).toContainText("#2202 Rui Campos");
+  await expect(panel.getByLabel("Motoboy da rota 1")).toHaveValue("s-bruno");
+  await expect(panel).toContainText(/Dividida da rota de #2201 para nenhum motoboy ficar parado/);
 
-  const first = dialog.getByRole("listitem", { name: "Rota sugerida 1" });
-  await expect(first).toContainText("2 entregas");
-  await expect(first).toContainText("Motoboy: Bruno Alves · próximo da fila");
-  await expect(first).toContainText("#2201 Paula Rocha");
-  await expect(first).toContainText("#2202 Rui Campos");
-  await expect(first.locator(".ops-suggestion-split")).toHaveText(/^Dividida da rota de #2201 para nenhum motoboy ficar parado/);
-
-  const second = dialog.getByRole("listitem", { name: "Rota sugerida 2" });
-  await expect(second).toContainText("2 entregas");
-  await expect(second).toContainText("Motoboy: Eva Rocha");
+  await panel.getByRole("button", { name: /^Rota 2/ }).click();
+  await expect(panel.getByLabel("Motoboy da rota 2")).toHaveValue("s-eva");
   // Its own base, and the reasons told again inside it; its customers no longer wait for Centro.
-  const stops = second.locator(".ops-suggestion-stops > li");
-  await expect(stops.nth(0)).toContainText("#2203 Sara Lopes");
-  await expect(stops.nth(0)).toContainText("Pedido base da rota");
-  await expect(stops.nth(1)).toContainText("#2204 Teo Dias");
-  await expect(stops.nth(1)).toContainText("Mesma rua de #2203");
-  await expect(second.locator(".ops-suggestion-split")).toHaveText(
-    /^Dividida da rota de #2201 para nenhum motoboy ficar parado · um pedido chega até \d+ min antes$/);
-  await expect(dialog.getByRole("listitem", { name: "Rota sugerida 3" })).toHaveCount(0);
+  await expect(stops(2)).toHaveCount(2);
+  await expect(stops(2).nth(0)).toContainText("#2203 Sara Lopes");
+  await expect(stops(2).nth(0)).toContainText("Mais urgente da rota");
+  await expect(stops(2).nth(1)).toContainText("#2204 Teo Dias");
+  await expect(stops(2).nth(1)).toContainText("Mesma rua de #2203");
+  await expect(panel).toContainText(/Dividida da rota de #2201 para nenhum motoboy ficar parado · um pedido chega até \d+ min antes/);
+  await expect(panel.getByRole("button", { name: /^Rota 3/ })).toHaveCount(0);
   const width = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
   expect(width[0]).toBeLessThanOrEqual(width[1]);
 
   // Eva's route fills the Montagem with her.
-  await second.getByRole("button", { name: "Usar esta rota na montagem" }).click();
-  await expect(dialog).toBeHidden();
+  await panel.getByRole("button", { name: "Ajustar na montagem" }).click();
+  await expect(panel).toHaveCount(0);
   const sequence = page.getByLabel("Sequência planejada").locator(".ops-sequence > li");
   await expect(sequence).toHaveCount(2);
   await expect(sequence.nth(0)).toContainText("#2203 · Sara Lopes");
@@ -705,7 +706,7 @@ test("sugerir rotas sem o endereço da loja no mapa explica o que falta", async 
   await openPanel(page);
   await showArea(page, /^Montagem/);
   await page.getByRole("button", { name: "Sugerir rotas" }).click();
-  await expect(page.getByRole("dialog", { name: "Sugestões de rota" }).getByRole("status"))
+  await expect(page.getByRole("region", { name: "Sugestões de rota" }).getByRole("status"))
     .toContainText("a loja precisa do endereço confirmado no mapa");
 });
 

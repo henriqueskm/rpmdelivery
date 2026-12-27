@@ -12,12 +12,18 @@ import { routeAhead, tripSegments, type Segment, type StreetLegs } from "./stree
 import type { MapView } from "./view-state";
 
 type Point = { latitude: number; longitude: number };
+/**
+ * A suggested route open in evidence: its orders are the [Scene.selected] ones, and the others step back.
+ * Changing [frame] frames the route again; [role]: why an order is where it is, and what a click on it does.
+ */
+export type MapGuide = { frame: number; late: readonly string[]; role: (id: string) => { why: string; action: string } };
 type Scene = {
   store?: Point; orders: DemoOrder[]; selected: string[]; routes: MapRoute[]; view: MapView; now: number;
   /** The ways along the streets already known; the other lines are straight and dashed. */
   legs: StreetLegs;
   /** Order under the mouse in the open list: its pin stands out. */
   peek: readonly string[];
+  guide?: MapGuide;
 };
 type Placed = { marker: Marker; node: HTMLElement; key: string };
 type Live = { map: MapboxMap; placed: Map<string, Placed>; create: (options: MarkerOptions) => Marker; styled: boolean; framed: boolean;
@@ -45,11 +51,11 @@ const MAP_LOCALE = {
 
 type Line = Segment & { color: string; dim: boolean };
 
-function lines({ store, orders, selected, routes, view, legs }: Scene): Line[] {
+function lines({ store, orders, selected, routes, view, legs, guide }: Scene): Line[] {
   const chosen = selected.flatMap(id => orders.find(order => order.id === id)?.location ?? []);
   return [
     ...(view.filters.routes ? routes.flatMap(route => routeAhead(route, store, legs).segments.map(segment => ({ ...segment,
-      color: route.color, dim: !!view.routeId && view.routeId !== route.id }))) : []),
+      color: route.color, dim: !!guide || (!!view.routeId && view.routeId !== route.id) }))) : []),
     ...(view.filters.builder && chosen.length
       ? tripSegments([...(store ? [store] : []), ...chosen], legs).map(segment => ({ ...segment, color: BUILDER_COLOR, dim: !!view.routeId })) : []),
   ];
@@ -64,7 +70,7 @@ const lineData = (scene: Scene) => ({
 
 /** Keeps the markers already right, moves the ones that moved, and rebuilds only what changed its looks. */
 function draw(live: Live, scene: Scene, events: Omit<MapEvents, "onBackground" | "onShowAll">) {
-  const { store, orders, selected, routes, view, now, peek } = scene;
+  const { store, orders, selected, routes, view, now, peek, guide } = scene;
   const seen = new Set<string>();
   const place = (id: string, key: string, at: Point, make: () => HTMLElement, layer: number, faded = false, options: MarkerOptions = {}) => {
     seen.add(id);
@@ -89,13 +95,17 @@ function draw(live: Live, scene: Scene, events: Omit<MapEvents, "onBackground" |
   for (const order of orders) {
     const position = view.filters.builder ? selected.indexOf(order.id) : -1;
     if (!order.location || (position < 0 && !view.filters.waiting)) continue;
-    const tone = orderTone(order, now);
-    const node = place(`order:${order.id}`, `${position}:${tone}:${order.reference}`, order.location, () => orderPin(order, now, position, events),
-      position >= 0 ? LAYER.first : tone === "late" ? LAYER.late : LAYER.usual, !!view.routeId, { anchor: "bottom", offset: [0, -7] });
+    const chosen = position >= 0;
+    // In a suggestion, late is what its times say, not only what the clock says now.
+    const tone = guide && chosen ? guide.late.includes(order.id) ? "late" : "green" : orderTone(order, now);
+    const action = guide?.role(order.id).action ?? (chosen ? "Tirar da rota" : "Pôr na rota");
+    const node = place(`order:${order.id}`, `${position}:${tone}:${order.reference}:${action}`, order.location,
+      () => orderPin(order, now, { position, tone, action }, events),
+      chosen ? LAYER.first : tone === "late" ? LAYER.late : LAYER.usual, !!view.routeId || (!!guide && !chosen), { anchor: "bottom", offset: [0, -7] });
     node.classList.toggle("is-peeked", peek.includes(order.id));
   }
   if (view.filters.routes) for (const route of routes) {
-    const faded = !!view.routeId && view.routeId !== route.id;
+    const faded = !!guide || (!!view.routeId && view.routeId !== route.id);
     for (const stop of route.stops) if (stop.at) place(`stop:${route.id}:${stop.id}`, `${stop.state}:${stop.number}:${route.color}`, stop.at,
       () => stopPin(route, stop, events.onRoute), stop.state === "done" ? LAYER.usual : view.routeId ? LAYER.first : stop.state === "failed" ? LAYER.courier : LAYER.usual, faded);
     // Anchored at the center of the dot under the wheels (bottom edge, 7 px up).
@@ -107,7 +117,7 @@ function draw(live: Live, scene: Scene, events: Omit<MapEvents, "onBackground" |
 }
 
 function frame(live: Live, scene: Scene, padding: PaddingOptions, animate: boolean) {
-  const points = framePoints({ ...scene, filters: scene.view.filters, routeId: scene.view.routeId });
+  const points = framePoints({ ...scene, filters: scene.view.filters, routeId: scene.view.routeId, chosenOnly: !!scene.guide && scene.selected.length > 0 });
   const bounds = pointsBounds(points);
   if (!bounds || points.length < 2) return false;
   const still = !animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -122,7 +132,7 @@ function frame(live: Live, scene: Scene, padding: PaddingOptions, animate: boole
  * as long as its place is on screen: tabs, filters and choices only change what is drawn, because Mapbox
  * bills each new map.
  */
-export function OperationsMap({ events, className, label, unavailable, padding, embedded = false, ...scene }: Scene & {
+export function OperationsMap({ events, className, label, unavailable, padding, embedded = false, hidden = false, ...scene }: Scene & {
   events: MapEvents; className: string; label: string;
   /** What the store reads when the map cannot load. */
   unavailable: string;
@@ -130,6 +140,8 @@ export function OperationsMap({ events, className, label, unavailable, padding, 
   padding: (height: number) => PaddingOptions;
   /** Inside a panel that scrolls: the wheel and one finger scroll the panel, and the view follows its size. */
   embedded?: boolean;
+  /** Out of sight but kept, so showing it again is not another map. */
+  hidden?: boolean;
 }) {
   const token = publicMapToken(process.env.NEXT_PUBLIC_MAPBOX_MAP_TOKEN);
   const container = useRef<HTMLDivElement>(null);
@@ -137,9 +149,9 @@ export function OperationsMap({ events, className, label, unavailable, padding, 
   const [failed, setFailed] = useState(!token);
   // The markers outlive many renders: what they call is always the latest handler.
   const call = useEffectEvent((run: (current: MapEvents) => void) => run(events));
-  const reframe = useEffectEvent((animate: boolean) => !!live.current && frame(live.current, scene, padding(live.current.map.getContainer().clientHeight), animate));
+  const reframe = useEffectEvent((animate: boolean) => !hidden && !!live.current && frame(live.current, scene, padding(live.current.map.getContainer().clientHeight), animate));
   const redraw = useEffectEvent(() => {
-    if (!live.current) return;
+    if (hidden || !live.current) return;
     draw(live.current, scene, {
       onToggle: id => call(current => current.onToggle(id)), onTap: id => call(current => current.onTap(id)),
       onHover: (id, anchor) => call(current => current.onHover(id, anchor)), onRoute: id => call(current => current.onRoute(id)),
@@ -204,18 +216,19 @@ export function OperationsMap({ events, className, label, unavailable, padding, 
     };
   }, [token]);
 
-  const { store, orders, selected, routes, view, now, peek, legs } = scene;
-  useEffect(() => { redraw(); }, [store, orders, selected, routes, view, now, peek, legs]);
+  const { store, orders, selected, routes, view, now, peek, legs, guide } = scene;
+  useEffect(() => { redraw(); }, [store, orders, selected, routes, view, now, peek, legs, guide, hidden]);
   // A tab opened or closed, one route alone or "Mostrar tudo": frame what is on the map now.
-  useEffect(() => { if (view.frame) reframe(true); }, [view.frame]);
+  const guided = guide?.frame;
+  useEffect(() => { if (view.frame) reframe(true); }, [view.frame, guided]);
 
   function zoom(step: 1 | -1) {
     if (!live.current) return;
     live.current.moved = true;
     if (step > 0) live.current.map.zoomIn(); else live.current.map.zoomOut();
   }
-  if (failed) return <p className="ops-map-off" role="status">{unavailable}</p>;
-  return <div className={`ops-map ${className}`}>
+  if (failed) return <p className="ops-map-off" role="status" hidden={hidden}>{unavailable}</p>;
+  return <div className={`ops-map ${className}`} hidden={hidden}>
     <div ref={container} className="ops-map-canvas" role="region" aria-label={label} />
     <div className="ops-map-zoom">
       <button type="button" aria-label="Mostrar tudo no mapa" title="Mostrar tudo no mapa" onClick={events.onShowAll}><Icon name="fit" /></button>

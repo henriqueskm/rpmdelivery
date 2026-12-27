@@ -20,7 +20,7 @@ A Directions API é cobrada por pedido, com até 25 pontos em cada um. As regras
 
 1. **Uma viagem, um pedido.** O painel manda loja, paradas na ordem e loja de novo para `POST /api/routing/paths`.
 2. **Só o que falta.** O servidor lê os trechos que a loja já tem (`read_route_paths`) e pede do primeiro ao último trecho que falta. Depois guarda (`save_route_paths`). Trocar a ordem só pede os pares novos.
-3. **Só quando a loja para de clicar.** Na montagem o painel espera 1,2 s sem mudança.
+3. **Só quando a loja para de clicar.** Na montagem o painel espera 1,2 s sem mudança. Em Sugestões de rota só a rota aberta é pedida, nunca as outras da lista.
 4. **Nada enquanto o motoboy segue um caminho conhecido.** Motoboy andando, entrega feita e painel atualizando a cada 5 s não consultam nada. Atribuir a rota montada também não: é a mesma viagem.
 5. **Uma vez por rota, com ou sem mapa na tela.** A coluna Motoboys também usa o caminho, para dizer quando cada um volta. Quase sempre a viagem já foi pedida na montagem e nada novo é cobrado.
 

@@ -40,22 +40,25 @@ export type OrderPinEvents = {
   onHover: (id: string | null, anchor?: DOMRect) => void;
 };
 
-/** A waiting order. In the route being built it grows, turns orange and shows its number in the sequence. */
-export function orderPin(order: DemoOrder, now: number, position: number, events: OrderPinEvents) {
+/**
+ * A waiting order. In the route being built it grows, turns orange and shows its number in the sequence
+ * ([position], from 0). [action]: what a click on it does.
+ */
+export function orderPin(order: DemoOrder, now: number, { position, tone, action }: { position: number; tone: string; action: string }, events: OrderPinEvents) {
   const info = deadlineInfo(order, now);
   const chosen = position >= 0;
   let touch = false;
   const node = button("ops-pin", `Pedido ${order.reference}, ${order.neighborhood}, ${info.label}. `
-    + (chosen ? `${position + 1}ª entrega da rota. Tirar da rota` : "Pôr na rota"),
+    + `${chosen ? `${position + 1}ª entrega da rota. ` : ""}${action}`,
   () => { events.onHover(null); if (touch) events.onTap(order.id); else events.onToggle(order.id); });
-  node.dataset.tone = orderTone(order, now);
+  node.dataset.tone = tone;
   node.dataset.order = order.id;
   if (chosen) {
     node.dataset.selected = "true";
     node.append(text("b", String(position + 1)));
   }
   // Late is never told by the red alone, which sits close to the orange of the chosen ones: it has its "!".
-  if (node.dataset.tone === "late") node.append(text("i", "!"));
+  if (tone === "late") node.append(text("i", "!"));
   node.append(`#${order.reference}`);
   node.addEventListener("pointerdown", event => { touch = event.pointerType === "touch"; });
   node.addEventListener("keydown", () => { touch = false; });
