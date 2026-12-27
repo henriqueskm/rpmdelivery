@@ -334,17 +334,22 @@ test("pedido entregue: o mascote se despede e não oferece avisos", async ({ pag
   await expect(mascot.getByRole("button")).toHaveCount(0);
 });
 
-test("loja que pede código na entrega: a página avisa sem mostrar os números", async ({ page }) => {
-  const mock = await mockTracking(page, { body: { ...states.onRoute, deliveryCode: true } });
+test("loja que pede código na entrega: a página mostra os números até o pedido chegar", async ({ page }) => {
+  const mock = await mockTracking(page, { body: { ...states.onRoute, deliveryCode: true, deliveryCodeDigits: "0482" } });
   await page.goto(`/acompanhar/${token}`);
-  const line = page.getByText("os 4 últimos números do seu telefone");
-  await expect(line).toBeVisible();
-  await expect(line).toContainText("Código de entrega:");
+  const code = page.locator(".tracking-code");
+  await expect(code).toContainText("Código de entrega");
+  await expect(code).toContainText("Diga ao entregador só quando ele chegar.");
+  await expect(code.getByText("0482", { exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("tracking-delivery-code.png") });
-  mock.set({ body: { ...states.delivered, deliveryCode: true } });
+  mock.set({ body: { ...states.delivered, deliveryCode: true, deliveryCodeDigits: "0482" } });
   await page.reload();
   await expect(page.getByText("Entregue", { exact: false }).first()).toBeVisible();
-  await expect(page.getByText("os 4 últimos números do seu telefone")).toHaveCount(0);
+  await expect(code).toHaveCount(0);
+  // A database without the digits yet: the page still says where the code comes from.
+  mock.set({ body: { ...states.onRoute, deliveryCode: true } });
+  await page.reload();
+  await expect(code).toContainText("os 4 últimos números do seu telefone");
 });
 
 test("service worker e atalho da Tela de Início do pedido", async ({ page }) => {

@@ -26,6 +26,18 @@ A Orkesio (antiga uazapi, [docs.orkesio.com](https://docs.orkesio.com/)) **não 
 - **Histórico:** ao ligar, pedimos à Orkesio só 1 dia de conversas (o mínimo). O RpmDelivery não lê conversas.
 - **Desligar** remove o RpmDelivery dos aparelhos conectados e apaga o número na Orkesio e aqui.
 
+## Textos
+
+Aprovados pelo Henrique em 27/12/2026 (`messageText`, em `orkesio.ts`):
+
+- **Saiu para entrega:** "🛵 Seu pedido de *Loja* saiu para entrega! / No link você acompanha a entrega pelo mapa, vê a previsão e pode falar com o motoboy pelo chat: *link*"
+- **Com código na entrega** (opção da loja ligada, pedido com celular e fora do iFood), a mesma mensagem termina com: "🔑 O *código de entrega* também está no link. Informe ao motoboy quando ele chegar." Os números ficam só na página.
+- **Está chegando:** "📍 Seu pedido de *Loja* está chegando! O motoboy já está perto do seu endereço. / Acompanhe por aqui: *link*"
+
+O texto diz "acompanha a entrega pelo mapa", e não "vê o motoboy": antes da vez do cliente, a página mostra só a região aproximada.
+
+O começo do link é o segredo `PUBLIC_SITE_URL`: `https://www.rpmdelivery.com.br` (sem www redireciona).
+
 ## Publicar
 
 1. Na Orkesio (app.orkesio.com), assinar o plano e abrir os detalhes do servidor: **Server URL** e **Admin Token**.

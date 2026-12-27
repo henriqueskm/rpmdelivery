@@ -29,8 +29,10 @@ select core_test.check('no customer phone anywhere in the courier route',
    where s ? 'customerPhone' or s ? 'phone'));
 select core_test.check('courier cannot read the orders table, so no phone column either',
  (select count(*) from public.orders)=0);
-select core_test.check('courier still reads the deliveries of the route',
- (select count(*) from public.deliveries where id in (core_test.s('t1'),core_test.s('t2'),core_test.s('t3')))=3);
+select core_test.check('nor the deliveries table: the customer''s link shows the code asked at the door',
+ (select count(*) from public.deliveries)=0);
+select core_test.check('and the route carries no link',
+ current_setting('core.w_route') !~* 'token|acompanhar');
 reset role;
 
 select core_test.act(13);

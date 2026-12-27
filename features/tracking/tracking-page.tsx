@@ -49,9 +49,7 @@ function TrackingDetails({ token, tracking, offline }: { token: string; tracking
         <TrackingTimeLine tracking={tracking} offline={offline} />
         {/* The count says it shorter than the sentence: one or the other, not both. */}
         {stops ? <p className="tracking-chip">{stops}</p> : <p>{view.detail}</p>}
-        {tracking.deliveryCode && <p className="tracking-code">
-          <strong>Código de entrega:</strong> os 4 últimos números do seu telefone. Diga ao entregador na porta.
-        </p>}
+        {tracking.deliveryCode && <DeliveryCode digits={tracking.deliveryCodeDigits} />}
       </section>
       {view.showMap && <TrackingMap courier={tracking.courier} courierArea={tracking.courierArea} courierWay={tracking.courierWay}
         destination={tracking.destination} store={tracking.store}
@@ -63,6 +61,21 @@ function TrackingDetails({ token, tracking, offline }: { token: string; tracking
         {live ? "Esta página se atualiza sozinha." : "Acompanhamento encerrado."}
       </footer>
     </>
+  );
+}
+
+/** What the customer says at the door. Without the digits (an older database), where to find them. */
+function DeliveryCode({ digits }: { digits: string | null }) {
+  if (!digits) return (
+    <p className="tracking-code">
+      <strong>Código de entrega:</strong> os 4 últimos números do seu telefone. Diga ao entregador na porta.
+    </p>
+  );
+  return (
+    <div className="tracking-code has-digits">
+      <p><strong>Código de entrega</strong><span>Diga ao entregador só quando ele chegar.</span></p>
+      <strong className="tracking-code-digits">{digits}</strong>
+    </div>
   );
 }
 

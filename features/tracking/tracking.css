@@ -24,6 +24,9 @@
 /* The store asks for the code at the door: a quiet line, the customer reads it before the doorbell. */
 .tracking-card .tracking-code { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: #f4f6f2; color: #1d2c24; font-size: 13px; }
 .tracking-card .tracking-code strong { font-weight: 650; }
+.tracking-card .tracking-code.has-digits { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
+.tracking-code.has-digits p { display: grid; gap: 2px; margin: 0; color: inherit; font-size: 13px; }
+.tracking-card .tracking-code .tracking-code-digits { flex-shrink: 0; font-size: 26px; font-weight: 700; line-height: 1; letter-spacing: 0.12em; margin-right: -0.12em; font-variant-numeric: tabular-nums; }
 
 .tracking-card .tracking-chip { display: inline-block; margin-top: 4px; padding: 5px 10px; border-radius: 6px; background: #fff0e9; color: #8e331c; font-size: 13px; font-weight: 650; }
 
