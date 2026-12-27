@@ -157,6 +157,65 @@ test("ocorrência decidida pela Central e rota mudada em outro aparelho", async 
   expect(errors).toEqual([]);
 });
 
+test("som das ocorrências já vem ligado, repete até resolver tudo e Silenciar fica valendo no computador", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { reminders: string[]; allowSound: boolean };
+    w.reminders = [];
+    // Like a page just reloaded: the browser holds the sound until the first click.
+    w.allowSound = false;
+    window.addEventListener("click", () => { w.allowSound = true; }, true);
+    const start = AudioBufferSourceNode.prototype.start, stop = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.start = function (...args) { w.reminders.push("start"); return start.apply(this, args); };
+    AudioBufferSourceNode.prototype.stop = function (...args) { w.reminders.push("stop"); return stop.apply(this, args); };
+    const resume = AudioContext.prototype.resume;
+    AudioContext.prototype.resume = function () { return w.allowSound ? resume.call(this) : Promise.reject(new Error("blocked")); };
+    const state = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, "state")!;
+    Object.defineProperty(AudioContext.prototype, "state", { configurable: true,
+      get() { return w.allowSound ? state.get!.call(this) : "suspended"; } });
+  });
+  const reminders = () => page.evaluate(() => (window as unknown as { reminders: string[] }).reminders);
+  const mute = page.getByRole("button", { name: "Silenciar alertas" }), unmute = page.getByRole("button", { name: "Ativar som de alertas" });
+  const backend = storeBackend();
+  backend.board.missingItems.push(missingGuarana());
+  await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  // The click that signs in already lets the sound start.
+  await openPanel(page);
+  await expect(mute).toBeVisible();
+  await expect.poll(reminders).toEqual(["start"]);
+
+  // Reloaded: silent until the first click anywhere, then on by itself.
+  await page.reload();
+  await expect(unmute).toBeVisible();
+  expect(await reminders()).toEqual([]);
+  await page.locator(".ops-body").click({ position: { x: 2, y: 2 } });
+  await expect(mute).toBeVisible();
+  await expect.poll(reminders).toEqual(["start"]);
+
+  // One solved, "Faltou item" still open: it goes on. Both solved: it stops.
+  await page.getByRole("button", { name: "2 ocorrências para decidir" }).click();
+  const center = page.getByRole("dialog", { name: "Central de ocorrências" });
+  await center.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(center.getByRole("tab", { name: "Pendentes (1)" })).toBeVisible();
+  expect(await reminders()).toEqual(["start"]);
+  await center.getByRole("article", { name: "Faltou item no pedido #1051" }).getByRole("button", { name: "Já resolvido" }).click();
+  await expect.poll(reminders).toEqual(["start", "stop"]);
+  await center.getByRole("button", { name: "Fechar Central de ocorrências" }).click();
+
+  // Silenced by the store: stays silent after a reload, whatever is clicked, until the store turns it on.
+  await mute.click();
+  await expect(unmute).toBeVisible();
+  await page.reload();
+  await page.locator(".ops-body").click({ position: { x: 2, y: 2 } });
+  await expect(unmute).toBeVisible();
+  await unmute.click();
+  await expect(mute).toBeVisible();
+  await page.reload();
+  await page.locator(".ops-body").click({ position: { x: 2, y: 2 } });
+  await expect(mute).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("sem conexão: primeira leitura permite tentar de novo e queda depois mantém o painel", async ({ page }) => {
   const backend = storeBackend();
   await mockSupabase(page, { existing: true, rpc: backend.handlers });
@@ -979,8 +1038,13 @@ test("impressora deste computador: pedido impresso vira pedido do painel depois 
 
   await page.getByRole("button", { name: /abrir menu/ }).click();
   const menu = page.getByRole("dialog", { name: "Menu da loja" });
-  await menu.getByRole("checkbox", { name: "Pedidos da impressora neste computador" }).check();
-  await expect(menu.getByRole("status")).toHaveText("Ligado. Os pedidos impressos aparecem em Pedidos para conferir.");
+  await menu.getByRole("switch", { name: "Pedidos da impressora neste computador" }).check();
+  await expect(menu.getByRole("status").filter({ hasText: "Ligado" })).toBeVisible();
+  // The explanation stays out of the way until its "?" is used.
+  const help = menu.getByText("Os pedidos impressos aparecem em Pedidos para conferir.");
+  await expect(help).toBeHidden();
+  await menu.getByRole("button", { name: "O que é: Pedidos da impressora" }).click();
+  await expect(help).toBeVisible();
   await menu.getByRole("button", { name: "Fechar menu" }).click();
 
   const banner = page.getByRole("region", { name: "Pedidos da impressora" });
@@ -1095,11 +1159,11 @@ test("impressora em modo automático: endereço certo vai direto para a fila; o 
   await showArea(page, /^Pedidos/);
   await page.getByRole("button", { name: /abrir menu/ }).click();
   const menu = page.getByRole("dialog", { name: "Menu da loja" });
-  await expect(menu.getByRole("checkbox", { name: "Cadastrar sozinho" }), "only with the printer on").toHaveCount(0);
+  await expect(menu.getByRole("switch", { name: "Cadastrar sozinho" }), "only with the printer on").toHaveCount(0);
   // Both on before the first answer, so no order is offered for manual checking first.
   await page.route("http://127.0.0.1:9180/pedidos", route => route.fulfill({ json: { orders: [] }, headers: cors }));
-  await menu.getByRole("checkbox", { name: "Pedidos da impressora neste computador" }).check();
-  await menu.getByRole("checkbox", { name: "Cadastrar sozinho" }).check();
+  await menu.getByRole("switch", { name: "Pedidos da impressora neste computador" }).check();
+  await menu.getByRole("switch", { name: "Cadastrar sozinho" }).check();
   await menu.getByRole("button", { name: "Fechar menu" }).click();
   await page.unroute("http://127.0.0.1:9180/pedidos");
   await page.route("http://127.0.0.1:9180/pedidos", route => route.fulfill({ json: { orders: inbox }, headers: cors }));
@@ -1276,8 +1340,10 @@ test("iFood: loja ligada recebe os pedidos sozinha e avisa o que pede ação", a
   await expect(banner).toHaveCount(0);
 
   await page.getByRole("button", { name: `${testRestaurant.name}, abrir menu` }).click();
-  await expect(page.getByRole("dialog", { name: "Menu da loja" }).getByRole("status").filter({ hasText: "Recebendo os pedidos de entrega própria do iFood · última leitura às" }))
-    .toBeVisible();
+  const menu = page.getByRole("dialog", { name: "Menu da loja" });
+  await expect(menu.getByRole("status").filter({ hasText: "Recebendo" })).toBeVisible();
+  await menu.getByRole("button", { name: "O que é: Pedidos do iFood" }).click();
+  await expect(menu.getByText("Recebendo os pedidos de entrega própria do iFood · última leitura às")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -1316,7 +1382,8 @@ test("iFood: cupom impresso de pedido que já chegou do iFood não entra de novo
   await openPanel(page);
   await page.getByRole("button", { name: /abrir menu/ }).click();
   const menu = page.getByRole("dialog", { name: "Menu da loja" });
-  await menu.getByRole("checkbox", { name: "Pedidos da impressora neste computador" }).check();
+  await menu.getByRole("switch", { name: "Pedidos da impressora neste computador" }).check();
+  await menu.getByRole("button", { name: "O que é: Cadastrar sozinho" }).click();
   await expect(menu.getByText("Cupons do iFood não entram pela impressora: o pedido já chega direto do iFood.")).toBeVisible();
   await menu.getByRole("button", { name: "Fechar menu" }).click();
 

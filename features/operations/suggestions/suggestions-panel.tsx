@@ -17,13 +17,15 @@ type Linked = { lit?: string; onLight: (id: string | null) => void };
  * "Sugestões de rota", beside the map: each route with who takes it, how long and how far, and the open one
  * with why every order is in it. Assigning goes to the next route; nothing is saved before that.
  */
-export function SuggestionsPanel({ suggestions, state, lit, nextBack, pending, onLight, onAssign, onAdjust }: Linked & {
+export function SuggestionsPanel({ suggestions, state, lit, nextBack, pending, onLight, onAssign, onAdjust, onLimits }: Linked & {
   suggestions: Suggestions; state: DemoState; pending: boolean;
   /** Nobody free: "Diego volta em ~4 min." */
   nextBack: string | null;
   onAssign: () => void;
   /** Takes the open route to the Montagem, to be changed by hand. */
   onAdjust: () => void;
+  /** Off to change the limits: these suggestions no longer count. */
+  onLimits: () => void;
 }) {
   const { data, plan, route, line, couriers, help } = suggestions;
   const phone = usePhone();
@@ -52,7 +54,7 @@ export function SuggestionsPanel({ suggestions, state, lit, nextBack, pending, o
       {suggestions.status === "no-store" && <p className="ops-suggested-warning" role="status">
         Para sugerir rotas, a loja precisa do endereço confirmado no mapa. Ajuste em Dados da loja.</p>}
       {data && plan && <>
-        {help && <Rules data={data} />}
+        {help && <Rules data={data} onLimits={onLimits} />}
         {data.streets === "none" && <p className="ops-suggested-warning" role="note">
           Sem os tempos das ruas agora: tempos estimados pela distância. Confira antes de atribuir.</p>}
         {suggestions.arrived > 0 && <p className="ops-suggested-line" role="status">
@@ -111,7 +113,7 @@ export function SuggestionsPanel({ suggestions, state, lit, nextBack, pending, o
 const sizeText = (route: SuggestedRoute) => `${plural(route.stops.length, "entrega", "entregas")} · ${metersText(route.distanceMeters)}`;
 const lateCountText = (route: SuggestedRoute) => route.lateCount === 1 ? "1 pode atrasar" : `${route.lateCount} podem atrasar`;
 
-function Rules({ data: { limits, streets } }: { data: Suggested }) {
+function Rules({ data: { limits, streets }, onLimits }: { data: Suggested; onLimits: () => void }) {
   return <div id="ops-suggested-rules" className="ops-suggested-rules" role="note">
     <ul>
       <li>Cada rota começa pelo pedido mais urgente.</li>
@@ -120,7 +122,7 @@ function Rules({ data: { limits, streets } }: { data: Suggested }) {
       <li>Não junta se for atrasar outro pedido. Vão até {plural(limits.maxStops, "entrega", "entregas")} por rota.</li>
       <li>Minutos e km já contam a volta para a loja, sem trânsito.{streets === "partial" && " Alguns tempos ainda são estimados pela distância."}</li>
     </ul>
-    {limits.canEdit && <Link href="/loja">Ajustar limites em Dados da loja</Link>}
+    {limits.canEdit && <Link href="/loja" scroll={false} onClick={onLimits}>Ajustar limites em Dados da loja</Link>}
   </div>;
 }
 

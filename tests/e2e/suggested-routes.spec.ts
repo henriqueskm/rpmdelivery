@@ -145,3 +145,18 @@ test("tirar o último pedido não deixa a loja sem saída: dá para sugerir de n
   await panel(page).getByRole("button", { name: "Sugerir de novo" }).click();
   await expect(stops(page, 1)).toHaveCount(1);
 });
+
+test("ajustar os limites abre Dados da loja por cima, sem recarregar o mapa, e as sugestões antigas saem", async ({ page }) => {
+  const { maps } = await openMapStore(page, { layout: "map", board: board() });
+  await suggest(page);
+  await panel(page).getByRole("button", { name: "Como as rotas são montadas" }).click();
+  await panel(page).getByRole("link", { name: "Ajustar limites em Dados da loja" }).click();
+  await expect(page).toHaveURL(/\/loja$/);
+  const back = page.getByRole("link", { name: "Voltar à operação" });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(map(page)).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+  expect(maps.count).toBe(1);
+});

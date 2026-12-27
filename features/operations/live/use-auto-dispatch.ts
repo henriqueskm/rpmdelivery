@@ -18,10 +18,12 @@ const SETTINGS_MS = 60_000;
 /** After a try that built nothing (refused, or nothing to group), wait before trying again. */
 const RETRY_MS = 30_000;
 
-export function useAutoDispatch({ restaurantId, state, now, blocked, assign, grow }: {
+export function useAutoDispatch({ restaurantId, state, now, blocked, assign, grow, returns }: {
   restaurantId: string | null; state: DemoState; now: number;
   /** The store is building or changing a route by hand, or another action is being saved. */
   blocked: boolean;
+  /** Goes up when the store comes back from another page: the choice may have changed there. */
+  returns: number;
   /** Creates the route; true when it was created. */
   assign: (ids: string[], courierId: string) => Promise<boolean>;
   /** Saves the route's new sequence with the orders that joined it; true when saved. */
@@ -46,7 +48,7 @@ export function useAutoDispatch({ restaurantId, state, now, blocked, assign, gro
     void read();
     const timer = window.setInterval(() => void read(), SETTINGS_MS);
     return () => { active = false; window.clearInterval(timer); };
-  }, [restaurantId]);
+  }, [restaurantId, returns]);
 
   const status = restaurantId ? autoDispatchStatus(state, now, settings) : { kind: "off" as const };
   const due = status.kind === "due" ? status.courierId : null;

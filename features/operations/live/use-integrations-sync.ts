@@ -3,7 +3,8 @@
 // Every minute while the panel is visible: asks each active system's outbox function to send the
 // progress still waiting (the courier's app sends most of it; this covers what the store does from
 // the panel, such as cancelling an order) and reads what needs the store's attention. A store with
-// no integration (or a database without them yet) is asked once and then left alone.
+// no integration (or a database without them yet) is asked once and then left alone, until it comes back
+// to the panel from another page (`returns`), where an integration may have been linked.
 // Also right away (1.5 s later) whenever an order brought by an integration changes on the board
 // (`changeKey`, integrationOrdersKey): a cancellation reaches the other system without waiting for
 // the next minute, or for the panel to be on screen when the minute comes.
@@ -16,7 +17,7 @@ export const INTEGRATIONS_SYNC_MS = 60_000;
 /** Wait after a change on the board, so a burst of changes makes one call. */
 export const INTEGRATIONS_CHANGE_MS = 1_500;
 
-export function useIntegrationsSync(restaurantId: string | null, changeKey = "") {
+export function useIntegrationsSync(restaurantId: string | null, changeKey = "", returns = 0) {
   const [attention, setAttention] = useState<AttentionItem[]>([]);
   const [dismissed, setDismissed] = useState<number[]>([]);
   /** The current store's sync, for the change effect below; null while there is none. */
@@ -68,7 +69,7 @@ export function useIntegrationsSync(restaurantId: string | null, changeKey = "")
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [restaurantId]);
+  }, [restaurantId, returns]);
 
   // An integration's order changed on the board: send what it queued now. Not while the board goes
   // from nothing to its first such orders (loading, or a new order: nothing is queued for it yet).

@@ -7,7 +7,6 @@ import type { DemoState } from "./model";
 import { calendarTime, localDateTime, parseLocalDateTime, deadlineAt } from "./deadlines";
 import { AutomaticRoutes } from "./automatic-routes";
 import "./optimization.css";
-import "./automatic.css";
 export function AutomaticDialog({state,scenario,now,onClose,onAccept}:{
   state:DemoState;scenario:string;now:number;onClose:(accepted:boolean)=>void;
   onAccept:(proposal:AssignmentProposal,groups:PlannedGroup[],parameters:PlanningParameters)=>boolean;

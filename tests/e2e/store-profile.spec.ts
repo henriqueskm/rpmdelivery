@@ -192,7 +192,7 @@ test("menu da loja: páginas, pagamentos e sair com confirmação", async ({ pag
   await expect(menu.getByRole("link", { name: "Central de despacho" })).toHaveAttribute("aria-current", "page");
   await expect(menu.getByRole("link", { name: "Motoboys e convites" })).toHaveAttribute("href", "/motoboys");
   await expect(menu.getByRole("link", { name: "Dados da loja" })).toHaveAttribute("href", "/loja");
-  for (const item of await menu.locator("nav a, nav button, .ops-drawer-foot button").all())
+  for (const item of await menu.locator("nav a, nav button, .shell-menu-foot button").all())
     expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   await menu.getByRole("button", { name: "Pagamentos dos motoboys" }).click();
