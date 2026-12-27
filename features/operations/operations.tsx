@@ -289,7 +289,10 @@ function OperationsWorkspace({
   const [automatic,setAutomatic]=useState(false);
   const automaticTrigger=useRef<HTMLButtonElement>(null);
   const [highlightedRoute,setHighlightedRoute]=useState<string>();
-  const alerts=useIssueAlerts(state,viewedAlerts);
+  /** Real data: "Faltou item" from the couriers, for the store to resolve in the Central. */
+  const missingReports = live?.board.missingItems;
+  const openMissing = useMemo(() => openReports(missingReports), [missingReports]);
+  const alerts=useIssueAlerts(state,viewedAlerts,openMissing.length>0);
   /** Real data: the conversations with the couriers of the day ("Conversas"). */
   const chat = useShiftChats(!!live, live?.receivedAt ?? 0);
   const boardChats = live?.board.chats;
@@ -306,9 +309,6 @@ function OperationsWorkspace({
     heardUnread.current = chatUnread;
   }, [chatUnread, ping]);
   const pending=pendingIssues(state);
-  /** Real data: "Faltou item" from the couriers, for the store to resolve in the Central. */
-  const missingReports = live?.board.missingItems;
-  const openMissing = useMemo(() => openReports(missingReports), [missingReports]);
   const [dismissedMissing, setDismissedMissing] = useState<string[]>([]);
   const missingBanner = openMissing.filter(report => !dismissedMissing.includes(report.id));
   // A new one rings like a new issue (when the store turned the sound on).

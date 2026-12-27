@@ -1,13 +1,41 @@
-// Local two-note signal. Context is created/resumed only inside an explicit user gesture.
+import { REMINDER_SECONDS, softChime } from "./soft-chime.ts";
+
+// Local two-note signal, and a softer reminder that repeats while something is open. Context is created/resumed only inside an explicit user gesture.
 export function createAlertSound() {
   let context: AudioContext | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let enabled = false, nextAllowedAt = 0;
   const nodes = new Set<OscillatorNode>();
+  let reminding = false, reminder: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
   function cancel() {
     clearTimeout(timer); timer = undefined;
     for (const node of nodes) {try {node.stop();} catch {} node.disconnect();}
     nodes.clear();
+  }
+  /** One chime and its silence, looped by the audio itself: a hidden tab, where timers slow down, keeps the pace. */
+  function startReminder(delaySeconds: number) {
+    if (!enabled || !reminding || reminder || context?.state !== "running") return;
+    const buffer = context.createBuffer(1, REMINDER_SECONDS*context.sampleRate, context.sampleRate);
+    buffer.copyToChannel(softChime(context.sampleRate), 0);
+    const source = context.createBufferSource(), gain = context.createGain();
+    source.buffer = buffer; source.loop = true;
+    source.connect(gain);gain.connect(context.destination);
+    source.start(context.currentTime+delaySeconds);
+    reminder = {source,gain};
+  }
+  function stopReminder() {
+    if (!reminder || !context) return;
+    const {source,gain} = reminder;
+    reminder = undefined;
+    source.onended = () => {source.disconnect();gain.disconnect();};
+    // Fades instead of cutting: a chime interrupted halfway would click.
+    gain.gain.setTargetAtTime(0,context.currentTime,0.03);
+    source.stop(context.currentTime+0.2);
+  }
+  /** On while something waits for the store. The new-issue signal comes first; the reminder follows one interval later. */
+  function remind(active: boolean) {
+    reminding = active;
+    if (active) startReminder(REMINDER_SECONDS); else stopReminder();
   }
   async function enable() {
     if (typeof AudioContext === "undefined") return false;
@@ -19,10 +47,14 @@ export function createAlertSound() {
       } finally {clearTimeout(deadline);}
       enabled = context.state === "running";
     } catch {enabled = false;}
+    // Turned on with something already open: the first chime is heard right away.
+    startReminder(0);
     return enabled;
   }
   function disable() {
     enabled = false; cancel();
+    // Disconnected at once: the context is suspended next, and a scheduled fade would be heard on the way back.
+    reminder?.gain.disconnect(); stopReminder();
     if (context?.state === "running") void context.suspend().catch(() => {});
   }
   function notify(onUnavailable: () => void) {
@@ -46,5 +78,5 @@ export function createAlertSound() {
     },150);
   }
   function dispose() {disable();if (context && context.state !== "closed") void context.close().catch(() => {});context = undefined;}
-  return {enable,disable,notify,dispose};
+  return {enable,disable,notify,remind,dispose};
 }

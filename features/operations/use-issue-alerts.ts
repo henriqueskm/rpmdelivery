@@ -3,7 +3,8 @@ import type { DemoState } from "./model";
 import { createAlertSound } from "./alert-sound";
 import { pendingIssues } from "./issue-presentation";
 
-export function useIssueAlerts(state: DemoState, onViewed: (ids: string[]) => void) {
+/** `otherOpen`: something else the store still has to resolve ("Faltou item"), so the reminder keeps going. */
+export function useIssueAlerts(state: DemoState, onViewed: (ids: string[]) => void, otherOpen = false) {
   const [initialIds] = useState(() => new Set(state.issues.map(i => i.id)));
   const known = useRef(new Set(initialIds));
   const [sound] = useState(createAlertSound);
@@ -17,6 +18,8 @@ export function useIssueAlerts(state: DemoState, onViewed: (ids: string[]) => vo
     onViewed(ids);
     sound.notify(() => {setEnabled(false);setMessage("Som indisponível neste navegador. Os alertas visuais continuam ativos.");});
   },[state.issues,onViewed,sound]);
+  const waiting = otherOpen || state.issues.some(i => i.status === "PENDING");
+  useEffect(() => sound.remind(waiting),[waiting,sound]);
   async function toggleSound() {
     setMessage("");
     if (enabled) {sound.disable();setEnabled(false);return;}

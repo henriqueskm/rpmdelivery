@@ -98,12 +98,14 @@ test("timeout compartilhado e fim das demais entregas não prendem motoboy",asyn
 test("som exige opt-in, agrupa simultâneas e não repete em relógio, reabertura ou histórico",async({page})=>{
   await page.addInitScript(()=>{
     const w=window as unknown as {toneStarts:number;audioContexts:number};w.toneStarts=0;w.audioContexts=0;
-    const param={setValueAtTime(){},linearRampToValueAtTime(){}};
+    const param={setValueAtTime(){},linearRampToValueAtTime(){},setTargetAtTime(){}};
     class FakeAudioContext {
       state="suspended";currentTime=0;destination={};constructor(){w.audioContexts++;}
       async resume(){this.state="running";}async suspend(){this.state="suspended";}async close(){this.state="closed";}
       createGain(){return {gain:param,connect(){},disconnect(){}};}
       createOscillator(){return {type:"sine",frequency:param,onended:null,connect(){},disconnect(){},start(){w.toneStarts++;},stop(){}};}
+      sampleRate=100;createBuffer(){return {copyToChannel(){}};}
+      createBufferSource(){return {connect(){},disconnect(){},start(){},stop(){}};}
     }
     Object.defineProperty(window,"AudioContext",{value:FakeAudioContext,configurable:true});
   });
@@ -124,6 +126,41 @@ test("som exige opt-in, agrupa simultâneas e não repete em relógio, reabertur
   await page.clock.runFor(1000);expect(await counters()).toEqual([2,1]);
   await page.getByRole("button",{name:"Silenciar alertas"}).click();await page.getByRole("button",{name:"Simular nova ocorrência"}).click();await page.clock.runFor(500);
   expect(await counters()).toEqual([2,1]);await page.reload();await expect(page.getByRole("button",{name:"Ativar som de alertas"})).toHaveAttribute("aria-pressed","false");
+});
+test("lembrete suave repete até resolver a última ocorrência, mesmo com o aviso fechado",async({page})=>{
+  await page.addInitScript(()=>{
+    const w=window as unknown as {reminders:{at:number;loop:boolean;stopped:boolean}[]};w.reminders=[];
+    const param={setValueAtTime(){},linearRampToValueAtTime(){},setTargetAtTime(){}};
+    class FakeAudioContext {
+      state="suspended";currentTime=0;sampleRate=100;destination={};
+      async resume(){this.state="running";}async suspend(){this.state="suspended";}async close(){this.state="closed";}
+      createGain(){return {gain:param,connect(){},disconnect(){}};}
+      createOscillator(){return {type:"sine",frequency:param,onended:null,connect(){},disconnect(){},start(){},stop(){}};}
+      createBuffer(){return {copyToChannel(){}};}
+      createBufferSource(){
+        const entry={at:-1,loop:false,stopped:false};
+        return {loop:false,connect(){},disconnect(){},stop(){entry.stopped=true;},
+          start(at:number){entry.at=at;entry.loop=this.loop;w.reminders.push(entry);}};
+      }
+    }
+    Object.defineProperty(window,"AudioContext",{value:FakeAudioContext,configurable:true});
+  });
+  const reminders=()=>page.evaluate(()=>(window as unknown as {reminders:unknown[]}).reminders);
+  const playing=(at:number)=>({at,loop:true,stopped:false}),stopped=(at:number)=>({at,loop:true,stopped:true});
+  const sound=(name:string)=>page.getByRole("button",{name,exact:true}).click();
+  await open(page,"issues-new");await sound("Ativar som de alertas");
+  await expect(page.getByRole("button",{name:"Silenciar alertas"})).toBeVisible();expect(await reminders()).toEqual([]);
+  // A new issue: the usual signal now, the reminder one interval later; closing the notice does not stop it.
+  await page.getByRole("button",{name:"Simular nova ocorrência",exact:true}).click();
+  await expect.poll(reminders).toEqual([playing(20)]);
+  await page.getByRole("button",{name:"Fechar aviso sem resolver ocorrências"}).click();
+  await expect(page.locator(".ops-new-issue")).toHaveCount(0);expect(await reminders()).toEqual([playing(20)]);
+  // Muted stops it; turned on again with the issue still open, it is heard right away.
+  await sound("Silenciar alertas");await expect.poll(reminders).toEqual([stopped(20)]);
+  await sound("Ativar som de alertas");await expect.poll(reminders).toEqual([stopped(20),playing(0)]);
+  await page.getByRole("button",{name:/ocorrências? para decidir$/}).click();
+  await center(page).getByRole("button",{name:/Tentar novamente/}).first().click();
+  await expect.poll(reminders).toEqual([stopped(20),stopped(0)]);
 });
 test("áudio bloqueado ou indisponível mantém opt-in desligado e alertas visuais utilizáveis",async({page})=>{
   for(const blocked of [false,true]){

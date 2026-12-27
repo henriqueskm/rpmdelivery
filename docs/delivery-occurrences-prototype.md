@@ -51,9 +51,11 @@ Todos os pedidos DELIVERED/CANCELLED/RETURN_TO_STORE fazem rota e turno passarem
 
 Som desativado por padrão e sem persistência entre páginas/cenários. O contexto Web Audio só é criado e retomado no clique “Ativar som de alertas”; falhas de ativação mantêm os avisos visuais. “Silenciar alertas” cancela sinal pendente e suspende o contexto. Não há arquivo de áudio externo, serviço ou biblioteca adicional.
 
-O detector estabelece os IDs históricos como baseline. Só novas ocorrências ainda pendentes notificam; renders, relógio, reabertura da Central e fixtures antigas não repetem sinais. Uma janela de 150ms agrupa rajadas; intervalo mínimo de dois segundos evita tempestade de sons. Todos os avisos continuam na fila mesmo quando sons próximos são agrupados/suprimidos.
+O detector estabelece os IDs históricos como baseline. Só novas ocorrências ainda pendentes notificam; renders, relógio, reabertura da Central e fixtures antigas não repetem esse primeiro sinal. Uma janela de 150ms agrupa rajadas; intervalo mínimo de dois segundos evita tempestade de sons. Todos os avisos continuam na fila mesmo quando sons próximos são agrupados/suprimidos.
 
 O sinal local tem duas notas suaves (660/880Hz, aproximadamente 290ms). A entrada do aviso usa apenas opacidade e deslocamento de 4px por 160ms, sem flashes ou loops. `prefers-reduced-motion: reduce` remove a transição. Verde, amarelo, vermelho e cinza sempre acompanham texto; coral permanece na ação principal.
+
+Enquanto houver ocorrência para decidir (ou "Faltou item" aberto), um lembrete mais suave se repete a cada 20 segundos (`soft-chime.ts`: 523/659Hz, entrada lenta, 1,8s). Fechar o aviso não o interrompe: ele para quando a última ocorrência é resolvida ou vence, ou em “Silenciar alertas”. Quem ativa o som com uma ocorrência já aberta ouve o lembrete na hora. A repetição é um laço do próprio áudio, sem timer, para manter o ritmo com a aba em segundo plano.
 
 [Boas práticas Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices) e [AudioContext.resume](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/resume) orientam ativação e controles. Testes instrumentados comprovam disparos, opt-in e deduplicação, não qualidade acústica em caixas reais.
 
