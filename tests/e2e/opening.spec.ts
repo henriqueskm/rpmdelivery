@@ -31,6 +31,39 @@ test("o painel mostra o esqueleto enquanto o primeiro quadro não chega", async 
   await expect(page.getByRole("heading", { name: "Central de operações" })).toBeAttached();
 });
 
+test("quem usa o mapa inteiro nunca vê o esqueleto das colunas", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", message => { if (message.type() === "error" && /hydrat|#418|#425/i.test(message.text())) errors.push(message.text()); });
+  page.on("pageerror", error => errors.push(error.message));
+  const board = gate();
+  const scripts = gate();
+  await page.addInitScript(() => window.localStorage.setItem("rpm:panel-layout", "map"));
+  await mockSupabase(page, { existing: true, rpc: {
+    get_operations_board: async () => { await board.opened; return { json: emptyBoard() }; },
+  } });
+  await signIn(page);
+  const map = page.locator(".panel-skeleton-map");
+  const columns = page.locator(".panel-skeleton .ops-workspace");
+  // The page as the server sent it: none of the app's scripts has arrived yet.
+  await page.route("**/_next/static/**/*.js*", async route => { await scripts.opened; await route.fallback(); });
+  await page.reload({ waitUntil: "commit" });
+  await expect(map).toBeVisible();
+  await expect(columns).toBeHidden();
+  await expect(storeMenu(page)).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("esqueleto-mapa-antes.png") });
+  // The scripts arrive and the board is still on its way.
+  scripts.open();
+  await expect(storeMenu(page)).toBeVisible();
+  await expect(map).toBeVisible();
+  await expect(columns).toBeHidden();
+  await page.screenshot({ path: test.info().outputPath("esqueleto-mapa.png") });
+  board.open();
+  await expect(map).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Abas da operação" })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("mapa.png") });
+  expect(errors).toEqual([]);
+});
+
 test("ao abrir, a conta e o acesso à loja são pedidos juntos", async ({ page }) => {
   const account = gate();
   let accessAsked = 0;
