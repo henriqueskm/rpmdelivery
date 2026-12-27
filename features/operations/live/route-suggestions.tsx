@@ -94,7 +94,7 @@ function Suggestions({ restaurantId, state, now, close, onUse }: {
         {computed.streets === "all" && "Tempos pelas ruas, sem trânsito."}
         {computed.streets === "partial" && "Tempos pelas ruas, alguns ainda estimados pela distância."}
         {computed.streets === "none" && "Sem os tempos das ruas agora: tempos estimados pela distância. Confira antes de atribuir."}
-        {computed.settings.canEdit && <> <Link href="/loja">Ajustar limites em Dados da loja</Link>.</>}
+        {computed.settings.canEdit && <> <Link href="/loja" scroll={false} onClick={close}>Ajustar limites em Dados da loja</Link>.</>}
       </p>
 
       {!computed.result.suggestions.length && !computed.result.withoutLocation.length &&

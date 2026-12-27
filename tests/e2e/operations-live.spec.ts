@@ -1037,8 +1037,13 @@ test("impressora deste computador: pedido impresso vira pedido do painel depois 
 
   await page.getByRole("button", { name: /abrir menu/ }).click();
   const menu = page.getByRole("dialog", { name: "Menu da loja" });
-  await menu.getByRole("checkbox", { name: "Pedidos da impressora neste computador" }).check();
-  await expect(menu.getByRole("status")).toHaveText("Ligado. Os pedidos impressos aparecem em Pedidos para conferir.");
+  await menu.getByRole("switch", { name: "Pedidos da impressora neste computador" }).check();
+  await expect(menu.getByRole("status").filter({ hasText: "Ligado" })).toBeVisible();
+  // The explanation stays out of the way until its "?" is used.
+  const help = menu.getByText("Os pedidos impressos aparecem em Pedidos para conferir.");
+  await expect(help).toBeHidden();
+  await menu.getByRole("button", { name: "O que é: Pedidos da impressora" }).click();
+  await expect(help).toBeVisible();
   await menu.getByRole("button", { name: "Fechar menu" }).click();
 
   const banner = page.getByRole("region", { name: "Pedidos da impressora" });
@@ -1153,11 +1158,11 @@ test("impressora em modo automático: endereço certo vai direto para a fila; o 
   await showArea(page, /^Pedidos/);
   await page.getByRole("button", { name: /abrir menu/ }).click();
   const menu = page.getByRole("dialog", { name: "Menu da loja" });
-  await expect(menu.getByRole("checkbox", { name: "Cadastrar sozinho" }), "only with the printer on").toHaveCount(0);
+  await expect(menu.getByRole("switch", { name: "Cadastrar sozinho" }), "only with the printer on").toHaveCount(0);
   // Both on before the first answer, so no order is offered for manual checking first.
   await page.route("http://127.0.0.1:9180/pedidos", route => route.fulfill({ json: { orders: [] }, headers: cors }));
-  await menu.getByRole("checkbox", { name: "Pedidos da impressora neste computador" }).check();
-  await menu.getByRole("checkbox", { name: "Cadastrar sozinho" }).check();
+  await menu.getByRole("switch", { name: "Pedidos da impressora neste computador" }).check();
+  await menu.getByRole("switch", { name: "Cadastrar sozinho" }).check();
   await menu.getByRole("button", { name: "Fechar menu" }).click();
   await page.unroute("http://127.0.0.1:9180/pedidos");
   await page.route("http://127.0.0.1:9180/pedidos", route => route.fulfill({ json: { orders: inbox }, headers: cors }));
@@ -1334,8 +1339,10 @@ test("iFood: loja ligada recebe os pedidos sozinha e avisa o que pede ação", a
   await expect(banner).toHaveCount(0);
 
   await page.getByRole("button", { name: `${testRestaurant.name}, abrir menu` }).click();
-  await expect(page.getByRole("dialog", { name: "Menu da loja" }).getByRole("status").filter({ hasText: "Recebendo os pedidos de entrega própria do iFood · última leitura às" }))
-    .toBeVisible();
+  const menu = page.getByRole("dialog", { name: "Menu da loja" });
+  await expect(menu.getByRole("status").filter({ hasText: "Recebendo" })).toBeVisible();
+  await menu.getByRole("button", { name: "O que é: Pedidos do iFood" }).click();
+  await expect(menu.getByText("Recebendo os pedidos de entrega própria do iFood · última leitura às")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -1374,7 +1381,8 @@ test("iFood: cupom impresso de pedido que já chegou do iFood não entra de novo
   await openPanel(page);
   await page.getByRole("button", { name: /abrir menu/ }).click();
   const menu = page.getByRole("dialog", { name: "Menu da loja" });
-  await menu.getByRole("checkbox", { name: "Pedidos da impressora neste computador" }).check();
+  await menu.getByRole("switch", { name: "Pedidos da impressora neste computador" }).check();
+  await menu.getByRole("button", { name: "O que é: Cadastrar sozinho" }).click();
   await expect(menu.getByText("Cupons do iFood não entram pela impressora: o pedido já chega direto do iFood.")).toBeVisible();
   await menu.getByRole("button", { name: "Fechar menu" }).click();
 

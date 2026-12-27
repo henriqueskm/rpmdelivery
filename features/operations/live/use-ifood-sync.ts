@@ -2,7 +2,7 @@
 // Real data: every 30 s while the panel is visible, asks the Edge Function ifood-sync to bring the
 // store's new iFood orders. The function reads iFood at most once per 30 s per store, however many
 // panels are open. A store that is not linked to iFood gets "off" on the first answer and the panel
-// stops asking until it is opened again.
+// stops asking until it is opened again, or the store comes back to it from another page (`returns`).
 
 import { useCallback, useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase/client";
@@ -10,7 +10,7 @@ import { changedBoard, readSyncAnswer, syncAlerts, type IfoodStatus } from "@/li
 
 export const IFOOD_SYNC_MS = 30_000;
 
-export function useIfoodSync(restaurantId: string | null, onChange: () => void) {
+export function useIfoodSync(restaurantId: string | null, onChange: () => void, returns = 0) {
   const [status, setStatus] = useState<IfoodStatus>("waiting");
   const [alerts, setAlerts] = useState<string[]>([]);
   const [lastAt, setLastAt] = useState<number | null>(null);
@@ -67,7 +67,7 @@ export function useIfoodSync(restaurantId: string | null, onChange: () => void) 
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [restaurantId, onChange]);
+  }, [restaurantId, onChange, returns]);
 
   const dismiss = useCallback(() => setAlerts([]), []);
   return { status, alerts, lastAt, dismiss };
