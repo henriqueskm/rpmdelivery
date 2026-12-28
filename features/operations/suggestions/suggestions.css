@@ -1,0 +1,98 @@
+/* "Sugestões de rota" on the map: the list beside it (under it on phones). The map is map-layout.css. */
+.ops-map-drawer > .ops-suggested-heading { padding-block: 5px; }
+.ops-suggested-heading h2:focus { outline: none; }
+.operations .ops-suggested-help-button { width: 44px; min-height: 44px; margin: 0 -8px 0 auto; padding: 0; border: 0; background: none; }
+.ops-suggested-help-button span { display: grid; place-items: center; width: 24px; height: 24px; margin: auto; border: 1.5px solid #8b978e; border-radius: 50%; color: #536258; font-size: 14px; font-weight: 700; line-height: 1; }
+.operations .ops-suggested-help-button[aria-expanded="true"] span { border-color: #1d2c24; background: #1d2c24; color: #fff; }
+
+.ops-suggested { padding-bottom: 0; }
+.ops-suggested-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin: 0; padding: 4px 18px; color: #536258; font-size: 14px; }
+.operations .ops-suggested-line button { flex: none; min-height: 40px; padding: 4px 12px; font-size: 14px; font-weight: 600; }
+.ops-suggested-warning { margin: 10px 12px; padding: 10px 12px; border-radius: 10px; background: #f4eee2; color: #705632; font-size: 13px; overflow-wrap: anywhere; }
+.ops-suggested-rules { margin: 10px 12px; padding: 12px 14px; border-radius: 12px; background: #f1f4ee; color: #39463d; font-size: 14px; }
+.ops-suggested-rules ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; list-style: disc; }
+.ops-suggested-rules a { display: inline-flex; align-items: center; min-height: 44px; color: #a83515; font-weight: 600; }
+
+/* Each route: a line that opens. The open one is the one on the map, in the same orange. */
+.ops-suggested-route { border-bottom: 1px solid var(--line); }
+.ops-suggested > * + .ops-suggested-route:not(.ops-suggested-route + .ops-suggested-route) { border-top: 1px solid var(--line); }
+.operations .ops-suggested-top {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 1px 10px; width: 100%; padding: 11px 18px;
+  border: 0; border-radius: 0; background: none; font-size: 15px; font-weight: 400; text-align: left; scroll-margin: 8px;
+}
+.ops-suggested-top > span { overflow-wrap: anywhere; }
+.ops-suggested-top b { margin-right: 4px; font-weight: 700; white-space: nowrap; }
+.ops-suggested-top strong { justify-self: end; font-size: 16px; font-variant-numeric: tabular-nums; }
+.ops-suggested-top small { color: #536258; font-size: 14px; }
+.ops-suggested-top em, .ops-suggested-summary em { color: #d0021b; font-size: 13px; font-style: normal; font-weight: 700; white-space: nowrap; }
+.operations .ops-suggested-top:focus-visible, .operations .ops-suggested-chips button:focus-visible { outline: 3px solid #15261c; outline-offset: -3px; }
+.ops-suggested-route.is-open { background: #fff8f4; box-shadow: inset 4px 0 #bd401b; }
+
+.ops-suggested-split { margin: 0; padding: 0 18px 6px; color: #536258; font-size: 14px; overflow-wrap: anywhere; }
+.ops-suggested-stops, .ops-suggested-out { margin: 0; padding: 0 0 8px; list-style: none; }
+.ops-suggested-stops li { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) 44px; gap: 10px; align-items: start; padding: 7px 6px 7px 18px; }
+.ops-suggested-stops li:not(:last-child)::after { content: ""; position: absolute; left: 31px; top: 37px; bottom: -5px; width: 2px; background: #e6b9a8; }
+.ops-suggested li[data-lit] { background: #fdebe2; }
+.ops-suggested-stops .ops-stop-number { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 14px; font-weight: 700; }
+.ops-suggested li p { margin: 0 0 3px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.ops-suggested-place { color: #536258; font-size: 14px; }
+.ops-suggested-why { display: inline-block; margin: 0 5px 2px 0; padding: 1px 8px; border-radius: 99px; background: #e0efe5; color: #1d6640; font-size: 13px; font-weight: 600; }
+.ops-suggested-why.is-base { background: #eceee9; color: #4a574f; }
+.ops-suggested-why.is-late { background: #d0021b; color: #fff; }
+.operations .ops-suggested-stops button { width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: #536258; font-size: 20px; }
+.ops-suggested h3 { margin: 0; padding: 14px 18px 4px; color: #536258; font-size: 13px; font-weight: 650; }
+.ops-suggested-out li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 12px 4px 18px; }
+.ops-suggested-out p { min-width: 0; }
+.operations .ops-suggested-out button { flex: none; min-height: 44px; font-size: 14px; font-weight: 600; }
+
+.ops-suggested-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 16px 16px; border-top: 1px solid var(--line); }
+.ops-suggested-foot > div { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+.ops-suggested-foot label { font-size: 14px; font-weight: 600; }
+.operations .ops-suggested-foot .ops-link-button { min-height: 40px; padding-right: 0; font-size: 14px; font-weight: 600; }
+.operations .ops-suggested-foot :is(select, .ops-primary) { min-height: 50px; font-size: 15px; }
+.operations .ops-suggested-foot select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.operations .ops-suggested-foot .ops-primary { padding-inline: 18px; white-space: nowrap; }
+
+/* What an order is doing in the suggestion, in the card of its pin. */
+.ops-order-card-why { margin: 0; font-size: 14px; font-weight: 600; }
+.ops-order-card > .ops-order-card-why { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ops-order-card-why span { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+
+/* ---------- The map around it ---------- */
+.is-suggesting .ops-map-legend { display: none; }
+.operations.is-suggesting .ops-pin.is-faded:is(:hover, :focus-visible, .is-peeked) { opacity: 0.9 !important; }
+/* Over the columns: they wait below, and no side tabs take room. */
+.is-map .ops-body > :is(.ops-mobile-tabs, .ops-workspace, .ops-footer, .ops-page-actions-compact) { display: none; }
+.is-bare .ops-map-drawer { left: 14px; }
+.is-bare[data-drawer] .ops-body { left: 420px; }
+.is-bare[data-drawer] .mapboxgl-ctrl-bottom-left { left: 404px; }
+@media (max-width: 1120px) {
+  .is-bare[data-drawer] .ops-body { left: 378px; }
+  .is-bare[data-drawer] .mapboxgl-ctrl-bottom-left { left: 364px; }
+}
+
+@media (max-width: 760px) {
+  .is-suggesting { --under: 64px; }
+  .is-bare { --under: 0px; }
+  .operations.is-suggesting .ops-map-drawer { left: 0; bottom: calc(var(--under) + env(safe-area-inset-bottom)); height: 52dvh; }
+  .is-suggesting[data-drawer] :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) { bottom: calc(52dvh + var(--under) + 2px); }
+  .is-suggesting[data-drawer] .ops-body { left: 10px; bottom: calc(52dvh + var(--under) + 32px); }
+  /* The map is short here: the tapped order opens over the list instead of over its own pin. */
+  .is-suggesting[data-drawer] .ops-body:has(.ops-map-tapped) { bottom: calc(var(--under) + env(safe-area-inset-bottom) + 10px); max-height: none; }
+  .is-suggesting .ops-map-tapped { max-height: calc(52dvh - 20px); }
+  .ops-suggested-line, .ops-suggested-summary { min-height: 0; padding: 8px 14px 0; }
+  /* The routes slide sideways and stay in sight while the open one scrolls. */
+  .ops-suggested-chips { position: sticky; z-index: 1; top: 0; display: flex; gap: 8px; overflow-x: auto; padding: 8px 12px; background: #fff; scrollbar-width: none; }
+  .operations .ops-suggested-chips button { flex: none; display: grid; justify-items: start; gap: 0; min-height: 50px; padding: 5px 12px; font-size: 14px; text-align: left; }
+  .ops-suggested-chips span { color: #536258; font-size: 13px; font-weight: 400; }
+  .ops-suggested-chips i { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; background: #d0021b; color: #fff; font: 800 11px/1 system-ui, sans-serif; }
+  .operations .ops-suggested-chips button[aria-pressed="true"] { border-color: #bd401b; background: #bd401b; color: #fff; }
+  .ops-suggested-chips button[aria-pressed="true"] span { color: #fff; }
+  .ops-suggested-summary { margin: 0; padding-block: 0 4px; font-size: 14px; overflow-wrap: anywhere; }
+  .ops-suggested-stops li { padding-left: 14px; }
+  .ops-suggested-stops li:not(:last-child)::after { left: 27px; }
+  .operations .ops-suggested-adjust { min-height: 44px; margin: 0 6px 8px; }
+  .ops-suggested-foot { padding: 10px 12px 12px; }
+  .ops-suggested-foot > div { display: contents; }
+  .is-bare .ops-suggested-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}

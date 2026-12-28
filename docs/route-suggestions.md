@@ -8,12 +8,34 @@ Estudo e decisão de 2026-11-22. Opção escolhida: **desvio pelo tempo nas ruas
 
 ## O que a loja vê
 
-No painel real, **Sugerir rotas** fica na Montagem e, no celular, na barra do topo. Ela lista as rotas propostas, da mais urgente para a menos urgente. Cada rota mostra:
-- o motoboy da vez na fila (ou "Sem motoboy disponível agora");
-- entregas, minutos e km estimados;
-- o motivo de cada pedido estar ali.
+No painel real, **Sugerir rotas** fica na Montagem, no aviso de motoboy livre e, no celular, na barra do topo. Ele abre o mapa com a lista **Sugestões de rota** ao lado (embaixo, no celular). É a mesma tela nos dois layouts:
+- no **Mapa inteiro**, a lista ocupa o lugar da aba Montagem, no mesmo mapa. Clicar na aba Montagem volta para a montagem manual;
+- nas **Colunas**, o mapa cobre as colunas, que continuam montadas por baixo e voltam quando a tela fecha (×, Esc ou "Ajustar na montagem").
 
-**Usar esta rota na montagem** preenche a Montagem com os pedidos na sequência e o motoboy. A loja confere e atribui como sempre. Nada é salvo pela sugestão. Pedidos sem pino confirmado no mapa ficam de fora, com o número de cada um.
+**No mapa:**
+- a rota aberta fica em laranja, com as paradas numeradas e a linha pelas ruas. Os outros pedidos ficam transparentes;
+- clicar num pedido transparente abre a rota dele. Se ele estiver fora das rotas, entra na rota aberta;
+- clicar num pedido da rota aberta tira ele dali. No toque, o pedido abre primeiro e o botão diz o que vai acontecer;
+- o "!" vermelho no pino mostra quem pode atrasar pelos tempos da rota.
+
+**Na lista**, cada rota mostra o motoboy, os minutos, os km, as entregas e quantas podem atrasar. A rota aberta mostra o motivo de cada pedido estar ali. As regras ficam no "?".
+
+**O que a loja pode fazer:**
+- tirar um pedido (×). A ordem, os tempos e os motivos são refeitos na hora (`rebuildRoute`), e o pedido vai para "Tirados das rotas", de onde pode voltar;
+- escolher o motoboy da rota. As outras rotas seguem a ordem da fila;
+- **Atribuir rota**: cria a rota e passa para a próxima sugestão. Nada é salvo antes disso;
+- **Ajustar na montagem**: leva os pedidos e o motoboy para a montagem manual.
+
+**Enquanto a tela está aberta:**
+- a lista não muda de lugar sozinha. Um pedido novo aparece como "1 pedido novo chegou", com **Atualizar**;
+- um pedido despachado ou cancelado sai da rota dele;
+- o despacho automático espera.
+
+Pedidos sem pino confirmado no mapa ficam de fora, com o número de cada um.
+
+**Custo do Mapbox:** o caminho pelas ruas só é pedido para a rota aberta (`docs/route-paths.md`). Nas Colunas, a primeira abertura cria um mapa a mais, e as seguintes usam o mesmo.
+
+**Código** (`features/operations/suggestions/`): `suggested-routes.ts` tem as regras da tela (puras), `suggestions-data.ts` os dados, `use-suggestions.ts` o estado e `suggestions-panel.tsx` a lista.
 
 ## Regras (`features/route-planning/grouping.ts`)
 
@@ -45,7 +67,7 @@ Valores padrão, decididos pelo dono em 2026-11-22 e apertados em 2026-11-23 (mi
   4. menos tempo rodando no total.
 - O mesmo endereço nunca é separado.
 - Cada parte ganha o seu pedido base, o mais urgente dela, e os motivos são refeitos dentro dela.
-- A sugestão mostra "Dividida da rota de #23 para nenhum motoboy ficar parado", e quanto o pedido mais ajudado chega antes do que chegaria na rota inteira.
+- A rota aberta mostra "Dividida da rota de #23 para nenhum motoboy ficar parado", e quanto o pedido mais ajudado chega antes do que chegaria na rota inteira.
 - Com um motoboy livre, ou nenhum, nada muda: as rotas ficam como foram montadas.
 
 **Quando um pedido não entra:**
@@ -92,7 +114,7 @@ Valores padrão, decididos pelo dono em 2026-11-22 e apertados em 2026-11-23 (mi
 **Bairros vizinhos pelo histórico:**
 - `get_neighborhood_centers(restaurant)`, da migration `20261129120000`, só para membros da loja, calcula o **centro de cada bairro**. É a média dos pinos dos pedidos da loja nos últimos 180 dias, só os confirmados no mapa.
 - O bairro é agrupado sem diferenciar maiúsculas. No painel, as grafias que se normalizam igual, como "Jd." e "Jardim", são somadas pelo número de pedidos.
-- Dois bairros são vizinhos quando os **centros** estão a até a distância da loja (1,5 km por padrão). O motivo aparece como "Bairro vizinho de #X (centros a 1,5 km)".
+- Dois bairros são vizinhos quando os **centros** estão a até a distância da loja (1,5 km por padrão). O motivo aparece como "Bairro vizinho de #X".
 - Um bairro sem histórico volta a usar a distância entre os dois pedidos.
 - Com os centros, dois bairros cujos centros estão longe não são vizinhos, mesmo que estes dois pedidos estejam perto.
 
@@ -129,4 +151,6 @@ Valores padrão, decididos pelo dono em 2026-11-22 e apertados em 2026-11-23 (mi
   - os tempos das ruas separando bairros vizinhos;
   - os limites da loja;
   - a queda para a estimativa.
+- `tests/unit/suggested-routes.test.ts` cobre tirar, pôr de volta, motoboy de cada rota, rota atribuída e pedido que saiu da fila.
+- `tests/e2e/suggested-routes.spec.ts` cobre a tela no mapa, nas colunas e no celular, e quantos mapas e caminhos são pedidos ao Mapbox.
 - `tests/e2e/store-profile.spec.ts` cobre os limites em Dados da loja.

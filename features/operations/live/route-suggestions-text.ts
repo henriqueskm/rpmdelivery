@@ -1,7 +1,7 @@
 // Words for the route suggestions: why each order rides along, and the estimates.
 import type { SuggestedStop, Suggestion } from "../../route-planning/grouping.ts";
 
-const minutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
+export const minutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
 
 /** "1,2 km", "800 m". */
 export function metersText(meters: number): string {
@@ -13,12 +13,11 @@ export function metersText(meters: number): string {
 export function reasonText(stop: SuggestedStop): string {
   const ref = stop.with ? `#${stop.with}` : "";
   switch (stop.reason) {
-    case undefined: return "Pedido base da rota";
+    case undefined: return "Mais urgente da rota";
     case "same-address": return `Mesmo endereço de ${ref}`;
     case "same-street": return `Mesma rua de ${ref}`;
     case "same-neighborhood": return `Mesmo bairro de ${ref}`;
-    case "neighbor": return `Bairro vizinho de ${ref}${stop.meters !== undefined
-      ? ` (${stop.learned ? "centros a " : ""}${metersText(stop.meters)})` : ""}`;
+    case "neighbor": return `Bairro vizinho de ${ref}`;
     case "on-the-way": return stop.detourSeconds && stop.detourSeconds >= 30
       ? `No caminho de ${ref} (+${minutes(stop.detourSeconds)} min)` : `No caminho de ${ref}`;
   }
@@ -35,7 +34,7 @@ export function estimateText(durationSeconds: number, distanceMeters: number): s
   return `~${minutes(durationSeconds)} min · ${metersText(distanceMeters)}`;
 }
 
-/** "pode atrasar 4 min". */
+/** "Pode atrasar 4 min". */
 export function lateText(lateSeconds: number): string {
-  return `pode atrasar ${minutes(lateSeconds)} min`;
+  return `Pode atrasar ${minutes(lateSeconds)} min`;
 }

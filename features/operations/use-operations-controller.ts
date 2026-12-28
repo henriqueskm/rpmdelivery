@@ -158,6 +158,19 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     setNotice(autoGrowNotice(route.reference, name, references));
     return true;
   }
+  /** A suggested route, as the store has it on the map. A route being built by hand keeps its other orders. */
+  async function assignSuggested(ids: string[], chosen: string) {
+    const command: Command = { type: "assign", ids, courierId: chosen };
+    if (operationsReducer(state, command) === state) {
+      setNotice("Não foi possível atribuir essa rota. Confira os pedidos e a disponibilidade.");
+      return false;
+    }
+    const name = state.couriers.find(c => c.id === chosen)?.name ?? "o motoboy";
+    if (!(await run(command))) return false;
+    setSelected(current => current.filter(id => !ids.includes(id)));
+    setNotice(`Rota atribuída a ${name}. Falta liberar a retirada.`);
+    return true;
+  }
   function acceptAutomatic(proposal:AssignmentProposal,groups:PlannedGroup[],parameters:PlanningParameters) {
     const command:Command={type:"batch-assign",proposal,groups,parameters,now:Date.now()};
     if(operationsReducer(state,command)===state) {
@@ -354,7 +367,7 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
   return { state, selected, setSelected, editingId, courierId, setCourierId, activeTab, setActiveTab,
     notice, noticeCount: feedback.count, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending,
-    assign, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
+    assign, assignSuggested, notify: setNotice, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
     reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, cancelOrder, editOrder, requeue,
     resolveMissing, viewedAlerts, dismissAlerts, tabKey };
 }

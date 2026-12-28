@@ -267,6 +267,21 @@ export function suggestRoutes(store: Coordinate, orders: SuggestionOrder[], depa
   try { return suggest(store, orders, departureAt, params, freeCouriers); } finally { leg = estimateLeg; centers = undefined; }
 }
 
+/**
+ * One suggested route again after the store took an order out or put one in: the best sequence, the
+ * times and the reasons for exactly these orders, with no limit checked (the store decided). Orders
+ * without a pin are left out.
+ */
+export function rebuildRoute(store: Coordinate, orders: SuggestionOrder[], departureAt: number,
+  params: SuggestionParameters = DEFAULT_SUGGESTION_PARAMETERS, streets?: LegSource, learned?: NeighborhoodCenters): Suggestion {
+  leg = streets ? (a, b) => streets(a, b) ?? estimateLeg(a, b) : estimateLeg;
+  centers = learned;
+  try {
+    const route = orders.filter((o): o is Located => !!o.location);
+    return suggestion(store, route, route.length ? explain(store, route, departureAt, params) : new Map(), departureAt, params.serviceSeconds);
+  } finally { leg = estimateLeg; centers = undefined; }
+}
+
 type Why = Omit<SuggestedStop, "id" | "lateSeconds">;
 type Group = {
   route: Located[]; why: Map<string, Why>;
@@ -314,16 +329,20 @@ function suggest(store: Coordinate, orders: SuggestionOrder[], departureAt: numb
     if (!splitted) break;
   }
 
-  const suggestions = groups.map(({ route, why, split }): Suggestion => {
-    const result = walk(store, bestSequence(store, route, departureAt, service), departureAt, service);
-    const sooner = split ? Math.max(0, ...result.done.map(stop => (split.before.get(stop.id)! - stop.completedAt) / 1000)) : 0;
-    return {
-      stops: result.done.map(stop => ({ id: stop.id, ...why.get(stop.id), lateSeconds: stop.lateSeconds })),
-      durationSeconds: result.seconds, distanceMeters: result.meters, lateCount: lateCount(result.done),
-      ...(split ? { split: { from: split.from, soonerSeconds: Math.round(sooner) } } : {}),
-    };
-  });
+  const suggestions = groups.map(({ route, why, split }) => suggestion(store, route, why, departureAt, service, split));
   return { suggestions, withoutLocation };
+}
+
+/** The group in its best sequence, with the times, who may be late and why each order is in it. */
+function suggestion(store: Coordinate, route: Located[], why: Map<string, Why>, departureAt: number, service: number,
+  split?: Group["split"]): Suggestion {
+  const result = walk(store, bestSequence(store, route, departureAt, service), departureAt, service);
+  const sooner = split ? Math.max(0, ...result.done.map(stop => (split.before.get(stop.id)! - stop.completedAt) / 1000)) : 0;
+  return {
+    stops: result.done.map(stop => ({ id: stop.id, ...why.get(stop.id), lateSeconds: stop.lateSeconds })),
+    durationSeconds: result.seconds, distanceMeters: result.meters, lateCount: lateCount(result.done),
+    ...(split ? { split: { from: split.from, soonerSeconds: Math.round(sooner) } } : {}),
+  };
 }
 
 /**
