@@ -46,6 +46,8 @@ data class CourierPalette(
     val greenFill: Color,
     val amber: Color,
     val softAmber: Color,
+    /** The ring around the pin picked on the map: the only blue, so it is never taken for a stop's state. */
+    val pick: Color,
     /** The earnings pill on the top line, with white text. */
     val pill: Color,
     /** Dims the screen under a sheet dropped from the top. */
@@ -57,6 +59,7 @@ internal val LightPalette = CourierPalette(
     coral = Color(0xFFBD401B), softCoral = Color(0xFFFFEBE3), coralFill = Color(0xFFBD401B),
     green = Color(0xFF096B36), softGreen = Color(0xFFE0F2E7), greenFill = Color(0xFF0B6E3A),
     amber = Color(0xFF854400), softAmber = Color(0xFFFFEFD0),
+    pick = Color(0xFF1767C9),
     pill = Color(0xFF18211C), scrim = Color(0x8018211C),
 )
 
@@ -65,6 +68,7 @@ internal val DarkPalette = CourierPalette(
     coral = Color(0xFFFF7240), softCoral = Color(0xFF331A10), coralFill = Color(0xFFD14716),
     green = Color(0xFF34D17C), softGreen = Color(0xFF11291C), greenFill = Color(0xFF0C6B3A),
     amber = Color(0xFFFFB020), softAmber = Color(0xFF2C220D),
+    pick = Color(0xFF4DA3FF),
     pill = Color(0xFF232826), scrim = Color(0x99000000),
 )
 
@@ -79,6 +83,7 @@ val SoftGreen: Color @Composable @ReadOnlyComposable get() = LocalPalette.curren
 val GreenFill: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.greenFill
 val Amber: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.amber
 val SoftAmber: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.softAmber
+val Pick: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.pick
 val PillColor: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.pill
 val Scrim: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.scrim
 
