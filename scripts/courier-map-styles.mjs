@@ -9,14 +9,14 @@ const THEMES = {
     name: "RPM Motoboy escuro",
     land: "#1a1f1d", green: "#1c2822", water: "#182a34", building: "#212725",
     // From the narrowest street to the highway: the wider, the brighter.
-    casing: "#0e1210", path: "#3d4742", street: "#606d66", collector: "#7c8a83", avenue: "#95a39c", highway: "#c79a58",
+    casing: "#0e1210", pathCasing: "#0e1210", path: "#3d4742", street: "#606d66", collector: "#7c8a83", avenue: "#95a39c", highway: "#c79a58",
     highwayCasing: "#0e1210",
     streetName: "#f3f6f4", placeName: "#c3d0c9", cityName: "#ffffff", halo: "#0c100e",
   },
   claro: {
     name: "RPM Motoboy claro",
     land: "#ebeae5", green: "#dfe6d8", water: "#cbdce4", building: "#e0ded7",
-    casing: "#a5a49b", path: "#cfcdc5", street: "#ffffff", collector: "#ffffff", avenue: "#fff0c2", highway: "#f5ab5c",
+    casing: "#a5a49b", pathCasing: "#c6c4bb", path: "#f7f6f2", street: "#ffffff", collector: "#ffffff", avenue: "#fff0c2", highway: "#f5ab5c",
     highwayCasing: "#b9772c",
     streetName: "#141a17", placeName: "#34423b", cityName: "#0b0f0d", halo: "#ffffff",
   },
@@ -63,7 +63,7 @@ function style(theme) {
     layout: { "text-field": ["get", "name"], "text-max-width": 8, "text-padding": 4, "symbol-sort-key": ["get", "symbolrank"], ...layout },
     paint: { "text-color": color, "text-halo-color": theme.halo, "text-halo-width": 1.6 },
   });
-  const casing = { "line-width": roadWidth([1.1, 2, 2.4]), "line-color": byClass(HIGHWAY, theme.highwayCasing, theme.casing) };
+  const casing = (color) => ({ "line-width": roadWidth([1.1, 2, 2.4]), "line-color": color });
   return {
     version: 8,
     name: theme.name,
@@ -80,9 +80,9 @@ function style(theme) {
       { id: "building", type: "fill", source: "composite", "source-layer": "building", minzoom: 15,
         filter: ["!=", ["get", "underground"], "true"], paint: { "fill-color": theme.building } },
       // Driveways and parking lots would only be noise over the whole route.
-      roads("path-casing", PATH, 14, { paint: casing }),
+      roads("path-casing", PATH, 14, { paint: casing(theme.pathCasing) }),
       roads("path", PATH, 14, { paint: { "line-width": roadWidth(), "line-color": theme.path } }),
-      roads("road-casing", ROADS, 10, { paint: casing }),
+      roads("road-casing", ROADS, 10, { paint: casing(byClass(HIGHWAY, theme.highwayCasing, theme.casing)) }),
       roads("road", ROADS, 10, { paint: { "line-width": roadWidth(),
         "line-color": byClass(HIGHWAY, theme.highway, AVENUE, theme.avenue, COLLECTOR, theme.collector, theme.street) } }),
       names("street-name", [...STREET, ...PATH], 14, byZoom(14, 11.5, 16, 14.5, 18, 17)),

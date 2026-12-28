@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rpmdelivery.courier.R
+import com.rpmdelivery.courier.ui.components.DialogBars
 import com.rpmdelivery.courier.ui.components.Forward
 import com.rpmdelivery.courier.ui.components.MapLens
 import com.rpmdelivery.courier.ui.components.Primary
@@ -141,6 +143,7 @@ private fun mapStrip(route: CourierRoute, maps: RouteMaps, onOpen: (Stop?) -> Un
             .semantics(mergeDescendants = true) { contentDescription = "Mapa da rota" }) {
             if (streets != null) {
                 StillMap(streets, route, Modifier.fillMaxSize())
+                MapCredits()
                 Box(Modifier.align(Alignment.TopEnd).padding(8.dp).shadow(3.dp, RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).size(36.dp), contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.line_expand), contentDescription = null,
@@ -192,6 +195,7 @@ internal fun StopsOnMap(route: CourierRoute, onOpen: (Stop) -> Unit) {
 @Composable
 internal fun RouteMapScreen(route: CourierRoute, maps: RouteMaps, startAt: String?, actions: WorkActions, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        DialogBars()
         val returning = route.status == "RETURNING"
         val pages = if (returning) emptyList() else route.stops
         val first = pages.indexOfFirst { it.deliveryId == (startAt ?: route.nextDeliveryId) }.coerceAtLeast(0)
@@ -283,12 +287,17 @@ private fun BigMap(route: CourierRoute, maps: RouteMaps, picked: String?, onCred
                 scope.launch { if (lens.near) lens.whole() else at?.let { lens.approach(it) } }
             }
         }
-        // Mapbox's logo and credits stay put while the map is zoomed.
-        Image(painterResource(R.drawable.mapbox_logo), contentDescription = "Mapbox", modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
-        Text("© Mapbox © OpenStreetMap", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.align(Alignment.BottomEnd).clickable(onClickLabel = "Ver os créditos do mapa") { onCredits() }
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)).padding(horizontal = 6.dp, vertical = 3.dp))
+        MapCredits(onCredits)
     }
+}
+
+/** Mapbox's logo and credits, over every map and whole, as its terms ask: they stay put while the map is zoomed. */
+@Composable
+private fun BoxScope.MapCredits(onOpen: (() -> Unit)? = null) {
+    Image(painterResource(R.drawable.mapbox_logo), contentDescription = "Mapbox", modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+    Text("© Mapbox © OpenStreetMap", fontSize = if (onOpen != null) 11.sp else 9.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.align(Alignment.BottomEnd).then(if (onOpen != null) Modifier.clickable(onClickLabel = "Ver os créditos do mapa") { onOpen() } else Modifier)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)).padding(start = 6.dp, end = if (onOpen != null) 6.dp else 12.dp, top = 3.dp, bottom = 3.dp))
 }
 private const val LOOK_MS = 300L
 private const val MAP_CREDITS = "https://www.mapbox.com/about/maps/"

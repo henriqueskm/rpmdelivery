@@ -16,8 +16,9 @@ function place(point: Point, frame: Frame, width: number, height: number) {
 }
 
 test("mapa da rota: pedido só com rota, tamanho de celular e tema", () => {
-  assert.deepEqual(readRequest({ routeId, width: 358, height: 164, dark: true }), { routeId, deliveryId: null, width: 358, height: 164, dark: true });
+  assert.deepEqual(readRequest({ routeId, width: 358, height: 164, dark: true }), { routeId, deliveryId: null, width: 358, height: 164, dark: true, ownCredits: false });
   assert.equal(readRequest({ routeId, width: 358, height: 164 })?.dark, false);
+  assert.equal(readRequest({ routeId, width: 358, height: 164, ownCredits: true })?.ownCredits, true);
   assert.equal(readRequest({ routeId: "x", width: 358, height: 164 }), null);
   assert.equal(readRequest({ routeId, width: 1280, height: 164 }), null);
   assert.equal(readRequest({ routeId, width: 358.5, height: 164 }), null);
@@ -59,7 +60,7 @@ test("mapa da rota: um ponto só, ou todos no mesmo lugar, não passa do zoom de
 });
 
 test("mapa da rota: de perto, a imagem é centrada na entrega", () => {
-  const request = { routeId, deliveryId, width: 600, height: 840, dark: false };
+  const request = { routeId, deliveryId, width: 600, height: 840, dark: false, ownCredits: false };
   const pins = [store, { ...stops[0], deliveryId }];
   assert.deepEqual(frameFor(pins, request), { ...stops[0], zoom: 16.5 });
   assert.equal(frameFor(pins, { ...request, deliveryId: otherId }), null);
@@ -68,13 +69,15 @@ test("mapa da rota: de perto, a imagem é centrada na entrega", () => {
 
 test("mapa da rota: ao Mapbox vai só centro, zoom, tamanho e tema", () => {
   const frame = frameOf([store, ...stops], 358, 164)!;
-  const url = new URL(imageUrl(frame, { routeId, deliveryId: null, width: 358, height: 164, dark: true }, "tok"));
+  const url = new URL(imageUrl(frame, { routeId, deliveryId: null, width: 358, height: 164, dark: true, ownCredits: false }, "tok"));
   assert.equal(url.origin + url.pathname,
     `https://api.mapbox.com/styles/v1/mapbox/dark-v11/static/${frame.longitude},${frame.latitude},${frame.zoom},0/358x164@2x`);
   assert.deepEqual(Object.fromEntries(url.searchParams), { format: "webp", access_token: "tok" });
-  const large = imageUrl(frame, { routeId, deliveryId, width: 600, height: 840, dark: false }, "tok");
+  const large = imageUrl(frame, { routeId, deliveryId, width: 600, height: 840, dark: false, ownCredits: false }, "tok");
   assert.match(large, /streets-v12.*logo=false&attribution=false/);
   assert.ok(!large.includes(deliveryId));
+  // The app since 1.0.21 draws the credits over the strip too.
+  assert.match(imageUrl(frame, { routeId, deliveryId: null, width: 358, height: 164, dark: true, ownCredits: true }, "tok"), /logo=false&attribution=false/);
   assert.ok(!url.toString().includes(routeId));
 });
 

@@ -9,7 +9,7 @@ export type Frame = Point & { zoom: number };
 /** A stop's pin, or the store's without a [deliveryId]. */
 export type Pin = Point & { deliveryId?: string };
 /** With a [deliveryId], the image is the close-up of that stop instead of the whole route. */
-export type MapRequest = { routeId: string; deliveryId: string | null; width: number; height: number; dark: boolean };
+export type MapRequest = { routeId: string; deliveryId: string | null; width: number; height: number; dark: boolean; ownCredits: boolean };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Mapbox counts zoom over tiles of 512 pixels. */
@@ -24,14 +24,15 @@ const STYLES = { dark: "dark-v11", light: "streets-v12" };
 
 /** The body of the app's request; null when something is missing or out of a phone's sizes. */
 export function readRequest(input: unknown): MapRequest | null {
-  const body = input as { routeId?: unknown; deliveryId?: unknown; width?: unknown; height?: unknown; dark?: unknown } | null;
+  const body = input as { routeId?: unknown; deliveryId?: unknown; width?: unknown; height?: unknown; dark?: unknown; ownCredits?: unknown } | null;
   if (typeof body?.routeId !== "string" || !UUID.test(body.routeId)) return null;
   if (body.deliveryId != null && (typeof body.deliveryId !== "string" || !UUID.test(body.deliveryId))) return null;
   const side = (value: unknown, max: number) =>
     typeof value === "number" && Number.isInteger(value) && value >= 100 && value <= max ? value : null;
   const width = side(body.width, 640), height = side(body.height, 1100);
   if (width === null || height === null) return null;
-  return { routeId: body.routeId.toLowerCase(), deliveryId: body.deliveryId?.toLowerCase() ?? null, width, height, dark: body.dark === true };
+  return { routeId: body.routeId.toLowerCase(), deliveryId: body.deliveryId?.toLowerCase() ?? null, width, height, dark: body.dark === true,
+    ownCredits: body.ownCredits === true };
 }
 
 /** The store and every stop with a pin, from get_courier_route(); null when the route is another one. */
@@ -81,14 +82,14 @@ export function frameOf(points: Point[], width: number, height: number): Frame |
 }
 
 /**
- * Mapbox's logo and credits are always on the screen, as its terms ask: in the image of the strip, and drawn
- * by the app over the large map, where zooming in would take them out of sight.
+ * Mapbox's logo and credits are always on the screen, as its terms ask: drawn by the app ([ownCredits]), or in
+ * the image. App 1.0.20 does not say it, and draws them only over the large map.
  */
-export function imageUrl(frame: Frame, { width, height, dark }: MapRequest, token: string): string {
+export function imageUrl(frame: Frame, { width, height, dark, ownCredits }: MapRequest, token: string): string {
   const url = new URL(`https://api.mapbox.com/styles/v1/mapbox/${dark ? STYLES.dark : STYLES.light}/static/` +
     `${frame.longitude},${frame.latitude},${frame.zoom},0/${width}x${height}@2x`);
   url.searchParams.set("format", "webp");
-  if (height >= LARGE_HEIGHT) { url.searchParams.set("logo", "false"); url.searchParams.set("attribution", "false"); }
+  if (ownCredits || height >= LARGE_HEIGHT) { url.searchParams.set("logo", "false"); url.searchParams.set("attribution", "false"); }
   url.searchParams.set("access_token", token);
   return url.toString();
 }

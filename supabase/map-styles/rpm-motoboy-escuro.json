@@ -306,19 +306,7 @@
       11.4
      ]
     ],
-    "line-color": [
-     "match",
-     [
-      "get",
-      "class"
-     ],
-     [
-      "motorway",
-      "trunk"
-     ],
-     "#0e1210",
-     "#0e1210"
-    ]
+    "line-color": "#0e1210"
    }
   },
   {

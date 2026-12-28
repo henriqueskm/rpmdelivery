@@ -122,8 +122,10 @@ internal fun StillMap(streets: Streets, route: CourierRoute, modifier: Modifier 
         // In pixels from the center of the space, before the pan (a pan moves them all without counting again).
         val places by remember(points, map, cover, density, lens) {
             derivedStateOf {
-                apart(points.map { map.frame.offset(it).let { at -> Offset(at.x, at.y) * (cover * density * (lens?.zoom ?: 1f)) } },
-                    touching = 14 * density, step = if (lens != null) Offset(0f, -40 * density) else Offset(24 * density, 0f))
+                val wanted = points.map { map.frame.offset(it).let { at -> Offset(at.x, at.y) * (cover * density * (lens?.zoom ?: 1f)) } }
+                // The small map has no tips: whole pins side by side, always towards the middle, so none leaves the image.
+                if (lens != null) apart(wanted, touching = 14 * density) { Offset(0f, -40 * density) }
+                else apart(wanted, touching = 26 * density) { Offset(if (it.x > 0) -30 * density else 30 * density, 0f) }
             }
         }
         points.forEachIndexed { i, (deliveryId) ->
@@ -132,7 +134,7 @@ internal fun StillMap(streets: Streets, route: CourierRoute, modifier: Modifier 
                 IntOffset(at.x.roundToInt(), at.y.roundToInt())
             }
             val index = route.stops.indexOfFirst { it.deliveryId == deliveryId }
-            if (deliveryId == null) StorePin(route.status == "RETURNING", lens != null, place.zIndex(1f))
+            if (deliveryId == null) StorePin(route.status == "RETURNING", large = lens != null, place.zIndex(1f))
             else if (index >= 0) {
                 val stop = route.stops[index]
                 val next = deliveryId == route.nextDeliveryId
@@ -180,12 +182,13 @@ private fun Modifier.zoomable(lens: MapLens, scope: CoroutineScope) = pointerInp
 
 private val Stop.open: Boolean get() = status in setOf("NEXT", "ON_ROUTE", "ASSIGNED")
 
-/** Two orders in the same building: the second pin goes one [step] aside, so no number hides another. */
-private fun apart(places: List<Offset>, touching: Float, step: Offset): List<Offset> {
+/** Two orders in the same building, or one next to the store: the second pin goes one [step] aside, so none hides another. */
+private fun apart(places: List<Offset>, touching: Float, step: (Offset) -> Offset): List<Offset> {
     val placed = mutableListOf<Offset>()
     places.forEach { wanted ->
         var at = wanted
-        while (placed.any { abs(it.x - at.x) < touching && abs(it.y - at.y) < touching }) at += step
+        val aside = step(wanted)
+        while (placed.any { abs(it.x - at.x) < touching && abs(it.y - at.y) < touching }) at += aside
         placed += at
     }
     return placed
@@ -225,17 +228,23 @@ private fun Tip(ring: Color, fill: Color) = Box(Modifier.size(16.dp, 12.dp).draw
     if (fill != ring) drawPath(triangle(2.5.dp.toPx()), fill)
 })
 
+/** "Loja" with its tip on the [large] map; on the small one, a round pin like the others. */
 @Composable
-private fun StorePin(next: Boolean, tip: Boolean, modifier: Modifier) {
+private fun StorePin(next: Boolean, large: Boolean, modifier: Modifier) {
+    val fill = if (next) CoralFill else PinInk
+    if (!large) return Box(modifier.shadow(3.dp, CircleShape).background(Color.White, CircleShape).padding(2.dp).size(26.dp)
+        .background(fill, CircleShape).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.line_store), contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+    }
     val shape = RoundedCornerShape(9.dp)
-    Column(modifier.then(if (tip) Modifier.offset(y = (-STORE_PIN_HEIGHT / 2).dp) else Modifier).clearAndSetSemantics { },
+    Column(modifier.offset(y = (-STORE_PIN_HEIGHT / 2).dp).clearAndSetSemantics { },
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.shadow(3.dp, shape).background(Color.White, shape).padding(2.dp).clip(RoundedCornerShape(7.dp))
-            .background(if (next) CoralFill else PinInk).padding(horizontal = 9.dp, vertical = 4.dp)) {
+            .background(fill).padding(horizontal = 9.dp, vertical = 4.dp)) {
             Text("Loja", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
                 fontSize = with(LocalDensity.current) { 13.dp.toSp() }, lineHeight = with(LocalDensity.current) { 16.dp.toSp() })
         }
-        if (tip) Tip(Color.White, if (next) CoralFill else PinInk)
+        Tip(Color.White, fill)
     }
 }
 private const val STORE_PIN_HEIGHT = 40
