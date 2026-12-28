@@ -7,7 +7,7 @@ import { emptyBoard, mockSupabase } from "./supabase";
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 export const STORE = { latitude: -23.0058, longitude: -46.8389 };
 /** Meters east and north of the store. */
-const near = (east: number, north: number) =>
+export const near = (east: number, north: number) =>
   ({ latitude: STORE.latitude + north / 111_320, longitude: STORE.longitude + east / 102_460 });
 
 const order = (ref: string, customer: string, neighborhood: string, deliveryStatus: string, age: number, extra: object = {}) => ({
@@ -17,6 +17,8 @@ const order = (ref: string, customer: string, neighborhood: string, deliveryStat
   orderStatus: deliveryStatus === "DELIVERED" ? "DELIVERED" : ["WAITING", "ASSIGNED"].includes(deliveryStatus) ? "OPEN" : "DELIVERING",
   deliveryStatus, failedAttempts: 0, ...extra,
 });
+export const waitingOrder = (ref: string, customer: string, neighborhood: string, age: number, extra: object = {}) =>
+  order(ref, customer, neighborhood, "WAITING", age, extra);
 
 export function mapBoard() {
   return {
@@ -64,6 +66,12 @@ type Point = { latitude: number; longitude: number };
 const corner = (from: Point, to: Point) => ({ seconds: 120, meters: 600,
   path: encodePolyline([from, { latitude: from.latitude, longitude: to.longitude }, to]) });
 
+/** Street times between every two points: 1.35 × the straight line, at 25 km/h. */
+function streetTable(points: Point[]) {
+  const distances = points.map(a => points.map(b => Math.round(1.35 * Math.hypot((a.latitude - b.latitude) * 111_320, (a.longitude - b.longitude) * 102_460))));
+  return { distances, durations: distances.map(row => row.map(meters => Math.round(meters / 6.94))), partial: false, fetched: 0 };
+}
+
 /**
  * Signs in to a store with [mapBoard] and an offline Mapbox. [maps]: how many maps the page has asked for;
  * [trips]: the trips whose way along the streets it asked for (both are billed). [ahead]: how many
@@ -81,10 +89,11 @@ export async function openMapStore(page: Page, { layout, style = plainStyle, boa
     create_route: body => {
       calls.push({ fn: "create_route", body });
       const ids = body.p_delivery_ids as string[];
-      board.routes.push({ id: "r-3", reference: "R-3", shiftId: String(body.p_shift_id), status: "PREPARING", compositionVersion: 1,
+      const number = board.routes.length + 1;
+      board.routes.push({ id: `r-${number}`, reference: `R-${number}`, shiftId: String(body.p_shift_id), status: "PREPARING", compositionVersion: 1,
         pickupReleasedAt: null, startedAt: null, deliveryIds: ids, retryDeliveryIds: [] });
       for (const item of board.orders) if (ids.includes(item.deliveryId)) item.deliveryStatus = "ASSIGNED";
-      return { json: { routeId: "r-3" } };
+      return { json: { routeId: `r-${number}` } };
     },
     decide_delivery_failure: body => {
       calls.push({ fn: "decide_delivery_failure", body });
@@ -108,6 +117,8 @@ export async function openMapStore(page: Page, { layout, style = plainStyle, boa
     trips.push(points);
     return route.fulfill({ json: { legs: points.slice(1).map((to, i) => way(points[i], to)), fetched: 0, partial: false } });
   });
+  await page.route("**/api/routing/legs", route =>
+    route.fulfill({ json: streetTable((route.request().postDataJSON() as { points: Point[] }).points) }));
   await page.goto("/login");
   await page.getByLabel("E-mail", { exact: true }).fill("operador@example.test");
   await page.getByLabel("Senha", { exact: true }).fill("Test-only-password-123!");

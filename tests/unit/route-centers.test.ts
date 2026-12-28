@@ -41,10 +41,10 @@ test("bairros vizinhos pelo centro aprendido com o histórico da loja", () => {
   assert.equal(result.suggestions[0].stops.find(stop => stop.reason)?.learned, true);
 });
 
-test("o motivo diz quando o vizinho vem do centro aprendido", () => {
+test("o motivo do bairro vizinho é curto e a divisão diz quanto adianta", () => {
   assert.equal(reasonText({ id: "x", reason: "neighbor", with: "12", meters: 1200, learned: true, lateSeconds: 0 }),
-    "Bairro vizinho de #12 (centros a 1,2 km)");
-  assert.equal(reasonText({ id: "x", reason: "neighbor", with: "12", meters: 800, lateSeconds: 0 }), "Bairro vizinho de #12 (800 m)");
+    "Bairro vizinho de #12");
+  assert.equal(reasonText({ id: "x", reason: "neighbor", with: "12", meters: 800, lateSeconds: 0 }), "Bairro vizinho de #12");
   assert.equal(splitText({ from: "23", soonerSeconds: 12 * 60 }),
     "Dividida da rota de #23 para nenhum motoboy ficar parado · um pedido chega até 12 min antes");
   assert.equal(splitText({ from: "23", soonerSeconds: 20 }), "Dividida da rota de #23 para nenhum motoboy ficar parado");

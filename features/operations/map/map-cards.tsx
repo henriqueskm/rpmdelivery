@@ -35,12 +35,15 @@ export function EditingBar({ reference, count, onOpen }: { reference: string; co
 }
 
 /** Touch: the order tapped on the map, with the button a mouse does not need (there a click is enough). */
-export function TappedOrder({ order, selected, onToggle, onClose }: {
+export function TappedOrder({ order, why, action, selected, onToggle, onClose }: {
   order: DemoOrder; selected: boolean; onToggle: () => void; onClose: () => void;
+  /** In a suggestion: what the order is doing there, and what the button does. */
+  why?: string; action?: string;
 }) {
   return <div className="ops-map-tapped" role="region" aria-label={`Pedido ${order.reference}`}>
     <button type="button" className="ops-map-close" aria-label="Fechar pedido" onClick={onClose}>×</button>
     <OrderDetails order={order} />
-    <button type="button" className={selected ? "" : "ops-primary"} onClick={onToggle}>{selected ? "Tirar da rota" : "Pôr na rota"}</button>
+    {why && <p className="ops-order-card-why">{why}</p>}
+    <button type="button" className={selected ? "" : "ops-primary"} onClick={onToggle}>{action ?? (selected ? "Tirar da rota" : "Pôr na rota")}</button>
   </div>;
 }
