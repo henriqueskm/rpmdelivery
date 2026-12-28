@@ -22,6 +22,9 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Only to read a store's invite QR Code, asked when the courier opens the reader. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- "Atualizar": the app downloads its own new version and opens Android's installer, which asks the
+         courier each time. Android also asks once to allow RpmDelivery as a source. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <application
         android:allowBackup="false"
@@ -65,5 +68,23 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Fila de entregas: avisar o motoboy quando o turno for aprovado, quando ele for o próximo da fila e quando a rota for liberada para retirada." />
         </service>
+        <!-- Gives Android's installer the downloaded update, and nothing else (xml/update_paths). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+        <!-- After an update with the shift open: calls the courier back to the app. -->
+        <receiver
+            android:name=".update.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

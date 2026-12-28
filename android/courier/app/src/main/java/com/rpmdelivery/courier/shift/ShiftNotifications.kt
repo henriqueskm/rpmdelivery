@@ -226,4 +226,21 @@ object ShiftNotifications {
             .setContentIntent(openApp(context))
             .build())
     }
+
+    const val UPDATED_ID = 2013
+
+    /** The app was replaced by its new version with the shift open: it must be opened again to follow the queue. */
+    fun updated(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        createChannels(context)
+        NotificationManagerCompat.from(context).notify(UPDATED_ID, NotificationCompat.Builder(context, ALERT_CHANNEL)
+            .setSmallIcon(R.drawable.navigation_arrow)
+            .setContentTitle("App atualizado")
+            .setContentText("Toque para abrir e continuar recebendo os avisos da fila.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context))
+            .build())
+    }
 }

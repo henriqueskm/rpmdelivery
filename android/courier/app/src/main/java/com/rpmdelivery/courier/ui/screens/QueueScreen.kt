@@ -48,6 +48,7 @@ import com.rpmdelivery.courier.ui.components.IconTile
 import com.rpmdelivery.courier.ui.components.Line
 import com.rpmdelivery.courier.ui.components.MiniButton
 import com.rpmdelivery.courier.ui.components.TileTone
+import com.rpmdelivery.courier.ui.components.UpdateNotice
 import com.rpmdelivery.courier.ui.components.tabular
 import com.rpmdelivery.courier.ui.theme.Green
 import com.rpmdelivery.courier.ui.theme.SoftAmber
@@ -87,6 +88,7 @@ internal fun QueueContent(state: WorkState, shift: Shift, actions: WorkActions) 
                         Column(Modifier.widthIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Feedback(state)
                             state.invite?.let { InviteContent(it, state.busy, actions.invite) }
+                            UpdateNotice(actions.update)
                             PhoneLine(actions)
                             state.home?.today?.let { TodayStrip(it, actions.openHistory) }
                             EndShift(shift, state.busy, actions)
