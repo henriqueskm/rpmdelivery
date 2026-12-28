@@ -45,6 +45,7 @@ Auth/PostgREST supabase-kt **3.6.0**, engine Ktor OkHttp **3.4.3**. Sem Storage,
 Realtime, mapas, GPS, Room, WorkManager, DI ou bibliotecas pesadas de navegação.
 Permissões: INTERNET, notificações, localização "durante o uso" (nunca em segundo plano) e serviço em
 primeiro plano (`specialUse` na fila, `location` na rota). Ver [fatia 7](../../docs/delivery-core-commands.md).
+O mapa da rota é uma imagem parada pedida ao servidor, sem SDK de mapa: ver [mapa da rota](../../docs/courier-route-map.md).
 Tema claro, cores, raio minimalista, máscara de celular e catálogo da PR #22 preservados.
 
 Lint mantém `warningsAsErrors`; `OldTargetApi` e `AndroidGradlePluginVersion` (Gradle 8.14.7 saiu

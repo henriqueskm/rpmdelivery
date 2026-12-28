@@ -30,6 +30,7 @@ import com.rpmdelivery.courier.ui.components.Quiet
 import com.rpmdelivery.courier.ui.components.Secondary
 import com.rpmdelivery.courier.ui.components.SwipeToConfirm
 import com.rpmdelivery.courier.ui.components.TileTone
+import com.rpmdelivery.courier.ui.components.UpdateNotice
 import com.rpmdelivery.courier.ui.theme.Coral
 import com.rpmdelivery.courier.ui.theme.SoftCoral
 import com.rpmdelivery.courier.work.InviteCard
@@ -47,8 +48,9 @@ internal fun StoresContent(stores: List<Store>, busy: Boolean, actions: WorkActi
     val waiting = stores.filterNot { it.active }
     if (active.isEmpty()) Opening("Nenhuma loja aprovada",
         if (inviting) null else "Peça o convite à loja e leia o QR Code aqui no aplicativo. Quando a loja aprovar, ela aparece aqui.")
-    else {
-        Opening("Onde você vai rodar hoje?", "Peça o turno e vá para a loja. Você entra na fila ao chegar.")
+    else Opening("Onde você vai rodar hoje?", "Peça o turno e vá para a loja. Você entra na fila ao chegar.")
+    UpdateNotice(actions.update)
+    if (active.isNotEmpty()) {
         Group {
             active.forEachIndexed { index, store ->
                 if (index > 0) GroupDivider()
@@ -128,6 +130,7 @@ internal fun InviteContent(card: InviteCard, busy: Boolean, actions: InviteActio
 @Composable
 internal fun PendingShift(shift: Shift, busy: Boolean, actions: WorkActions) {
     Opening("Aguardando a loja aprovar", "Quando a loja aprovar, o celular avisa. Vá para a loja: você entra na fila ao chegar.")
+    UpdateNotice(actions.update)
     Group { Line(shift.restaurantName, "Turno pedido", leading = { IconTile(R.drawable.line_clock, TileTone.Attention) }) }
     Secondary("Cancelar pedido de turno", busy) { actions.endShift(shift) }
 }
@@ -139,6 +142,7 @@ internal fun PendingShift(shift: Shift, busy: Boolean, actions: WorkActions) {
 @Composable
 internal fun ComingToTheStore(shift: Shift, busy: Boolean, actions: WorkActions, store: Store?) {
     Opening("Turno aprovado", "Venha para a loja. Você entra na fila quando chegar.")
+    UpdateNotice(actions.update)
     val address = store?.address?.takeIf { it.isNotBlank() }
     Group {
         Line(shift.restaurantName, address, leading = { InitialsTile(initials(shift.restaurantName)) })

@@ -146,7 +146,10 @@ class WorkController(
     private val onAccountDeleted: () -> Unit = {},
     /** Deliveries swiped with no signal; one per process, shared with the shift service. */
     private val outbox: DeliveryOutbox = DeliveryOutbox(MemoryPendingStorage()),
+    mapFiles: MapFiles = MemoryMapFiles(),
 ) {
+    /** The route's still maps, asked for by the screen that shows them. */
+    val maps = RouteMaps(repository, mapFiles)
     private val mutable = MutableStateFlow(WorkState())
     val state = mutable.asStateFlow()
     private val reads = Mutex()
@@ -170,7 +173,10 @@ class WorkController(
 
     fun refresh() { scope.launch { load() } }
     /** A new account starts from an empty screen. An invite that arrived before signing in waits for it. */
-    fun clear() { requestIds.clear(); retrying?.cancel(); mutable.value = WorkState(invite = keptInvite()) }
+    fun clear() {
+        requestIds.clear(); retrying?.cancel(); mutable.value = WorkState(invite = keptInvite())
+        scope.launch { maps.keepOnly(null) }
+    }
 
     // ------------------------------------------------------------ chat with the store
 
@@ -851,6 +857,7 @@ class WorkController(
                         else if (stale) null else it.notice)
             }
             if (chatGoes) presence()
+            maps.keepOnly(shown.route?.routeId)
             // The internet is back: what waited goes now. Open, the conversation is read again.
             flushOutbox()
             if (mutable.value.chatOpen) loadChat()
