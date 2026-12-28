@@ -6,6 +6,7 @@
 // - one of them is 10 minutes or less from its deadline (it cannot wait to be grouped);
 // - there are enough to fill a route (the store's stops per route).
 // The route is the first of "Sugerir rotas" and still waits for the store to release the pickup.
+// The orders of a route the store cancelled are left alone until it places them or gives them back.
 
 import { availableCouriers, type DemoRoute, type DemoState } from "../model.ts";
 import { MINUTE, NEAR_DEADLINE_MINUTES, deadlineAt } from "../deadlines.ts";
@@ -19,6 +20,12 @@ export type AutoDispatchStatus =
   /** Grouping orders: the route is built at [at] unless something makes it due earlier. */
   | { kind: "waiting"; courierId: string; courierName: string; waiting: number; at: number }
   | { kind: "due"; courierId: string; courierName: string; waiting: number; reason: "hold" | "urgent" | "full" };
+
+/** The board as the automatic dispatch sees it: without the orders it must leave to the store. */
+export function withoutHeld(state: DemoState): DemoState {
+  return state.orders.some(order => order.heldFromAuto)
+    ? { ...state, orders: state.orders.filter(order => !order.heldFromAuto) } : state;
+}
 
 export function autoDispatchStatus(state: DemoState, now: number, settings: AutoDispatchSettings | null): AutoDispatchStatus {
   if (!settings?.on || !state.restaurantLocation) return { kind: "off" };

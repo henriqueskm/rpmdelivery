@@ -60,6 +60,7 @@ type Database = {
       release_route_pickup: { Args: Record<string, unknown>; Returns: unknown };
       revoke_route_pickup: { Args: Record<string, unknown>; Returns: unknown };
       cancel_route: { Args: Record<string, unknown>; Returns: unknown };
+      return_to_auto_dispatch: { Args: Record<string, unknown>; Returns: unknown };
       decide_delivery_failure: { Args: Record<string, unknown>; Returns: unknown };
       cancel_delivery_on_route: { Args: Record<string, unknown>; Returns: unknown };
       review_shift: { Args: Record<string, unknown>; Returns: unknown };

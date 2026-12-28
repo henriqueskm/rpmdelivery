@@ -75,7 +75,8 @@ Uma entrega só entra numa rota se estiver **WAITING**, verificado com a linha t
 | `update_route_composition(restaurant, route, expected_version, delivery_ids[])` | Só PREPARING. `expected_version` diferente da atual → `RPM_ROUTE_STALE` (a tela recarrega). Mudar o **conjunto** limpa a liberação; só reordenar mantém. Toda mudança incrementa a versão. Lista idêntica é no-op. |
 | `release_route_pickup(restaurant, route, expected_version)` | Só PREPARING e na versão atual. Repetir mantém o horário original. |
 | `revoke_route_pickup(restaurant, route)` | Só PREPARING. Repetir é sucesso. Depois de ON_ROUTE é recusado. |
-| `cancel_route(restaurant, route)` | Só PREPARING. Entregas voltam para WAITING; o motoboy volta a ficar livre. Repetir é sucesso. |
+| `cancel_route(restaurant, route)` | Só PREPARING. Entregas voltam para WAITING; o motoboy volta a ficar livre. Repetir é sucesso. Com o despacho automático ligado, as entregas ficam fora dele (`auto_dispatch_held_at`, migration `20270108120000`) até entrarem numa rota ou até `return_to_auto_dispatch`. |
+| `return_to_auto_dispatch(restaurant, deliveries[])` | "Devolver ao automático": pedidos de rota cancelada voltam para o despacho automático. Responde quantos mudaram; repetir é sucesso com 0. |
 
 Atribuir e liberar **não** disparam tracking nem notificação ao cliente; isso só acontece no início da rota (fatia 3).
 
@@ -325,7 +326,7 @@ Marcar como pago, adiantamentos, taxa por distância ou por bairro, e gorjetas.
 Comandos que já existiam no banco (fatias 1 a 3) e agora têm botão no `/dashboard`. Sem migration.
 
 - **Cancelar pedido** (`cancel_order`): botão "Cancelar" em cada pedido aguardando despacho. Pede confirmação. Pedido que já saiu da fila: "Esse pedido já saiu da fila de despacho".
-- **Cancelar rota em preparação** (`cancel_route`): "Cancelar rota" no cartão da rota, com confirmação. Os pedidos voltam a aguardar e o motoboy volta para a fila; uma retirada liberada é desfeita.
+- **Cancelar rota em preparação** (`cancel_route`): "Cancelar rota" no cartão da rota, com confirmação. Os pedidos voltam a aguardar e o motoboy volta para a fila; uma retirada liberada é desfeita. Com o despacho automático ligado, o quadro traz esses pedidos em `autoDispatchHeld`: o painel não monta rota com eles sozinho (nem os encaixa em outra) e mostra "fora do automático" com o botão "Devolver ao automático". "Sugerir rotas" e a montagem à mão continuam valendo para eles.
 - **Devolver à fila** (`requeue_delivery`): a seção "Voltaram para a loja", abaixo dos pedidos, lista os pedidos que o motoboy trouxe de volta. Com a rota encerrada, "Devolver à fila" põe o pedido de novo em despacho; com o motoboy ainda na rua, aparece "Volta com o motoboy". Para desistir de um pedido devolvido, devolva à fila e cancele.
 - O rótulo "— simulação" saiu do cancelamento de entrega em rota no painel real.
 

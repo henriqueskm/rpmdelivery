@@ -327,11 +327,20 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     return true;
   }
   // Real data only: undo a route before pickup, drop a waiting order, send a returned one back to the queue.
-  async function cancelRoute(routeId: string) {
+  /** [held]: with the automatic dispatch on, the orders stay out of it until the store acts. */
+  async function cancelRoute(routeId: string, held = false) {
     const route = state.routes.find(r => r.id === routeId && r.status === "PREPARING");
     if (!route || !(await run({ type: "cancel-route", routeId }))) return;
     if (editingId === routeId) cancel();
-    setNotice(`${route.reference} cancelada. Os pedidos voltaram a aguardar despacho e o motoboy voltou para a fila.`);
+    setNotice(held ? `${route.reference} cancelada. Os pedidos ficam fora do despacho automático até você montar a rota ou devolver.`
+      : `${route.reference} cancelada. Os pedidos voltaram a aguardar despacho e o motoboy voltou para a fila.`);
+  }
+  /** Real data: orders of a cancelled route go back to the automatic dispatch. */
+  async function returnToAuto(orderIds: string[]) {
+    if (!orderIds.length || !(await run({ type: "return-to-auto", orderIds }))) return;
+    const [first] = orderIds.map(id => state.orders.find(o => o.id === id)?.reference ?? "?");
+    setNotice(orderIds.length === 1 ? `Pedido #${first} voltou para o despacho automático.`
+      : `${orderIds.length} pedidos voltaram para o despacho automático.`);
   }
   async function cancelOrder(orderId: string) {
     const order = state.orders.find(o => o.id === orderId);
@@ -368,6 +377,6 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     notice, noticeCount: feedback.count, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending,
     assign, assignSuggested, notify: setNotice, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
-    reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, cancelOrder, editOrder, requeue,
+    reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, returnToAuto, cancelOrder, editOrder, requeue,
     resolveMissing, viewedAlerts, dismissAlerts, tabKey };
 }

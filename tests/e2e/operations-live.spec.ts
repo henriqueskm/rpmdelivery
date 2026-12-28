@@ -573,8 +573,79 @@ function autoDispatchBackend(holdMinutes: number) {
     pinned("2102", "Rui Campos", "R. das Acacias, 140", -23.0233));
   backend.handlers.get_route_settings = () => ({ json: { maxStops: 8, maxDetourMinutes: 7, neighborMeters: 1500,
     autoDispatch: true, autoDispatchHoldMinutes: holdMinutes, canEdit: true } });
+  backend.dispatch.auto = true;
   return backend;
 }
+
+/** Bruno's route, built by the panel itself, cancelled by the store. */
+async function cancelAutomaticRoute(page: Page, backend: ReturnType<typeof autoDispatchBackend>) {
+  await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  await page.route("**/api/routing/legs", route => route.fulfill({ status: 503, json: { message: "indisponível" } }));
+  await openPanel(page);
+  await expect.poll(() => backend.board.routes.length).toBe(3);
+  const built = backend.board.routes[0];
+  await showArea(page, /^Rotas/);
+  await page.getByRole("button", { name: `Cancelar rota ${built.reference}` }).click();
+  const confirm = page.getByRole("dialog", { name: `Cancelar a rota ${built.reference}?` });
+  await expect(confirm).toContainText("Os pedidos ficam fora do despacho automático até você montar a rota ou devolver.");
+  await confirm.getByRole("button", { name: "Cancelar rota" }).click();
+  await expect(page.getByText(`${built.reference} cancelada. Os pedidos ficam fora do despacho automático`)).toBeVisible();
+  await showArea(page, /^Pedidos/);
+}
+const created = (backend: ReturnType<typeof autoDispatchBackend>) =>
+  backend.commandCalls().filter(call => call.fn === "create_route");
+
+test("despacho automático: rota cancelada não volta sozinha; devolvida, é montada de novo", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = autoDispatchBackend(0);
+  await cancelAutomaticRoute(page, backend);
+  const held = page.getByRole("region", { name: "Fora do despacho automático" });
+  await expect(held).toContainText("2 pedidos fora do automático");
+  await expect(held).toContainText("#2101, #2102");
+  // Bruno is free: the usual notice offers the suggestions, and more than one board read builds nothing.
+  await expect(page.getByRole("region", { name: "Motoboy livre" })).toContainText("2 pedidos esperando");
+  const reads = backend.boardReads();
+  await expect.poll(() => backend.boardReads(), { timeout: 15_000 }).toBeGreaterThan(reads + 1);
+  expect(created(backend)).toHaveLength(1);
+  await page.screenshot({ path: test.info().outputPath("held.png") });
+
+  // A new order goes on by itself, without taking the held ones along.
+  backend.board.orders.push({ ...structuredClone(backend.board.orders.find(item => item.deliveryId === "d-2101")!),
+    deliveryId: "d-2103", orderId: "o-2103", reference: "2103", customer: "Novo Cliente" });
+  await expect.poll(() => created(backend).length, { timeout: 15_000 }).toBe(2);
+  expect(created(backend)[1].body.p_delivery_ids).toEqual(["d-2103"]);
+
+  // One order back through its menu, then the others through the strip.
+  await page.getByLabel("Ações do pedido 2101").click();
+  await page.getByRole("button", { name: "Devolver pedido 2101 ao automático" }).click();
+  await expect(held).toContainText("1 pedido fora do automático");
+  await held.getByRole("button", { name: "Devolver ao automático" }).click();
+  await expect(held).toHaveCount(0);
+  expect(backend.commandCalls().filter(call => call.fn === "return_to_auto_dispatch").map(call => call.body)).toEqual([
+    { p_restaurant_id: testRestaurant.id, p_delivery_ids: ["d-2101"] },
+    { p_restaurant_id: testRestaurant.id, p_delivery_ids: ["d-2102"] }]);
+  // Free again, they ride along with the route still at the store.
+  await expect.poll(() => [...backend.board.routes[0].deliveryIds].sort(), { timeout: 15_000 }).toEqual(["d-2101", "d-2102", "d-2103"]);
+  expect(errors).toEqual([]);
+});
+
+test("despacho automático: a loja monta à mão a rota dos pedidos que cancelou", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = autoDispatchBackend(0);
+  await cancelAutomaticRoute(page, backend);
+  await page.getByRole("checkbox", { name: "Selecionar pedido 2101", exact: true }).check();
+  // The one being placed leaves the strip; the other stays.
+  await expect(page.getByRole("region", { name: "Fora do despacho automático" })).toContainText("1 pedido fora do automático");
+  await showArea(page, /^Montagem/);
+  await page.getByRole("button", { name: /^Atribuir/ }).click();
+  await expect.poll(() => created(backend).length).toBe(2);
+  expect(created(backend)[1].body.p_delivery_ids).toEqual(["d-2101"]);
+  // #2102, on the same street, does not join it by itself.
+  const reads = backend.boardReads();
+  await expect.poll(() => backend.boardReads(), { timeout: 15_000 }).toBeGreaterThan(reads + 1);
+  expect(backend.board.routes[0].deliveryIds).toEqual(["d-2101"]);
+  expect(errors).toEqual([]);
+});
 
 test("despacho automático: espera juntar pedidos e diz quando a rota sai", async ({ page }) => {
   const errors = watchErrors(page);

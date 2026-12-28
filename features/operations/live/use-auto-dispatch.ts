@@ -6,10 +6,10 @@
 // Two panels open at once may both try: the database gives the courier and the orders to one of them
 // (and a route changed meanwhile is refused as stale); the other one is refused quietly.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase/client";
 import type { DemoState } from "../model";
-import { autoDispatchStatus, growKey, pinnedWaiting, readAutoDispatchSettings, routesToGrow,
+import { autoDispatchStatus, growKey, pinnedWaiting, readAutoDispatchSettings, routesToGrow, withoutHeld,
   type AutoDispatchSettings } from "./auto-dispatch";
 import { extendNow, suggestNow } from "../suggestions/suggestions-data";
 
@@ -18,7 +18,7 @@ const SETTINGS_MS = 60_000;
 /** After a try that built nothing (refused, or nothing to group), wait before trying again. */
 const RETRY_MS = 30_000;
 
-export function useAutoDispatch({ restaurantId, state, now, blocked, assign, grow, returns }: {
+export function useAutoDispatch({ restaurantId, state: board, now, blocked, assign, grow, returns }: {
   restaurantId: string | null; state: DemoState; now: number;
   /** The store is building or changing a route by hand, or another action is being saved. */
   blocked: boolean;
@@ -29,6 +29,7 @@ export function useAutoDispatch({ restaurantId, state, now, blocked, assign, gro
   /** Saves the route's new sequence with the orders that joined it; true when saved. */
   grow: (routeId: string, ids: string[], added: string[]) => Promise<boolean>;
 }) {
+  const state = useMemo(() => withoutHeld(board), [board]);
   const [settings, setSettings] = useState<AutoDispatchSettings | null>(null);
   const [building, setBuilding] = useState(false);
   const busy = useRef(false);

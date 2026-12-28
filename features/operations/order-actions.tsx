@@ -8,12 +8,14 @@ import { CopyTrackingLink } from "./copy-tracking-link";
  * row stays one line: edit it, copy the customer's tracking link, cancel it. Closes on Escape, on a
  * click elsewhere and after editing or cancelling.
  */
-export function OrderActions({ order, pending, onView, onEdit, onCancel }: {
+export function OrderActions({ order, pending, onView, onEdit, onReturnToAuto, onCancel }: {
   order: DemoOrder;
   pending: boolean;
   /** "Ver pedido": the whole order in a dialog (the mouse also gets it by resting on the row). */
   onView?: (id: string) => void;
   onEdit?: (id: string) => void;
+  /** Out of the automatic dispatch (its route was cancelled): gives it back. */
+  onReturnToAuto?: (id: string) => void;
   onCancel?: (id: string) => void;
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
@@ -43,6 +45,8 @@ export function OrderActions({ order, pending, onView, onEdit, onCancel }: {
           onClick={() => { close(); onView(order.id); }}>Ver pedido</button>}
         {onEdit && waiting && <button type="button" disabled={pending} aria-label={`Editar pedido ${order.reference}`}
           onClick={() => { close(); onEdit(order.id); }}>Editar pedido</button>}
+        {onReturnToAuto && waiting && <button type="button" disabled={pending} aria-label={`Devolver pedido ${order.reference} ao automático`}
+          onClick={() => { close(); onReturnToAuto(order.id); }}>Devolver ao automático</button>}
         <CopyTrackingLink token={order.trackingToken} reference={order.reference} className="ops-order-menu-item" />
         {onCancel && waiting && <button type="button" className="is-danger" disabled={pending}
           aria-label={`Cancelar pedido ${order.reference}`}

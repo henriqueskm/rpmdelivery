@@ -33,12 +33,14 @@ function Payment({ order }: { order: DemoOrder }) {
 }
 
 /** An order waiting, in two lines: who and how much, then where and the note. The whole row picks it. */
-export function OrderRow({ order, now, inputId, position, showStreet, onToggle, onEnter, onLeave, children }: {
+export function OrderRow({ order, now, inputId, position, showStreet, held = false, onToggle, onEnter, onLeave, children }: {
   order: DemoOrder; now: number; inputId: string;
   /** Its place in the route being built, from 0; -1 when it is not in it. */
   position: number;
   /** The group's name already says the bairro. */
   showStreet: boolean;
+  /** From a route the store cancelled: the automatic dispatch leaves it alone. */
+  held?: boolean;
   onToggle: () => void; onEnter: (event: PointerEvent<HTMLElement>) => void; onLeave: () => void;
   /** The buttons at the end of the row. */
   children: ReactNode;
@@ -69,6 +71,7 @@ export function OrderRow({ order, now, inputId, position, showStreet, onToggle, 
         <Payment order={order} />
         <span className="ops-order-deadline"><DueTag order={order} now={now} /></span>
         <span className="ops-order-line is-second">
+          {held && <span className="ops-order-held" title="Fora do despacho automático">Rota cancelada</span>}
           <span className="ops-destination" dir="auto">{showStreet ? order.address : order.neighborhood}</span>
           {/* One line here; whole in the card (mouse) and in "Ver pedido". */}
           {order.notes && <span className="ops-order-note" title={order.notes}><b aria-hidden="true">! </b>{order.notes}</span>}

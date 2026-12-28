@@ -125,3 +125,13 @@
 .status-unknown .ops-courier-pill { background: #eceeea; color: #4c5a50; }
 .ops-builder-actions .ops-next-back { margin: 0 0 8px; padding: 9px 12px; border-radius: 8px; background: #e9f0f9; color: #1f447a; font-size: 13px; }
 .ops-builder-actions .ops-next-back strong { color: inherit; }
+
+/* ---------- Orders of a cancelled route, out of the automatic dispatch ---------- */
+.ops-held {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px;
+  border-block: 1px solid #ead9b0; background: #fbf1dc; color: #6b4600;
+}
+.ops-held p { flex: 1 1 200px; min-width: 0; display: grid; margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.ops-held strong { font-size: 14px; }
+.operations .ops-held button { min-height: 44px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+.ops-order-held { flex: none; padding: 0 6px; border-radius: 4px; background: #fbf1dc; color: #6b4600; font-size: 11px; font-weight: 600; line-height: 16px; }

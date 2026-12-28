@@ -66,7 +66,11 @@ export function storeBackend() {
     orderPayments: [{ deliveryId: "d-1049", method: "CARD", amountDueCents: 3990 as number | null, changeForCents: null as number | null }],
     // "Faltou item" from the couriers (resolve_missing_items).
     missingItems: [] as MissingReport[],
+    // Orders of a cancelled route, with the automatic dispatch on.
+    autoDispatchHeld: [] as string[],
   };
+  /** "Despacho automático" as the database has it: cancelling a route then holds its orders. */
+  const dispatch = { auto: false };
   /** Keeps the payment a command sent, as the database does. */
   const keepPayment = (deliveryId: string, body: Record<string, unknown>) => {
     board.orderPayments = board.orderPayments.filter(item => item.deliveryId !== deliveryId);
@@ -138,6 +142,7 @@ export function storeBackend() {
       board.routes.unshift({ id, reference: `R-${nextRoute++}`, shiftId: String(body.p_shift_id), status: "PREPARING",
         compositionVersion: 1, pickupReleasedAt: null, deliveryIds: ids, retryDeliveryIds: [] });
       ids.forEach(deliveryId => { find(board.orders, "deliveryId", deliveryId)!.deliveryStatus = "ASSIGNED"; });
+      board.autoDispatchHeld = board.autoDispatchHeld.filter(held => !ids.includes(held));
       return ok({ routeId: id });
     },
     update_route_composition(body) {
@@ -240,7 +245,13 @@ export function storeBackend() {
       if (!route || route.status !== "PREPARING") return { status: 400, json: { code: "P0001", message: "RPM_ROUTE_STATE" } };
       board.routes = board.routes.filter(item => item !== route);
       for (const id of route.deliveryIds) find(board.orders, "deliveryId", id)!.deliveryStatus = "WAITING";
+      if (dispatch.auto) board.autoDispatchHeld.push(...route.deliveryIds);
       return ok("CANCELLED");
+    },
+    return_to_auto_dispatch(body) {
+      const ids = body.p_delivery_ids as string[];
+      board.autoDispatchHeld = board.autoDispatchHeld.filter(id => !ids.includes(id));
+      return ok(ids.length);
     },
     cancel_order(body) {
       const target = find(board.orders, "orderId", body.p_order_id);
@@ -335,7 +346,7 @@ export function storeBackend() {
   }
 
   return {
-    board, calls, handlers, pay,
+    board, calls, handlers, pay, dispatch,
     /** The next call of `fn` answers this instead (e.g. a stale version). */
     failOnce(fn: string, reply: RpcReply) { failures.set(fn, reply); },
     setOffline(value: boolean) { offline = value; },

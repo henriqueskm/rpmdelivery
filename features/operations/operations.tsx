@@ -259,7 +259,7 @@ function OperationsWorkspace({
     notice, noticeCount, courierRouteId, setCourierRouteId, deadlineTarget, setDeadlineTarget,
     newDialog, courierDialog, deadlineDialog, issueDialog, tabRefs, pending: saving,
     assign, assignSuggested, notify, autoAssign, autoGrow, acceptAutomatic, edit, add, openNewOrder, cancel, release, revokeRelease, saveDeadline, courierCommand, issueCommand,
-    reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, cancelOrder, editOrder, requeue,
+    reviewShift, markArrived, markRouteArrived, storeStartRoute, storeDeliver, cancelRoute, returnToAuto, cancelOrder, editOrder, requeue,
     resolveMissing, viewedAlerts, dismissAlerts, tabKey,
   } = useOperationsController(scenario, now, live);
   const { returns: panelReturns } = useShell();
@@ -273,12 +273,6 @@ function OperationsWorkspace({
     if (order) setConfirmation({ title: `Cancelar o pedido #${order.reference}?`,
       body: `${order.customer} sai da fila de despacho. O cliente não é avisado pelo sistema.`,
       action: "Cancelar pedido", run: () => void cancelOrder(id) });
-  };
-  const askCancelRoute = (id: string) => {
-    const route = state.routes.find(r => r.id === id);
-    if (route) setConfirmation({ title: `Cancelar a rota ${route.reference}?`,
-      body: "Os pedidos voltam a aguardar despacho e o motoboy volta para a fila. Uma retirada já liberada é desfeita.",
-      action: "Cancelar rota", run: () => void cancelRoute(id) });
   };
   // The courier's phone died: the store does the app's steps (it stays charging at the store).
   const askStoreStart = (id: string) => {
@@ -353,7 +347,15 @@ function OperationsWorkspace({
   const autoBlocked = saving || selected.length > 0 || !!editingId || onSuggestions;
   const auto = useAutoDispatch({ restaurantId: live?.restaurantId ?? null, state, now, blocked: autoBlocked, assign: autoAssign, grow: autoGrow, returns: panelReturns });
   const autoNotice = autoDispatchNotice(auto.status, auto.building, autoBlocked, clockTime);
-  const freeNotice = live && !editingId && !auto.on ? freeCourierNotice(availableCouriers(state)[0],
+  const askCancelRoute = (id: string) => {
+    const route = state.routes.find(r => r.id === id);
+    if (route) setConfirmation({ title: `Cancelar a rota ${route.reference}?`,
+      body: (auto.on ? "Os pedidos ficam fora do despacho automático até você montar a rota ou devolver. O motoboy volta para a fila."
+        : "Os pedidos voltam a aguardar despacho e o motoboy volta para a fila.") + " Uma retirada já liberada é desfeita.",
+      action: "Cancelar rota", run: () => void cancelRoute(id, auto.on) });
+  };
+  // With the automatic dispatch on, only what it leaves to the store (orders of a cancelled route) asks for a hand.
+  const freeNotice = live && !editingId && (!auto.on || auto.status.kind === "idle") ? freeCourierNotice(availableCouriers(state)[0],
     state.orders.filter(order => order.delivery === "WAITING" && order.location).length, dismissedFree) : null;
   const toRelease = routesToRelease(state);
   /** Real data: orders read from the printer on this computer, checked one at a time in the new-order form. */
@@ -481,6 +483,7 @@ function OperationsWorkspace({
       onCancelOrder={live ? askCancelOrder : undefined}
       onEditOrder={live ? openEditOrder : undefined}
       onRequeue={live ? (id) => void requeue(id) : undefined}
+      onReturnToAuto={live && auto.on ? (ids) => void returnToAuto(ids) : undefined}
       restaurantName={live ? restaurantName : undefined}
       onDefaultPromise={live ? () => setDeadlineTarget("default") : undefined}
       pending={saving}
