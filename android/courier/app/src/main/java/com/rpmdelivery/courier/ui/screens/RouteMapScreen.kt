@@ -259,7 +259,8 @@ private fun BigMap(route: CourierRoute, maps: RouteMaps, picked: String?, onCred
         var look by remember(map) { mutableStateOf<MapLook?>(null) }
         val space = Size(maxWidth.value, maxHeight.value)
         LaunchedEffect(lens, space, pixels) {
-            snapshotFlow { lens.zoom to lens.pan }.collectLatest { (zoom, pan) ->
+            snapshotFlow { Triple(lens.zoom, lens.pan, lens.held) }.collectLatest { (zoom, pan, held) ->
+                if (held) return@collectLatest
                 delay(LOOK_MS)
                 val middle = pan / -(pixels * zoom)
                 look = map.frame.place(middle.x, middle.y).let { MapLook(MapFrame(it.longitude, it.latitude,

@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -39,6 +41,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -180,6 +183,13 @@ private fun Modifier.zoomable(lens: MapLens, scope: CoroutineScope) = pointerInp
         val from = at - Offset(size.width / 2f, size.height / 2f)
         scope.launch { if (lens.near) lens.whole() else lens.approach((from - lens.pan) / lens.zoom) }
     })
+}.pointerInput(lens) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        lens.held = true
+        try { do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed }) }
+        finally { lens.held = false }
+    }
 }
 
 private val Stop.open: Boolean get() = status in setOf("NEXT", "ON_ROUTE", "ASSIGNED")

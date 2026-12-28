@@ -24,6 +24,8 @@ internal class MapLens(private val motion: Boolean) {
         private set
     var pan by mutableStateOf(Offset.Zero)
         private set
+    /** A finger is on the map: it may still move, even after a pause. */
+    var held by mutableStateOf(false)
     /** Close enough to be looking at one place, not at the route. */
     val near by derivedStateOf { zoom >= NEAR }
 
