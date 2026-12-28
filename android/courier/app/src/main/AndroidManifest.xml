@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Shift alerts and GPS while on a route. Location is asked when starting a route, only
          "while using the app"; no background-location permission. -->
@@ -77,6 +78,19 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_paths" />
+        </provider>
+        <!-- Mapbox would load with the app, every time. It loads with the first large map instead (MapboxStreets.kt). -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="com.mapbox.maps.loader.MapboxMapsInitializer"
+                tools:node="remove" />
+            <meta-data
+                android:name="com.mapbox.common.MapboxSDKCommonInitializer"
+                tools:node="remove" />
         </provider>
         <!-- After an update with the shift open: calls the courier back to the app. -->
         <receiver

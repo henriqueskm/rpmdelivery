@@ -2,6 +2,7 @@ package com.rpmdelivery.courier.work
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -27,9 +28,9 @@ class RouteMapsTest {
         Stop(id, 1, status, false, "Cliente", "Rua A, 1", null, null, null, null, latitude, longitude, null, 0, null)
     private val route = CourierRoute("route-1", "ON_ROUTE", 1, "a", true, StoreContact("Loja", null, null, -23.0058, -46.8389),
         listOf(stop("a", "NEXT", -23.0112, -46.8291), stop("b", "ON_ROUTE", -22.9987, -46.8478), stop("c", "ON_ROUTE", null, null)))
-    private fun answer() { fake.mapImage = { width, height, _, _ -> RouteMap(width, height, frame.copy(zoom = 13.0), byteArrayOf(1, 10, 3)) } }
-    private suspend fun RouteMaps.strip(route: CourierRoute = this@RouteMapsTest.route, dark: Boolean = false) = load(route, MapKind.Strip, dark, 358, 300)
-    private fun RouteMaps.shown(dark: Boolean = false) = status.value[name("route-1", MapKind.Strip, dark)]
+    private fun answer() { fake.mapImage = { width, height, _ -> RouteMap(width, height, frame.copy(zoom = 13.0), byteArrayOf(1, 10, 3)) } }
+    private suspend fun RouteMaps.strip(route: CourierRoute = this@RouteMapsTest.route, dark: Boolean = false) = load(route, dark, 358, 300)
+    private fun RouteMaps.shown(dark: Boolean = false) = status.value[name("route-1", dark)]
 
     @Test fun aPinFallsWhereMapboxDrawsThePlace() {
         val center = frame.offset(MapPoint(null, -46.8389, -23.0058))
@@ -100,18 +101,47 @@ class RouteMapsTest {
         assertTrue(fake.mapCalls.isEmpty())
     }
 
-    @Test fun theCloseUpOfAStopComesOnce() = runTest {
-        fake.mapImage = { width, height, _, _ -> RouteMap(width, height, MapFrame(-46.8291, -23.0112, 16.5), byteArrayOf(1)) }
+    @Test fun theLargeMapOpensOnTheWholeRoute() {
+        val points = route.mapPoints()
+        for ((width, height) in listOf(360f to 380f, 390f to 560f, 412f to 640f)) {
+            val whole = MapFrame.around(points, width, height)
+            points.map(whole::offset).forEach {
+                assertTrue("$it in $width x $height", it.x >= 44 - width / 2 - 1 && it.x <= width / 2 - 44 + 1)
+                assertTrue("$it in $width x $height", it.y >= 116 - height / 2 - 1 && it.y <= height / 2 - 40 + 1)
+            }
+        }
+        // One place only, or all in the same building: its street, not a wall. No room at all: still a map.
+        assertEquals(16.0, MapFrame.around(points.take(1), 390f, 560f).zoom, 0.0)
+        assertEquals(16.0, MapFrame.around(points.take(1) + points.take(1), 390f, 560f).zoom, 0.0)
+        assertTrue(MapFrame.around(points, 60f, 100f).zoom in 0.0..16.0)
+    }
+
+    @Test fun theLargeMapAsksOnceAndInsistsWithoutSignal() = runTest {
         val maps = RouteMaps(fake, files)
-        repeat(3) { maps.loadCloseUp(route, "a", dark = false) }
-        assertEquals(listOf("a"), fake.mapCalls)
-        assertTrue(maps.status.value[maps.closeUpName("route-1", "a", false)] is MapStatus.Ready)
-        // No pin, no close-up.
-        maps.loadCloseUp(route, "c", dark = false)
-        // The store moved the pin to another street: another image.
-        val moved = route.copy(stops = route.stops.map { if (it.deliveryId == "a") it.copy(latitude = -23.0142) else it })
-        maps.loadCloseUp(moved, "a", dark = false)
-        assertEquals(listOf("a", "a"), fake.mapCalls)
+        fake.liveAccess = null
+        var failed = 0
+        var came: LiveMapAccess? = null
+        val opening = launch { came = maps.access("route-1") { failed++ } }
+        advanceTimeBy(16_000)
+        assertEquals("5 s, then 10 s", 3, failed)
+        assertNull(came)
+        fake.liveAccess = LiveMapAccess("pk.test", "dark", "light")
+        advanceUntilIdle()
+        assertTrue(opening.isCompleted)
+        assertEquals("dark", came?.style(true))
+        // Opened again on the same route: nothing is asked. On another route, or signed out, it is.
+        maps.access("route-1")
+        assertEquals(4, fake.mapCalls.size)
+        maps.keepOnly("route-2")
+        maps.access("route-2")
+        assertEquals(5, fake.mapCalls.size)
+        // The map closed: it stops asking.
+        fake.liveAccess = null
+        maps.keepOnly(null)
+        val closed = launch { maps.access("route-2") }
+        advanceTimeBy(1_000)
+        closed.cancel(); advanceUntilIdle()
+        assertEquals(6, fake.mapCalls.size)
     }
 
     @Test fun theImagesLeaveThePhoneWithTheRoute() = runTest {
@@ -136,7 +166,7 @@ class RouteMapsTest {
         fake.requestShift("r-1"); fake.approve(); fake.assign()
         work.refresh(); advanceUntilIdle()
         assertTrue(files.saved.isEmpty())
-        work.maps.load(work.state.value.home!!.route!!, MapKind.Strip, false, 358, 300)
+        work.maps.load(work.state.value.home!!.route!!, false, 358, 300)
         assertEquals(1, files.saved.size)
         fake.home = fake.home.copy(route = null)
         work.refresh(); advanceUntilIdle()
