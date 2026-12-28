@@ -80,6 +80,67 @@ test("sem a seção de itens, ou com ela vazia, não há lista (o motoboy não v
   assert.equal(readReceiptItems("ITENS\n----\nTOTAL: R$ 10,00"), null);
 });
 
+/** A list under "ITENS DO PEDIDO", closed by the total, as "2x X-Bacon [detail | detail]". */
+const listed = (...lines: string[]) => (readReceiptItems(["ITENS DO PEDIDO", ...lines, "TOTAL: R$ 50,00", "1x Nunca"].join("\n")) ?? [])
+  .map(item => `${item.quantity}x ${item.name}${item.details.length ? ` [${item.details.join(" | ")}]` : ""}`);
+
+test("modelo de cupom do iFood: item, ponto e observação", () => {
+  assert.deepEqual(listed("1x X-Bacon Artesanal                   R$ 34,90", "   + Ponto da carne: Ao ponto",
+    "   * OBS: Tirar o tomate, por favor.", "----------"),
+  ["1x X-Bacon Artesanal [Ponto da carne: Ao ponto | OBS: Tirar o tomate, por favor.]"]);
+});
+
+test("outros títulos de lista também abrem os itens", () => {
+  for (const title of ["ITENS (3)", "Itens (3 itens)", "ITENS: 3", "=== ITENS ===", "DETALHES DO PEDIDO", "Lista de itens", "Produtos do pedido",
+    "Qtde  Descrição          Valor", "QTD. PRODUTO", "Quant. Item  Total"])
+    assert.deepEqual(readReceiptItems(`${title}\n1x X-Bacon   R$ 30,00\nTOTAL: R$ 30,00`), [{ quantity: 1, name: "X-Bacon", details: [] }], title);
+  // A title with no items below it (the order's data) does not hide the list that comes later.
+  assert.deepEqual(readReceiptItems("DETALHES DO PEDIDO\nCliente: Ana\nITENS\n2x Suco\nTotal: R$ 10,00"), [{ quantity: 2, name: "Suco", details: [] }]);
+  // The second copy on the same paper does not double the items.
+  assert.deepEqual(readReceiptItems("ITENS\n1x Suco\nTOTAL 10\nITENS\n1x Suco\nTOTAL 10"), [{ quantity: 1, name: "Suco", details: [] }]);
+});
+
+test("observação que começa com Cliente, Total ou Entrega não esconde os itens seguintes", () => {
+  assert.deepEqual(listed("1x X-Bacon", "   Cliente pediu sem sal", "   Total sem cebola", "   Entrega no portão", "1x Coca"),
+    ["1x X-Bacon [Cliente pediu sem sal | Total sem cebola | Entrega no portão]", "1x Coca"]);
+  assert.deepEqual(listed("1x X-Bacon", "Cliente pediu sem sal", "1x Coca"), ["1x X-Bacon [Cliente pediu sem sal]", "1x Coca"], "sem recuo");
+  // The real ends still close the list, centered or not, with or without the colon.
+  for (const end of ["Cliente: Ana", "CLIENTE", "CLIENTE ANA SOUZA", "Entrega: Delivery", "Entrega            R$ 7,00", "      TOTAL      30,00",
+    "TOTAL A COBRAR / PAGO:   R$ 30,00", "Desconto (Cupom X):  -R$ 10,00", "     FORMA DE PAGAMENTO", "Total 30", "   Obrigado pela preferência!"])
+    assert.deepEqual(readReceiptItems(`ITENS\n1x X-Bacon\n${end}\nRua das Flores`), [{ quantity: 1, name: "X-Bacon", details: [] }], end);
+});
+
+test("quantidade colada, minúscula sem o x e acima de 99", () => {
+  assert.deepEqual(listed("2xPizza  30,00", "3X-Burguer", "1x coca"), ["2x Pizza", "3x X-Burguer", "1x coca"]);
+  assert.deepEqual(listed("2 pizza calabresa  30,00", "1 Coca  10,00", "150 coxinha  80,00"),
+    ["2x pizza calabresa", "1x Coca", "1x coxinha (150 unidades)"]);
+  assert.deepEqual(listed("100x Coxinha  80,00"), ["1x Coxinha (100 unidades)"], "o banco guarda até 99: o número vai no nome");
+  // The end of a wrapped line is not an item.
+  assert.deepEqual(listed("1x Marmita", "   Obs: cortar em", "2 partes por favor", "1x Refrigerante lata", "350 ml   R$ 5,00"),
+    ["1x Marmita [Obs: cortar em | 2 partes por favor]", "1x Refrigerante lata [350 ml]"]);
+});
+
+test("adicional com quantidade fica embaixo do item dele", () => {
+  assert.deepEqual(listed("1x X-Bacon", " 2x Bacon extra", "1x Coca"), ["1x X-Bacon [2x Bacon extra]", "1x Coca"], "um espaço de recuo");
+  assert.deepEqual(listed("1x X-Bacon", "+2x Bacon extra", "-Sem cebola", "1x Coca"), ["1x X-Bacon [2x Bacon extra | Sem cebola]", "1x Coca"]);
+  assert.deepEqual(listed("1x X-Bacon", "2x Adicional Bacon", "1x Coca"), ["1x X-Bacon [2x Adicional Bacon]", "1x Coca"]);
+  assert.deepEqual(listed("#1 1x X-Bacon", "2x Bacon extra", "#2 1x Coca"), ["1x X-Bacon [2x Bacon extra]", "1x Coca"], "itens numerados");
+  assert.deepEqual(listed("1x X-Bacon", "Adicionais:", "2x Bacon extra", "", "1x Coca"), ["1x X-Bacon [Adicionais: | 2x Bacon extra]", "1x Coca"]);
+  // Quantities lined up on the right are all items.
+  assert.deepEqual(listed(" 1x X-Bacon", "10x Coca", " 2x Suco"), ["1x X-Bacon", "10x Coca", "2x Suco"]);
+});
+
+test("mais de 12 adicionais: dividem a linha em vez de sumir", () => {
+  const [item] = readReceiptItems(["ITENS", "1x Açaí", ...Array.from({ length: 15 }, (_, at) => `   + Adicional ${at + 1}`)].join("\n"))!;
+  assert.equal(item.details.length, 8);
+  assert.equal(item.details[0], "Adicional 1 · Adicional 2");
+  assert.equal(item.details[7], "Adicional 15");
+});
+
+test("preço em linha própria e colunas de unitário e total saem", () => {
+  assert.deepEqual(listed("2x X-Bacon  15,00  30,00", "1x Coca", "              R$ 8,00", "   + Gelo (R$ 1,00)"), ["2x X-Bacon", "1x Coca [Gelo]"]);
+});
+
 test("itens recebidos do programa da impressora: só o que dá para ler", () => {
   assert.deepEqual(readItemsJson([{ quantity: 2, name: " X-Salada ", details: ["Sem cebola", 3, ""] }, { quantity: 1 }, "x",
     { name: "Suco", quantity: 500 }]), [
