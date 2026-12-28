@@ -128,6 +128,9 @@ class RouteMapScreenTest {
             up()
         }
         compose.mainClock.advanceTimeBy(2_000)
+        // The release may reach the screen after that time: the clock goes on until its image is asked for, and then no other follows.
+        compose.waitUntil(5_000) { asked.size >= 2 }
+        compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
         assertEquals("one image where the finger stopped: $asked", 2, asked.size)
         assertTrue(asked[1].longitude > asked[0].longitude)
