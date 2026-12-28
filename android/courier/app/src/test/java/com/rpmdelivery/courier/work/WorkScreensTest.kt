@@ -121,7 +121,7 @@ class WorkScreensTest {
         node("Pedido #1048").assertIsDisplayed()
         node("Observação: Portão azul, tocar duas vezes").assertIsDisplayed()
         // At the door: how much to collect, and how.
-        compose.onNode(hasText("Cobrar R$ 45,90 no cartão") and hasAnyAncestor(hasTestTag("next-stop"))).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("R$ 45,90") and hasAnyAncestor(hasTestTag("next-stop"))).performScrollTo().assertIsDisplayed()
         compose.onNode(hasText("Na maquininha") and hasAnyAncestor(hasTestTag("next-stop"))).assertIsDisplayed()
         assertTrue(fake.calls.contains("start_route:2"))
         assertEquals(1, fake.notified)
@@ -137,8 +137,8 @@ class WorkScreensTest {
         assertTrue(fake.calls.contains("complete_delivery:d-1"))
         node("Entrega 2 de 2").assertIsDisplayed()
         compose.onNode(hasText("Igor Nunes") and hasAnyAncestor(hasTestTag("next-stop"))).performScrollTo().assertIsDisplayed()
-        compose.onNode(hasText("Cobrar R$ 52,90 em dinheiro") and hasAnyAncestor(hasTestTag("next-stop"))).performScrollTo().assertIsDisplayed()
-        compose.onNode(hasText("Troco para R$ 100,00: devolva R$ 47,10") and hasAnyAncestor(hasTestTag("next-stop"))).assertIsDisplayed()
+        compose.onNode(hasText("R$ 52,90") and hasAnyAncestor(hasTestTag("next-stop"))).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Devolva R$ 47,10") and hasAnyAncestor(hasTestTag("next-stop"))).assertIsDisplayed()
 
         // A failure needs a reason, and a written report for "Outro motivo".
         node("Não consegui entregar").performClick()

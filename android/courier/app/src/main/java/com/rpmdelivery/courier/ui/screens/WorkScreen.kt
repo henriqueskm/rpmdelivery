@@ -171,7 +171,7 @@ import com.rpmdelivery.courier.work.RouteKit
 import com.rpmdelivery.courier.work.RouteMaps
 import com.rpmdelivery.courier.work.StopPayment
 import com.rpmdelivery.courier.work.kitLines
-import com.rpmdelivery.courier.work.paymentDetail
+import com.rpmdelivery.courier.work.paymentFact
 import com.rpmdelivery.courier.work.paymentTitle
 import com.rpmdelivery.courier.work.routeKit
 import com.rpmdelivery.courier.work.shiftEndedText
@@ -894,7 +894,7 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                                 onSend = { reason, notes -> failing = false; actions.fail(route, next, reason, notes) })
                             Refusal(refusal)
                         } else {
-                            NextStop(next, route.store.address, tight = map.shown,
+                            NextStop(next, route.store.address,
                                 navigate = { actions.navigate(mapQuery(next.latitude, next.longitude, stopSearch(next.address, next.neighborhood))) })
                             // One swipe, two steps: "cheguei" first, then "entregue". The GPS usually takes the
                             // first step alone at the door; the swipe covers a wrong pin or a weak signal. A server
@@ -1065,7 +1065,7 @@ private fun novasTentativas(count: Int) = if (count == 1) "1 nova tentativa" els
  * is by the list of deliveries); then the deadline and the payment as a short list.
  */
 @Composable
-private fun NextStop(stop: Stop, storeAddress: String?, tight: Boolean = false, navigate: (() -> Unit)? = null) {
+private fun NextStop(stop: Stop, storeAddress: String?, navigate: (() -> Unit)? = null) {
     Column(Modifier.testTag("next-stop"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface,
             shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1085,7 +1085,7 @@ private fun NextStop(stop: Stop, storeAddress: String?, tight: Boolean = false, 
                 navigate?.let { RoundAction("Navegar", R.drawable.navigation_arrow, GreenFill, Color.White, it) }
             }
         }
-        StopFacts(stop, tight)
+        StopFacts(stop)
         stop.notes?.let {
             Surface(color = SoftCoral, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Text("Observação: $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
@@ -1109,19 +1109,19 @@ internal fun RoundAction(label: String, icon: Int, background: Color, content: C
 }
 
 /**
- * "Prazo" and "Pagamento" as two lines of one list; a line that needs attention takes its warning color.
- * [tight]: under the map they go side by side, unless the text is large, so the swipe keeps its place.
+ * "Prazo" and "Pagamento" side by side, each with one thing to read and the rest under it. Large text
+ * puts one over the other, so no value breaks in the middle.
  */
 @Composable
-private fun StopFacts(stop: Stop, tight: Boolean = false) {
+private fun StopFacts(stop: Stop) {
     Surface(color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface,
             shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         val clock = rememberCountdown(stop.deadlineAt)
-        if (tight && clock != null && LocalDensity.current.fontScale <= 1.15f) Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.weight(1f)) { DeadlineClock(clock) }
+        if (clock != null && LocalDensity.current.fontScale <= 1.15f) Row(Modifier.height(IntrinsicSize.Min)) {
+            DeadlineClock(clock, Modifier.weight(1f))
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             // The warning color fills its half to the bottom, whichever side is taller.
-            Box(Modifier.weight(1f).fillMaxHeight().background(if (stop.payment?.collects == false) Color.Transparent else SoftAmber)) { PaymentLine(stop.payment) }
+            PaymentLine(stop.payment, Modifier.weight(1f).fillMaxHeight())
         } else Column {
             clock?.let {
                 DeadlineClock(it)
@@ -1132,18 +1132,15 @@ private fun StopFacts(stop: Stop, tight: Boolean = false) {
     }
 }
 
-/**
- * One line of [StopFacts]: a small label over the value, so a long value ("Cobrar R$ 45,90 no cartão")
- * keeps whole words at 320 dp and large text instead of squeezing beside the label.
- */
+/** One half of [StopFacts]: a small label, the value in color and what completes it in quiet lines. */
 @Composable
-private fun FactLine(label: String, value: String, valueColor: Color, background: Color, tag: String, detail: String? = null) {
-    Column(Modifier.fillMaxWidth().background(background).padding(horizontal = 14.dp, vertical = 10.dp).testTag(tag)
-        .semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge,
-            color = if (background == Color.Transparent) MaterialTheme.colorScheme.onSurfaceVariant else valueColor)
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = valueColor)
-        detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = valueColor) }
+private fun Fact(label: String, value: String, details: List<String>, color: Color, tag: String, modifier: Modifier, warning: Boolean = false) {
+    val quiet = if (warning) color else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier.fillMaxWidth().background(if (warning) SoftAmber else Color.Transparent).padding(horizontal = 14.dp, vertical = 10.dp)
+        .testTag(tag).semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = quiet)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = color)
+        details.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = quiet) }
     }
 }
 
@@ -1159,9 +1156,9 @@ internal fun rememberCountdown(deadlineAt: String?): Countdown? {
 
 /** The deadline in the store panel's colors, on the text only: green, orange at 10 minutes, red at 5 and when late. */
 @Composable
-private fun DeadlineClock(clock: Countdown) {
-    // Only the text changes color; the line keeps the list's background ("Atrasado…" says late in words).
-    FactLine("Prazo", clock.text, deadlineColor(clock.tone), Color.Transparent, "deadline-clock")
+private fun DeadlineClock(clock: Countdown, modifier: Modifier = Modifier) {
+    // Only the time changes color; the half keeps the card's background ("Atrasado…" says late in words).
+    Fact("Prazo", clock.left, listOf(clock.limit.replaceFirstChar { it.uppercase() }), deadlineColor(clock.tone), "deadline-clock", modifier)
 }
 @Composable
 internal fun deadlineColor(tone: DeadlineTone): Color = when (tone) {
@@ -1175,10 +1172,10 @@ internal fun deadlineColor(tone: DeadlineTone): Color = when (tone) {
  * to read at arm's length; an order without a payment says to check with the store.
  */
 @Composable
-private fun PaymentLine(payment: StopPayment?) {
+private fun PaymentLine(payment: StopPayment?, modifier: Modifier = Modifier) {
+    val fact = paymentFact(payment)
     val paid = payment?.collects == false
-    FactLine("Pagamento", paymentTitle(payment), if (paid) Green else Amber,
-        if (paid) Color.Transparent else SoftAmber, "stop-payment", detail = paymentDetail(payment))
+    Fact(fact.label, fact.value, fact.details, if (paid) Green else Amber, "stop-payment", modifier, warning = !paid)
 }
 
 /**
