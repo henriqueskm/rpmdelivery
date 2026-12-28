@@ -20,7 +20,8 @@ const MAX_ZOOM = 16;
 const LARGE_HEIGHT = 300;
 /** The close-up of one stop: its block and the ones around it, with every street's name. */
 const CLOSE_ZOOM = 16.5;
-const STYLES = { dark: "dark-v11", light: "streets-v12" };
+/** The dark one is ours: supabase/map-styles/rpm-motoboy-escuro.json, kept in RPM's Mapbox account. */
+const STYLES = { dark: "rpmhenrique/ctjss7adxvyhg9x2z4ru9y58x", light: "mapbox/streets-v12" };
 
 /** The body of the app's request; null when something is missing or out of a phone's sizes. */
 export function readRequest(input: unknown): MapRequest | null {
@@ -86,7 +87,7 @@ export function frameOf(points: Point[], width: number, height: number): Frame |
  * the image. App 1.0.20 does not say it, and draws them only over the large map.
  */
 export function imageUrl(frame: Frame, { width, height, dark, ownCredits }: MapRequest, token: string): string {
-  const url = new URL(`https://api.mapbox.com/styles/v1/mapbox/${dark ? STYLES.dark : STYLES.light}/static/` +
+  const url = new URL(`https://api.mapbox.com/styles/v1/${dark ? STYLES.dark : STYLES.light}/static/` +
     `${frame.longitude},${frame.latitude},${frame.zoom},0/${width}x${height}@2x`);
   url.searchParams.set("format", "webp");
   if (ownCredits || height >= LARGE_HEIGHT) { url.searchParams.set("logo", "false"); url.searchParams.set("attribution", "false"); }

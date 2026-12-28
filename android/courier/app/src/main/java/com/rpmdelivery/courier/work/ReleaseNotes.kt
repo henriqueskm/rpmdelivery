@@ -11,9 +11,8 @@ import androidx.core.content.edit
  */
 data class ReleaseNotes(val version: String, val items: List<Pair<String, String>>)
 
-val RELEASE_NOTES = ReleaseNotes("1.0.20", listOf(
-    "Mapa da rota" to "Veja no mapa onde fica cada entrega. Toque nele para abrir grande e dar zoom até a rua.",
-    "Ir agora" to "Quando a loja mandar tentar uma entrega de novo, você pode ir nela antes: puxe a aba da rota para cima e toque em \"Ir agora\".",
+val RELEASE_NOTES = ReleaseNotes("1.0.21", listOf(
+    "Mapa mais fácil de ler" to "No modo escuro, o mapa da rota ficou azul, com as ruas e os nomes bem visíveis. Na tela da rota, um número não cobre mais o outro.",
 ))
 
 /**

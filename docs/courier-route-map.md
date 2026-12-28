@@ -12,7 +12,7 @@ Pedido do dono em 2026-12-28: ver no app onde fica cada entrega, sem pesar o app
 
 ## Como funciona
 
-1. O app pede à Edge Function `route-map`: rota, tamanho em dp e tema (`{ routeId, deliveryId?, width, height, dark }`).
+1. O app pede à Edge Function `route-map`: rota, tamanho em dp e tema (`{ routeId, deliveryId?, width, height, dark, ownCredits }`).
 2. A função lê a rota **com o login do motoboy** (`get_courier_route`). Rota de outro motoboy responde 404, e o Mapbox nem é consultado.
 3. Ela calcula o recorte em que a loja e todas as entregas cabem e pede a imagem à Static Images API. Com `deliveryId`, o recorte é o quarteirão daquela entrega (zoom 16,5).
 4. A resposta é a imagem e o cabeçalho `x-map-frame: longitude,latitude,zoom`. O app desenha os números por cima com a mesma projeção (`work/RouteMaps.kt`), então entregar ou trocar a ordem não pede imagem nova.
@@ -21,7 +21,14 @@ Pedido do dono em 2026-12-28: ver no app onde fica cada entrega, sem pesar o app
 
 **Guarda:** a imagem fica na pasta temporária do app, só no celular, e é apagada quando a rota termina ou o motoboy sai da conta. O servidor não guarda nada.
 
-**Créditos:** o logo e os créditos do Mapbox ficam sempre à vista: dentro da imagem na faixa, desenhados pelo app no mapa grande.
+**Créditos:** o logo e os créditos do Mapbox ficam sempre à vista: desenhados pelo app sobre a imagem (`ownCredits`). O app 1.0.20 só os desenha no mapa grande; para ele, a faixa continua vindo com os créditos dentro da imagem.
+
+## Cores
+
+- **Claro:** o estilo pronto `mapbox/streets-v12`.
+- **Escuro:** um estilo nosso, "azul noite", escolhido pelo dono em 2026-12-28 porque o escuro pronto do Mapbox (`dark-v11`) quase não mostra ruas e nomes. O arquivo é `supabase/map-styles/rpm-motoboy-escuro.json`, e o Mapbox desenha a cópia que está na conta da RPM.
+
+Para mudar as cores: editar o arquivo, enviá-lo no [Mapbox Studio](https://console.mapbox.com/studio) (Novo estilo → Carregar), trocar o endereço em `STYLES` (`supabase/functions/_shared/route-map.ts`) e publicar a função. O app não muda. Não apague do Mapbox o estilo em uso: o escuro ficaria sem mapa.
 
 ## Custo
 

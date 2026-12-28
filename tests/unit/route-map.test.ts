@@ -71,10 +71,10 @@ test("mapa da rota: ao Mapbox vai só centro, zoom, tamanho e tema", () => {
   const frame = frameOf([store, ...stops], 358, 164)!;
   const url = new URL(imageUrl(frame, { routeId, deliveryId: null, width: 358, height: 164, dark: true, ownCredits: false }, "tok"));
   assert.equal(url.origin + url.pathname,
-    `https://api.mapbox.com/styles/v1/mapbox/dark-v11/static/${frame.longitude},${frame.latitude},${frame.zoom},0/358x164@2x`);
+    `https://api.mapbox.com/styles/v1/rpmhenrique/ctjss7adxvyhg9x2z4ru9y58x/static/${frame.longitude},${frame.latitude},${frame.zoom},0/358x164@2x`);
   assert.deepEqual(Object.fromEntries(url.searchParams), { format: "webp", access_token: "tok" });
   const large = imageUrl(frame, { routeId, deliveryId, width: 600, height: 840, dark: false, ownCredits: false }, "tok");
-  assert.match(large, /streets-v12.*logo=false&attribution=false/);
+  assert.match(large, /\/mapbox\/streets-v12\/.*logo=false&attribution=false/);
   assert.ok(!large.includes(deliveryId));
   // The app since 1.0.21 draws the credits over the strip too.
   assert.match(imageUrl(frame, { routeId, deliveryId: null, width: 358, height: 164, dark: true, ownCredits: true }, "tok"), /logo=false&attribution=false/);
