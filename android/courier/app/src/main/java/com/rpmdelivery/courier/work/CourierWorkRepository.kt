@@ -462,6 +462,8 @@ class SupabaseCourierWork(
     override suspend fun routeMap(routeId: String, width: Int, height: Int, dark: Boolean, deliveryId: String?): RouteMap? =
         bestEffort("route-map", buildJsonObject {
             put("routeId", routeId); put("width", width); put("height", height); put("dark", dark)
+            // The app draws Mapbox's logo and credits itself, over every map.
+            put("ownCredits", true)
             deliveryId?.let { put("deliveryId", it) }
         }) { answer ->
             val frame = if (answer.responseCode == 200) MapFrame.parse(answer.getHeaderField("x-map-frame")) else null
