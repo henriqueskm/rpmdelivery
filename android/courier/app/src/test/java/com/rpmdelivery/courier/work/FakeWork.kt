@@ -52,13 +52,15 @@ internal class FakeWork : CourierWorkRepository {
         }))
     }
 
-    /** What the server draws for each question; null: no image. [mapCalls]: "near" for a place looked at up close, or "route". */
-    var mapImage: (width: Int, height: Int, dark: Boolean, near: MapFrame?) -> RouteMap? = { _, _, _, _ -> null }
+    /** What the server draws for each question; null: no image. [mapCalls]: "route" for each image, "live" for the large map. */
+    var mapImage: (width: Int, height: Int, dark: Boolean) -> RouteMap? = { _, _, _ -> null }
+    var liveAccess: LiveMapAccess? = LiveMapAccess("pk.test", "dark", "light")
     val mapCalls = mutableListOf<String>()
-    override suspend fun routeMap(routeId: String, width: Int, height: Int, dark: Boolean, near: MapFrame?): RouteMap? {
-        mapCalls += if (near != null) "near" else "route"
-        return mapImage(width, height, dark, near)
+    override suspend fun routeMap(routeId: String, width: Int, height: Int, dark: Boolean): RouteMap? {
+        mapCalls += "route"
+        return mapImage(width, height, dark)
     }
+    override suspend fun liveMap(routeId: String): LiveMapAccess? { mapCalls += "live"; return liveAccess }
 
     val feedback = mutableMapOf<String, String>()
     var platformNotified = 0

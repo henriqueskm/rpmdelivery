@@ -4,11 +4,6 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -27,7 +22,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,16 +33,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -61,17 +54,14 @@ import com.rpmdelivery.courier.ui.theme.CoralFill
 import com.rpmdelivery.courier.ui.theme.GreenFill
 import com.rpmdelivery.courier.ui.theme.Pick
 import com.rpmdelivery.courier.work.CourierRoute
-import com.rpmdelivery.courier.work.MapKind
+import com.rpmdelivery.courier.work.MapFrame
 import com.rpmdelivery.courier.work.MapPoint
 import com.rpmdelivery.courier.work.MapStatus
 import com.rpmdelivery.courier.work.RouteMap
 import com.rpmdelivery.courier.work.RouteMaps
 import com.rpmdelivery.courier.work.Stop
 import com.rpmdelivery.courier.work.mapPoints
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.pow
 import kotlin.math.roundToInt
 
 // Over the streets the pins keep the same colors in light and dark, always with a ring around them.
@@ -84,14 +74,14 @@ internal fun darkMap(): Boolean = MaterialTheme.colorScheme.background.luminance
 
 /** Asks for the image of this space and follows it. Null while the space has no size yet. */
 @Composable
-internal fun rememberRouteMap(maps: RouteMaps, route: CourierRoute, kind: MapKind, width: Int, height: Int): MapStatus? {
+internal fun rememberRouteMap(maps: RouteMaps, route: CourierRoute, width: Int, height: Int): MapStatus? {
     val dark = darkMap()
     val all by maps.status.collectAsState()
     val points = remember(route) { route.mapPoints() }
-    LaunchedEffect(route.routeId, points, kind, dark, width, height) {
-        if (width > 0 && height > 0) maps.load(route, kind, dark, width, height)
+    LaunchedEffect(route.routeId, points, dark, width, height) {
+        if (width > 0 && height > 0) maps.load(route, dark, width, height)
     }
-    return all[maps.name(route.routeId, kind, dark)]
+    return all[maps.name(route.routeId, dark)]
 }
 
 /** Null when the phone cannot open the image: the screen goes on as if there was none. */
@@ -101,53 +91,61 @@ internal fun decodeMap(image: ByteArray): ImageBitmap? =
 /** An image already open, ready to be drawn. */
 internal class Streets(val map: RouteMap, val picture: ImageBitmap)
 
-/**
- * The streets as one still image with the store and the numbered stops over it: nothing here moves by itself
- * or reads the GPS. A small map only shows; with a [lens] it is the large one: two fingers (or two taps) zoom in,
- * the pins keep their size and end in a tip at the exact place, and each one is a button for [onPick].
- * [closeUp]: the sharp image of the place being looked at, over the first one.
- */
+/** The streets as one still image with the store and the numbered stops over it: nothing here moves or reads the GPS. */
 @Composable
-internal fun StillMap(streets: Streets, route: CourierRoute, modifier: Modifier = Modifier, lens: MapLens? = null,
-    closeUp: Streets? = null, picked: String? = null, onPick: (String) -> Unit = {}) {
-    val scope = rememberCoroutineScope()
-    BoxWithConstraints(modifier.clipToBounds().then(if (lens != null) Modifier.zoomable(lens, scope) else Modifier), contentAlignment = Alignment.Center) {
+internal fun StillMap(streets: Streets, route: CourierRoute, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         val map = streets.map
         val cover = map.scale(maxWidth.value, maxHeight.value)
         val density = LocalDensity.current.density
-        lens?.fit(constraints.maxWidth, constraints.maxHeight, map, cover, density)
-        Picture(streets, lens) { Offset.Zero to cover }
-        closeUp?.let { near ->
-            val center = map.frame.offset(MapPoint(null, near.map.frame.longitude, near.map.frame.latitude))
-            Picture(near, lens) { Offset(center.x, center.y) * (cover * density) to cover * 2f.pow((map.frame.zoom - near.map.frame.zoom).toFloat()) }
-        }
+        Image(streets.picture, contentDescription = null, contentScale = ContentScale.FillBounds,
+            modifier = Modifier.requiredSize((map.width * cover).dp, (map.height * cover).dp))
         val points = remember(route) { route.mapPoints() }
-        // In pixels from the center of the space, before the pan (a pan moves them all without counting again).
-        val places by remember(points, map, cover, density, lens) {
-            derivedStateOf {
-                val wanted = points.map { map.frame.offset(it).let { at -> Offset(at.x, at.y) * (cover * density * (lens?.zoom ?: 1f)) } }
-                // The small map has no tips: whole pins side by side, always towards the middle, so none leaves the image.
-                if (lens != null) apart(wanted, touching = 14 * density) { Offset(0f, -40 * density) }
-                else apart(wanted, touching = 26 * density) { Offset(if (it.x > 0) -30 * density else 30 * density, 0f) }
+        // No tips here: whole pins side by side, always towards the middle, so none leaves the image.
+        val places = remember(points, map, cover, density) {
+            apart(points.map { map.frame.offset(it).let { at -> Offset(at.x, at.y) * (cover * density) } }, touching = 26 * density) {
+                Offset(if (it.x > 0) -30 * density else 30 * density, 0f)
             }
         }
         points.forEachIndexed { i, (deliveryId) ->
-            val place = Modifier.offset {
-                val at = (places.getOrNull(i) ?: Offset.Zero) + (lens?.pan ?: Offset.Zero)
-                IntOffset(at.x.roundToInt(), at.y.roundToInt())
-            }
+            val place = Modifier.offset { places[i].rounded() }
             val index = route.stops.indexOfFirst { it.deliveryId == deliveryId }
-            if (deliveryId == null) StorePin(route.status == "RETURNING", large = lens != null, place.zIndex(1f))
+            if (deliveryId == null) StorePin(route.status == "RETURNING", large = false, place.zIndex(1f))
             else if (index >= 0) {
                 val stop = route.stops[index]
                 val next = deliveryId == route.nextDeliveryId
-                val order = place.zIndex(if (deliveryId == picked) 5f else if (next) 4f else if (stop.open) 3f else 2f)
-                if (lens == null) Box(order) { StopNumber(index + 1, stop, next, if (next) 36.dp else if (stop.open) 28.dp else 24.dp, onMap = true) }
+                Box(place.zIndex(stop.level(next, picked = false))) {
+                    StopNumber(index + 1, stop, next, if (next) 36.dp else if (stop.open) 28.dp else 24.dp, onMap = true)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The store and the numbered stops over the large map, which moves under them: they follow [camera], keep their size
+ * and end in a tip at the exact place. The fingers go through them to the map ([pinAt] answers its taps), so
+ * a slide may start on a pin; who uses TalkBack finds each one as a button for [onPick].
+ */
+@Composable
+internal fun LivePins(route: CourierRoute, camera: MapCamera, picked: String?, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+    val density = LocalDensity.current.density
+    val points = remember(route) { route.mapPoints() }
+    val places by remember(points, camera, density) { derivedStateOf { livePlaces(points, camera.frame, density) } }
+    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+        points.forEachIndexed { i, (deliveryId) ->
+            val place = Modifier.offset { (places.getOrNull(i) ?: Offset.Zero).rounded() }
+            val index = route.stops.indexOfFirst { it.deliveryId == deliveryId }
+            if (deliveryId == null) StorePin(route.status == "RETURNING", large = true, place.zIndex(1f))
+            else if (index >= 0) {
+                val stop = route.stops[index]
+                val next = deliveryId == route.nextDeliveryId
                 // The whole box is the touch target, larger than the pin; its bottom is the place itself.
-                else Box(order.offset(y = (-PIN_HEIGHT / 2).dp).size(48.dp, PIN_HEIGHT.dp)
-                    .clickable(interactionSource = null, indication = null, role = Role.Button) { onPick(deliveryId) }
-                    .semantics { contentDescription = "Entrega ${index + 1}: ${stop.customerName}"; selected = deliveryId == picked },
-                    contentAlignment = Alignment.BottomCenter) {
+                Box(place.zIndex(stop.level(next, deliveryId == picked)).offset(y = (-PIN_HEIGHT / 2).dp).size(PIN_WIDTH.dp, PIN_HEIGHT.dp)
+                    .semantics {
+                        contentDescription = "Entrega ${index + 1}: ${stop.customerName}"; selected = deliveryId == picked; role = Role.Button
+                        onClick { onPick(deliveryId); true }
+                    }, contentAlignment = Alignment.BottomCenter) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         StopNumber(index + 1, stop, next, if (next) 36.dp else if (stop.open) 30.dp else 26.dp, onMap = true, picked = deliveryId == picked)
                         // White around the colors; the white pins take the ink, except over dark streets, where it would vanish.
@@ -159,38 +157,26 @@ internal fun StillMap(streets: Streets, route: CourierRoute, modifier: Modifier 
         }
     }
 }
+
+/** The stop whose pin is under a tap on the large map, the one in front when two overlap. Null: only streets. */
+internal fun pinAt(route: CourierRoute, frame: MapFrame, tap: MapPoint, density: Float, picked: String?): String? {
+    val points = route.mapPoints()
+    val finger = frame.offset(tap).let { Offset(it.x, it.y) * density }
+    return points.zip(livePlaces(points, frame, density)).filter { (point, at) ->
+        point.deliveryId != null && abs(finger.x - at.x) <= PIN_WIDTH / 2 * density && finger.y <= at.y && finger.y >= at.y - PIN_HEIGHT * density
+    }.maxByOrNull { (point) -> route.stops.find { it.deliveryId == point.deliveryId }?.level(point.deliveryId == route.nextDeliveryId, point.deliveryId == picked) ?: 0f }
+        ?.first?.deliveryId
+}
+
+/** In pixels from the center of the map. */
+private fun livePlaces(points: List<MapPoint>, frame: MapFrame, density: Float) =
+    apart(points.map { frame.offset(it).let { at -> Offset(at.x, at.y) * density } }, touching = 14 * density) { Offset(0f, -40 * density) }
+private const val PIN_WIDTH = 48
 private const val PIN_HEIGHT = 60
 
-/** One image under the [lens]. [place]: its center (pixels from the center of the space) and its size, before the lens. */
-@Composable
-private fun Picture(streets: Streets, lens: MapLens?, place: () -> Pair<Offset, Float>) {
-    Image(streets.picture, contentDescription = null, contentScale = ContentScale.FillBounds,
-        modifier = Modifier.requiredSize(streets.map.width.dp, streets.map.height.dp).graphicsLayer {
-            val (center, size) = place()
-            val zoom = lens?.zoom ?: 1f
-            val pan = lens?.pan ?: Offset.Zero
-            scaleX = size * zoom; scaleY = size * zoom
-            // Far from the zoom it was drawn for, a close-up is only a patch of tiny streets.
-            alpha = if (size * zoom < 0.5f) 0f else 1f
-            translationX = center.x * zoom + pan.x; translationY = center.y * zoom + pan.y
-        })
-}
-
-private fun Modifier.zoomable(lens: MapLens, scope: CoroutineScope) = pointerInput(lens) {
-    detectTransformGestures { at, pan, zoom, _ -> lens.move(at - Offset(size.width / 2f, size.height / 2f), pan, zoom) }
-}.pointerInput(lens) {
-    detectTapGestures(onDoubleTap = { at ->
-        val from = at - Offset(size.width / 2f, size.height / 2f)
-        scope.launch { if (lens.near) lens.whole() else lens.approach((from - lens.pan) / lens.zoom) }
-    })
-}.pointerInput(lens) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false)
-        lens.held = true
-        try { do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed }) }
-        finally { lens.held = false }
-    }
-}
+private fun Offset.rounded() = IntOffset(x.roundToInt(), y.roundToInt())
+/** Which pin is in front of which. */
+private fun Stop.level(next: Boolean, picked: Boolean) = if (picked) 5f else if (next) 4f else if (open) 3f else 2f
 
 private val Stop.open: Boolean get() = status in setOf("NEXT", "ON_ROUTE", "ASSIGNED")
 

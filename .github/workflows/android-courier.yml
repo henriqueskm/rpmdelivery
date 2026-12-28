@@ -39,6 +39,15 @@ jobs:
           cmdline-tools-version: "13114758" # 19.0, also used in local validation
           packages: "platform-tools platforms;android-36 build-tools;35.0.0"
           log-accepted-android-sdk-licenses: false
+      - name: TEMPORARY measure of the map
+        run: |
+          bash ./gradlew --no-daemon -q :app:dependencies --write-locks > /tmp/deps.txt || tail -40 /tmp/deps.txt
+          echo "@@LOCK"; git diff -U0 app/gradle.lockfile | sed 's/^/@@L /'
+          bash ./gradlew --no-daemon :app:assembleRelease || true
+          A=$(ls app/build/outputs/apk/release/*.apk); echo "@@SIZE $(stat -c %s $A)"
+          unzip -v $A | awk '/ lib\// {split($8,p,"/"); u[p[2]]+=$1; c[p[2]]+=$3} END {for (k in u) print "@@ABI",k,u[k],c[k]}'
+          unzip -v $A | grep ' lib/arm' | sed 's/^/@@SO /'
+          sed 's/^/@@M /' app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
       - name: Build, test native Compose and lint
         run: bash ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
       - name: Debug APK for review

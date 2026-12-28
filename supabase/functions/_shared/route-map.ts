@@ -8,11 +8,8 @@ export type Point = { longitude: number; latitude: number };
 export type Frame = Point & { zoom: number };
 /** A stop's pin, or the store's without a [deliveryId]. */
 export type Pin = Point & { deliveryId?: string };
-/**
- * With [near], the image is what the courier is looking at, instead of the whole route. With a [deliveryId], the
- * close-up of that stop: what apps 1.0.20 and 1.0.21 ask for.
- */
-export type MapRequest = { routeId: string; deliveryId: string | null; near: Frame | null; width: number; height: number; dark: boolean; ownCredits: boolean };
+/** With a [deliveryId], the image is the close-up of that stop instead of the whole route. */
+export type MapRequest = { routeId: string; deliveryId: string | null; width: number; height: number; dark: boolean; ownCredits: boolean };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Mapbox counts zoom over tiles of 512 pixels. */
@@ -23,33 +20,31 @@ const MAX_ZOOM = 16;
 const LARGE_HEIGHT = 300;
 /** The close-up of one stop: its block and the ones around it, with every street's name. */
 const CLOSE_ZOOM = 16.5;
-/** A few houses: closer than this the app only stretches the image. */
-const NEAREST_ZOOM = 18;
-/** How far from the route a look may be, besides the route's own size: some 5 km. More than any phone shows around it. */
-const AROUND = 0.07;
 /** The dark one is ours: supabase/map-styles/rpm-motoboy-escuro.json, kept in RPM's Mapbox account. */
 const STYLES = { dark: "rpmhenrique/ctjss7adxvyhg9x2z4ru9y58x", light: "mapbox/streets-v12" };
 
 /** The body of the app's request; null when something is missing or out of a phone's sizes. */
 export function readRequest(input: unknown): MapRequest | null {
-  const body = input as { routeId?: unknown; deliveryId?: unknown; near?: unknown; width?: unknown; height?: unknown; dark?: unknown; ownCredits?: unknown } | null;
+  const body = input as { routeId?: unknown; deliveryId?: unknown; width?: unknown; height?: unknown; dark?: unknown; ownCredits?: unknown } | null;
   if (typeof body?.routeId !== "string" || !UUID.test(body.routeId)) return null;
   if (body.deliveryId != null && (typeof body.deliveryId !== "string" || !UUID.test(body.deliveryId))) return null;
-  const near = body.near == null ? null : readFrame(body.near);
-  if (body.near != null && !near) return null;
   const side = (value: unknown, max: number) =>
     typeof value === "number" && Number.isInteger(value) && value >= 100 && value <= max ? value : null;
   const width = side(body.width, 640), height = side(body.height, 1100);
   if (width === null || height === null) return null;
-  return { routeId: body.routeId.toLowerCase(), deliveryId: body.deliveryId?.toLowerCase() ?? null, near, width, height, dark: body.dark === true,
+  return { routeId: body.routeId.toLowerCase(), deliveryId: body.deliveryId?.toLowerCase() ?? null, width, height, dark: body.dark === true,
     ownCredits: body.ownCredits === true };
 }
 
-/** A place and a zoom, with the digits Mapbox accepts; the zoom goes down, so the image never shows less than asked. */
-function readFrame(input: unknown): Frame | null {
-  const place = point(input), zoom = (input as { zoom?: unknown }).zoom;
-  if (!place || typeof zoom !== "number" || !(zoom >= 0 && zoom <= NEAREST_ZOOM)) return null;
-  return { longitude: round(place.longitude, 6), latitude: round(place.latitude, 6), zoom: Math.floor(zoom * 100) / 100 };
+/** The app's large map ({ routeId, live: true }): the route it is for; null when it is not that question. */
+export function readLive(input: unknown): string | null {
+  const body = input as { routeId?: unknown; live?: unknown } | null;
+  return body?.live === true && typeof body.routeId === "string" && UUID.test(body.routeId) ? body.routeId.toLowerCase() : null;
+}
+
+/** What the app needs to draw the streets by itself: the same styles as the images, and a token that may leave the server. */
+export function liveMap(token: string) {
+  return { token, dark: `mapbox://styles/${STYLES.dark}`, light: `mapbox://styles/${STYLES.light}` };
 }
 
 /** The store and every stop with a pin, from get_courier_route(); null when the route is another one. */
@@ -78,22 +73,11 @@ const toLongitude = (x: number) => (x / WORLD) * 360 - 180;
 const toLatitude = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / WORLD))) * 180) / Math.PI;
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
-/** What the app asked for: the whole route, one place of it, or one stop up close. Null without a pin to show, or far from the route. */
-export function frameFor(pins: Pin[], { deliveryId, near, width, height }: MapRequest): Frame | null {
-  if (near) return onRoute(near, pins) ? near : null;
+/** What the app asked for: the whole route, or one stop up close. Null without a pin to show. */
+export function frameFor(pins: Pin[], { deliveryId, width, height }: MapRequest): Frame | null {
   if (deliveryId === null) return frameOf(pins, width, height);
   const stop = pins.find((pin) => pin.deliveryId === deliveryId);
   return stop ? { longitude: round(stop.longitude, 6), latitude: round(stop.latitude, 6), zoom: CLOSE_ZOOM } : null;
-}
-
-/** The map serves the route, not the whole world. */
-function onRoute(place: Point, pins: Pin[]): boolean {
-  if (pins.length === 0) return false;
-  const xs = pins.map((p) => toX(p.longitude)), ys = pins.map((p) => toY(p.latitude));
-  const left = Math.min(...xs), right = Math.max(...xs), north = Math.min(...ys), south = Math.max(...ys);
-  const reach = Math.max(right - left, south - north) + AROUND;
-  const x = toX(place.longitude), y = toY(place.latitude);
-  return x >= left - reach && x <= right + reach && y >= north - reach && y <= south + reach;
 }
 
 /** The closest frame with every point inside, leaving room for the pins at the borders. */

@@ -12,7 +12,7 @@ import androidx.core.content.edit
 data class ReleaseNotes(val version: String, val items: List<Pair<String, String>>)
 
 val RELEASE_NOTES = ReleaseNotes("1.0.22", listOf(
-    "Mapa nítido no zoom" to "Dê zoom em qualquer parte do mapa da rota: as ruas e os nomes ficam nítidos na tela toda, não só perto da entrega.",
+    "Mapa de verdade" to "Toque no mapa da rota: agora você arrasta, dá zoom e vê todas as ruas e nomes nítidos, em qualquer lugar. Ele só fica ligado enquanto está aberto.",
 ))
 
 /**
