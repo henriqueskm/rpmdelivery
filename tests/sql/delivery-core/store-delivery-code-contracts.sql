@@ -61,10 +61,7 @@ select core_test.check('codeKind STORE only for the orders with the customer''s 
      then 'STORE' end))
    from jsonb_array_elements(core_test.as_actor(96,'select public.get_courier_route()')->'stops') s));
 select core_test.check('the route carries no customer phone, no code, no app contact',
- core_test.as_actor(96,'select public.get_courier_route()')::text not like '%1234%'
- and core_test.as_actor(96,'select public.get_courier_route()')::text not like '%5678%'
- and core_test.as_actor(96,'select public.get_courier_route()')::text not like '%95555%'
- and core_test.as_actor(96,'select public.get_courier_route()')::text not like '%0800%');
+ core_test.without_ids(core_test.as_actor(96,'select public.get_courier_route()')) !~ '1234|5678|95555|0800');
 select core_test.check('the customer''s page shows the code, only for an order that asks for one',
  (public.get_tracking((select tracking_token from public.deliveries where id=core_test.s('qc1')))->>'deliveryCode')::boolean
  and not (public.get_tracking((select tracking_token from public.deliveries where id=core_test.s('qc3')))->>'deliveryCode')::boolean

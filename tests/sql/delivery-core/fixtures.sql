@@ -86,3 +86,13 @@ begin
     case when v_lat is null then null else 5 end);
 end; $$;
 grant execute on function core_test.arrive_at_store_here(uuid) to anon,authenticated;
+
+-- An answer as text without its random ids and times, to look for a phone or a code in it: a uuid or
+-- the microseconds may contain "1234" or "0800" by chance.
+create function core_test.without_ids(v jsonb) returns text language sql immutable as $$
+ select regexp_replace(regexp_replace(v::text,'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}','','g'),
+  '\d{4}-\d{2}-\d{2}T[0-9:.]+(Z|[+-]\d{2}:\d{2})','','g')
+$$;
+select core_test.check('ids and times go, a phone or a code stays',
+ core_test.without_ids('{"id":"0a1b1234-0800-4678-9abc-955551234567","at":"2026-12-28T20:53:16.123456+00:00"}') !~ '1234|0800|95555'
+ and core_test.without_ids('{"phone":"+5511955551234"}') ~ '1234' and core_test.without_ids('{"c":"0800 555 0003"}') ~ '0800');
