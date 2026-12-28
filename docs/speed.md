@@ -32,3 +32,4 @@ O banco fica em São Paulo e as funções da Vercel rodavam em Washington (`iad1
 - `useWorkspace` pede a conta e o acesso à loja ao mesmo tempo, e uma vez só (antes, abrir a página conferia tudo duas vezes, porque o Supabase também avisa `SIGNED_IN` ao abrir).
 - A conta conferida fica na memória da aba: a página seguinte abre na hora e confere de novo por trás. Recarregar começa do zero e sair apaga. Quem decide o que cada conta lê continua sendo o banco.
 - Esqueleto da tela no lugar do texto "Carregando" (`PanelSkeleton`, `WorkspaceStatus`).
+- O layout do painel (colunas ou mapa inteiro) fica guardado no computador da loja, e o servidor não o conhece. A página chega com os dois esqueletos, e um script curto (`InlineScript`) escolhe o certo antes do primeiro desenho. Se mudar o tamanho de algo no topo do mapa inteiro, ajuste `panel-skeleton.css` junto.
