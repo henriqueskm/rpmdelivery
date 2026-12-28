@@ -66,10 +66,10 @@ export function storeBackend() {
     orderPayments: [{ deliveryId: "d-1049", method: "CARD", amountDueCents: 3990 as number | null, changeForCents: null as number | null }],
     // "Faltou item" from the couriers (resolve_missing_items).
     missingItems: [] as MissingReport[],
-    // Orders of a cancelled route, with the automatic dispatch on.
+    // Orders of a cancelled route, or taken out of one, with the automatic dispatch on.
     autoDispatchHeld: [] as string[],
   };
-  /** "Despacho automático" as the database has it: cancelling a route then holds its orders. */
+  /** "Despacho automático" as the database has it: undoing a route then holds its orders. */
   const dispatch = { auto: false };
   /** Keeps the payment a command sent, as the database does. */
   const keepPayment = (deliveryId: string, body: Record<string, unknown>) => {
@@ -154,6 +154,8 @@ export function storeBackend() {
         return { status: 400, json: { code: "P0001", message: "RPM_DELIVERY_UNAVAILABLE" } };
       route.deliveryIds.filter(id => !ids.includes(id)).forEach(id => { find(board.orders, "deliveryId", id)!.deliveryStatus = "WAITING"; });
       ids.forEach(id => { find(board.orders, "deliveryId", id)!.deliveryStatus = "ASSIGNED"; });
+      board.autoDispatchHeld = board.autoDispatchHeld.filter(held => !ids.includes(held));
+      if (dispatch.auto) board.autoDispatchHeld.push(...route.deliveryIds.filter(id => !ids.includes(id)));
       route.deliveryIds = ids;
       route.compositionVersion += 1;
       route.pickupReleasedAt = null;

@@ -1,4 +1,4 @@
--- Contracts for a cancelled route out of the automatic dispatch (migration 20270110120000). A fresh store
+-- Contracts for a cancelled route, and an order taken out of a route, out of the automatic dispatch (migration 20270110120000). A fresh store
 -- (2000), owner 2001, courier 2002 (couriers.id 2003); a second store (2010) with owner 2011.
 insert into auth.users(id,email,raw_user_meta_data) select core_test.id(n),'core-'||n||'@fixture.invalid',
  jsonb_build_object('name','Synthetic '||n) from unnest(array[2001,2002,2011]) n;
@@ -67,6 +67,24 @@ select core_test.check('cancelling twice is a success that holds nothing new',
 select set_config('core.cw_route',core_test.cw_route(20013,2,3)::text,false);
 select core_test.check('placed by the store, it is no longer held',core_test.cw_held()=''
  and (select auto_dispatch_held_at is null and status='ASSIGNED' from public.deliveries where id=core_test.s('cw2')));
+
+-- Taken out of a route by hand: held; put in again: not held. A new sequence alone holds nothing.
+create function core_test.cw_change(version integer, variadic n integer[]) returns jsonb language sql as $$
+ select core_test.as_actor(2001,format($s$select public.update_route_composition(core_test.id(2000),%L,%s,%L::uuid[])$s$,
+  core_test.s('cw_route'),version,(select array_agg(core_test.s('cw'||x) order by ord) from unnest(n) with ordinality t(x,ord))))
+$$;
+select core_test.check('a new sequence of the same orders holds nothing',
+ (core_test.cw_change(1,3,2)->>'changed')::boolean and core_test.cw_held()='');
+select core_test.check('an order taken out of the route is held, and the one that stays is not',
+ (core_test.cw_change(2,3)->>'changed')::boolean and core_test.cw_held()='2');
+select core_test.check('it waits like any other order',
+ (select status='WAITING' and assigned_at is null from public.deliveries where id=core_test.s('cw2')));
+select core_test.check('put in the route again, it is not held',
+ (core_test.cw_change(3,3,2)->>'changed')::boolean and core_test.cw_held()='');
+select core_test.as_actor(2001,'select public.set_auto_dispatch(core_test.id(2000),false,0)');
+select core_test.check('with the dispatch off taking an order out holds nothing',
+ (core_test.cw_change(4,3)->>'changed')::boolean and core_test.cw_held()='');
+
 select core_test.check('only signed-in users give orders back',
  not has_function_privilege('anon','public.return_to_auto_dispatch(uuid,uuid[])','EXECUTE')
  and has_function_privilege('authenticated','public.return_to_auto_dispatch(uuid,uuid[])','EXECUTE')

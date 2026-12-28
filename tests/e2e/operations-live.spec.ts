@@ -629,6 +629,36 @@ test("despacho automático: rota cancelada não volta sozinha; devolvida, é mon
   expect(errors).toEqual([]);
 });
 
+test("despacho automático: pedido tirado à mão da rota não volta para ela sozinho", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = autoDispatchBackend(0);
+  await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  await page.route("**/api/routing/legs", route => route.fulfill({ status: 503, json: { message: "indisponível" } }));
+  await openPanel(page);
+  await expect.poll(() => backend.board.routes.length).toBe(3);
+  const built = backend.board.routes[0];
+  await showArea(page, /^Rotas/);
+  await page.locator(`#ops-route-${built.id}`).getByRole("button", { name: /Editar/ }).click();
+  await showArea(page, /^Pedidos/);
+  await page.getByRole("checkbox", { name: "Selecionar pedido 2102", exact: true }).uncheck();
+  await showArea(page, /^Montagem/);
+  await page.getByRole("button", { name: /Salvar|Atualizar/ }).click();
+  await expect(page.getByText("O pedido que saiu fica fora do despacho automático até você montar a rota ou devolver.")).toBeVisible();
+  await showArea(page, /^Pedidos/);
+  const held = page.getByRole("region", { name: "Fora do despacho automático" });
+  await expect(held).toContainText("1 pedido fora do automático");
+  await expect(held).toContainText("#2102");
+  // More than one board read later it is still out of the route.
+  const reads = backend.boardReads();
+  await expect.poll(() => backend.boardReads(), { timeout: 15_000 }).toBeGreaterThan(reads + 1);
+  expect(built.deliveryIds).toEqual(["d-2101"]);
+  // Given back, it joins again.
+  await held.getByRole("button", { name: "Devolver ao automático" }).click();
+  await expect.poll(() => [...built.deliveryIds].sort(), { timeout: 15_000 }).toEqual(["d-2101", "d-2102"]);
+  await expect(held).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("despacho automático: a loja monta à mão a rota dos pedidos que cancelou", async ({ page }) => {
   const errors = watchErrors(page);
   const backend = autoDispatchBackend(0);

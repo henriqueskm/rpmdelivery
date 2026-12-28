@@ -72,7 +72,7 @@ export type Board = {
   dayClose?: DaySchedule | null;
   /** The last close, when it was automatic and nobody at the store has seen its summary. */
   daySummary?: string | null;
-  /** Orders of a cancelled route, out of the automatic dispatch until the store acts; absent before that migration. */
+  /** Orders of a cancelled route, or taken out of one, out of the automatic dispatch until the store acts; absent before that migration. */
   autoDispatchHeld?: string[];
 };
 

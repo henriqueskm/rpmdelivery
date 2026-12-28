@@ -43,7 +43,7 @@ export function OrdersPanel({
   onEditOrder?: (id: string) => void;
   /** Real data: a stop the courier brought back goes to the queue again. */
   onRequeue?: (id: string) => void;
-  /** Real data, "Despacho automático" on: orders of a cancelled route go back to it. */
+  /** Real data, "Despacho automático" on: orders the store took out of a route go back to it. */
   onReturnToAuto?: (ids: string[]) => void;
   /** Real data: change the store's default promise ("Padrão 60 min"). */
   onDefaultPromise?: () => void;

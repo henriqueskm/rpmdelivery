@@ -6,7 +6,7 @@
 // - one of them is 10 minutes or less from its deadline (it cannot wait to be grouped);
 // - there are enough to fill a route (the store's stops per route).
 // The route is the first of "Sugerir rotas" and still waits for the store to release the pickup.
-// The orders of a route the store cancelled are left alone until it places them or gives them back.
+// The orders of a route the store cancelled, and those it took out of one, are left alone until it places them or gives them back.
 
 import { availableCouriers, type DemoRoute, type DemoState } from "../model.ts";
 import { MINUTE, NEAR_DEADLINE_MINUTES, deadlineAt } from "../deadlines.ts";

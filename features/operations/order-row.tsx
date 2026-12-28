@@ -39,7 +39,7 @@ export function OrderRow({ order, now, inputId, position, showStreet, held = fal
   position: number;
   /** The group's name already says the bairro. */
   showStreet: boolean;
-  /** From a route the store cancelled: the automatic dispatch leaves it alone. */
+  /** The store took it out of a route: the automatic dispatch leaves it alone. */
   held?: boolean;
   onToggle: () => void; onEnter: (event: PointerEvent<HTMLElement>) => void; onLeave: () => void;
   /** The buttons at the end of the row. */
@@ -71,7 +71,7 @@ export function OrderRow({ order, now, inputId, position, showStreet, held = fal
         <Payment order={order} />
         <span className="ops-order-deadline"><DueTag order={order} now={now} /></span>
         <span className="ops-order-line is-second">
-          {held && <span className="ops-order-held" title="Fora do despacho automático">Rota cancelada</span>}
+          {held && <span className="ops-order-held" title="Fora do despacho automático">Fora do automático</span>}
           <span className="ops-destination" dir="auto">{showStreet ? order.address : order.neighborhood}</span>
           {/* One line here; whole in the card (mouse) and in "Ver pedido". */}
           {order.notes && <span className="ops-order-note" title={order.notes}><b aria-hidden="true">! </b>{order.notes}</span>}

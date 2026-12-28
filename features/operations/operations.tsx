@@ -354,7 +354,7 @@ function OperationsWorkspace({
         : "Os pedidos voltam a aguardar despacho e o motoboy volta para a fila.") + " Uma retirada já liberada é desfeita.",
       action: "Cancelar rota", run: () => void cancelRoute(id, auto.on) });
   };
-  // With the automatic dispatch on, only what it leaves to the store (orders of a cancelled route) asks for a hand.
+  // With the automatic dispatch on, only what it leaves to the store (orders it took out of a route) asks for a hand.
   const freeNotice = live && !editingId && (!auto.on || auto.status.kind === "idle") ? freeCourierNotice(availableCouriers(state)[0],
     state.orders.filter(order => order.delivery === "WAITING" && order.location).length, dismissedFree) : null;
   const toRelease = routesToRelease(state);
@@ -455,7 +455,7 @@ function OperationsWorkspace({
   const dayCloseMenu = useRef<DayCloseHandle>(null);
   const automaticTriggerCompact = useRef<HTMLButtonElement>(null);
   async function assignRoute() {
-    if (!(await assign())) return;
+    if (!(await assign(auto.on))) return;
     if (onMap) { if (map.view.drawer === "builder") map.open(null); map.show("routes"); }
     focusRelease();
   }

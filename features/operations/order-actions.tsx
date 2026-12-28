@@ -14,7 +14,7 @@ export function OrderActions({ order, pending, onView, onEdit, onReturnToAuto, o
   /** "Ver pedido": the whole order in a dialog (the mouse also gets it by resting on the row). */
   onView?: (id: string) => void;
   onEdit?: (id: string) => void;
-  /** Out of the automatic dispatch (its route was cancelled): gives it back. */
+  /** Out of the automatic dispatch (the store took it out of a route): gives it back. */
   onReturnToAuto?: (id: string) => void;
   onCancel?: (id: string) => void;
 }) {

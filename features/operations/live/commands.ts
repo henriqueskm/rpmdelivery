@@ -22,7 +22,7 @@ export type StoreCommand =
   /** [orderId]: the delivery id, as everywhere in the panel. [keepLocation]: same address, keep its pin. */
   | { type: "edit-order"; orderId: string; order: NewOrder; keepLocation: boolean }
   | { type: "requeue"; orderId: string }
-  /** Orders of a cancelled route go back to the automatic dispatch. [orderIds]: delivery ids. */
+  /** Orders of a cancelled route, or taken out of one, go back to the automatic dispatch. [orderIds]: delivery ids. */
   | { type: "return-to-auto"; orderIds: string[] }
   /** "Faltou item": send what was missing, record a refund made outside the app, or close it. */
   | { type: "missing-resolve"; reportId: string; resolution: "SEND" | "REFUND" | "DONE"; refundCents?: number };

@@ -104,8 +104,8 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
       tabRefs.current[tabs.findIndex(t => t.id === tab)]?.focus();
   }
   function cancel() { setSelected([]); setEditingId(undefined); setCourierId(""); }
-  /** True when the route was created or updated. */
-  async function assign() {
+  /** True when the route was created or updated. [held]: with the automatic dispatch on, what leaves the route stays out of it. */
+  async function assign(held = false) {
     const chosen = editingId ? state.routes.find(r => r.id === editingId)?.courierId
       : (availableCouriers(state).find(c => c.id === courierId)?.id ?? availableCouriers(state)[0]?.id);
     if (!chosen) return false;
@@ -118,13 +118,16 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     const previous = state.routes.find(r => r.id === editingId);
     const updated = next.routes.find(r => r.id === editingId);
     if (!(await run(command))) return false;
-    setNotice(editingId
+    const removed = held && previous ? previous.orderIds.filter(id => !selected.includes(id)).length : 0;
+    const out = !removed ? "" : removed === 1 ? " O pedido que saiu fica fora do despacho automático até você montar a rota ou devolver."
+      : ` Os ${removed} pedidos que saíram ficam fora do despacho automático até você montar a rota ou devolver.`;
+    setNotice((editingId
       ? previous?.pickupReleasedAt && updated?.pickupReleasedAt === null
         ? "Pedidos alterados. Retirada voltou a Aguardando liberação; libere todos novamente."
         : updated?.pickupReleasedAt ? "Sequência atualizada. Liberação de retirada preservada."
           : "Montagem atualizada. Aguardando liberação da loja e início manual pelo motoboy."
       : live ? "Rota em preparação. Motoboy reservado; aguardando a loja liberar a retirada."
-        : "Rota em PREPARING. Motoboy reservado; aguardando liberação da loja. Nada foi enviado.");
+        : "Rota em PREPARING. Motoboy reservado; aguardando liberação da loja. Nada foi enviado.") + out);
     // Back to the queue for the next route; the release banner takes the focus (operations.tsx).
     cancel(); setActiveTab("orders");
     return true;
