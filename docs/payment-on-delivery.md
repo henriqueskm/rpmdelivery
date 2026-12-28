@@ -24,6 +24,7 @@ Pedidos salvos antes desta mudança, ou trazidos sem a informação, ficam **sem
   - a mesma requisição de `create_order` responde o pedido já salvo e não muda o pagamento;
   - o mesmo código de `import_order` faz o mesmo.
 - **Edição:** só enquanto o pedido espera despacho, como antes. Salva o pagamento enviado; sem pagamento enviado, o pedido fica sem.
+- **Depois de fechar o dia:** a loja corrige a forma e o valor no resumo do dia (`correct_day_payment`, em [day-close.md](day-close.md)). O troco some do pedido, porque não vale mais.
 - **Painel:** `get_operations_board` traz `orderPayments` (`deliveryId`, `method`, `amountDueCents`, `changeForCents`).
 - **App:** `get_courier_route` traz `payment` em cada parada. Continua sem o celular do cliente.
 - Testes: `tests/sql/delivery-core/payment-contracts.sql`.
