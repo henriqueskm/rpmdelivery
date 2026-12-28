@@ -6,7 +6,8 @@ import type { ProviderDefinition } from "./types";
 export const cardapioWeb: ProviderDefinition = {
   provider: "CARDAPIO_WEB",
   name: "Cardápio Web",
-  summary: "Os pedidos de entrega do Cardápio Web (inclusive os do iFood que a loja entrega com motoboy próprio) entram sozinhos, e o motoboy, a saída e a entrega voltam para o Cardápio Web.",
+  mark: "CW",
+  summary: "Os pedidos de entrega do Cardápio Web (inclusive os do iFood que a loja entrega com motoboy próprio) entram sozinhos quando a loja aceita, e o motoboy, a saída e a entrega voltam para o Cardápio Web.",
   available: true,
   Connect: CardapioWebConnect,
   Details: CardapioWebDetails,

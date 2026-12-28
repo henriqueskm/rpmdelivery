@@ -23,7 +23,7 @@ export type AddressHints = Partial<typeof messages>;
  * address in a new order may be saved as typed text, so callers can reword the hints and the map.
  */
 export function AddressAutocomplete({ onChange, hints, placeholder = "Rua, número e cidade", mapAlt, className = "field address-field",
-  initialQuery, initialAddress, autoSearch }: {
+  initialQuery, initialAddress, autoSearch, autoFocus }: {
   onChange: (value: ResolvedAddress | null) => void;
   /** An address already saved, e.g. when editing an order. */
   initialQuery?: string;
@@ -31,6 +31,8 @@ export function AddressAutocomplete({ onChange, hints, placeholder = "Rua, núme
   initialAddress?: ResolvedAddress;
   /** Searches [initialQuery] right away (an address pasted into the form). */
   autoSearch?: boolean;
+  /** For a field the person has just asked for. */
+  autoFocus?: boolean;
   hints?: AddressHints;
   placeholder?: string;
   mapAlt?: string;
@@ -59,7 +61,7 @@ export function AddressAutocomplete({ onChange, hints, placeholder = "Rua, núme
     <div className={className}>
       <label htmlFor={id}>Endereço</label>
       <div className="input-wrap">
-        <input id={id} name="address" role="combobox" value={state.query}
+        <input id={id} name="address" role="combobox" autoFocus={autoFocus} value={state.query}
           placeholder={placeholder} autoComplete="off" maxLength={200} required
           aria-autocomplete="list" aria-expanded={expanded} aria-controls={listId}
           aria-activedescendant={expanded && state.active >= 0 ? `${id}-option-${state.active}` : undefined}

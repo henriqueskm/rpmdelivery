@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openService } from "./support/integrations";
 import { mockSupabase, testRestaurant, type RpcHandler } from "./support/supabase";
 
 async function signIn(page: Page) {
@@ -48,7 +49,8 @@ test("WhatsApp da loja: o dono lê o QR Code, pausa e desliga", async ({ page })
   await signIn(page);
   await page.goto("/integracoes");
   await expect(card(page).getByText("Desligado", { exact: true })).toBeVisible();
-  await expect(card(page).getByText(/existe o risco de o WhatsApp bloquear o número/)).toBeVisible();
+  await openService(page, "WhatsApp da loja");
+  await expect(card(page).getByText(/O cliente recebe dois avisos do número da loja/)).toBeVisible();
   await card(page).getByRole("button", { name: "Conectar por QR Code" }).click();
   await expect(card(page).getByAltText("Código QR para conectar o WhatsApp da loja")).toBeVisible();
   expect(store.s.calls).toEqual([{ restaurantId: testRestaurant.id, action: "connect" }]);
@@ -78,6 +80,7 @@ test("WhatsApp da loja: no celular da loja, com código; o código vence e gera 
   await signIn(page);
   await page.setViewportSize({ width: 360, height: 760 });
   await page.goto("/integracoes");
+  await openService(page, "WhatsApp da loja");
   await card(page).getByText("Estou no celular da loja: usar um código").click();
   await expect(card(page).getByRole("button", { name: "Gerar o código" })).toBeDisabled();
   // Many stores use WhatsApp on a landline.
@@ -117,11 +120,14 @@ test("WhatsApp da loja: quem não gerencia só consulta; erro do serviço e banc
   await signIn(page);
   await page.goto("/integracoes");
   await expect(card(page).getByText("Ligado", { exact: true })).toBeVisible();
-  await expect(card(page).getByRole("button")).toHaveCount(0);
+  await openService(page, "WhatsApp da loja");
+  await expect(card(page).getByRole("button", { name: /Pausar|Desligar|Conectar/ })).toHaveCount(0);
 
   store.s.link = null;
   await page.reload();
-  await expect(card(page).getByText("Somente o dono ou um gerente da loja liga o WhatsApp.")).toBeVisible();
+  await expect(page.getByText("Somente o dono ou um gerente da loja liga, pausa ou desliga integrações.")).toBeVisible();
+  await openService(page, "WhatsApp da loja");
+  await expect(card(page).getByRole("button", { name: /Conectar/ })).toHaveCount(0);
 
   // The site is published before the migration: the card is not there, the rest of the page is.
   store.rpc.get_store_whatsapp = () => ({ status: 404, json: { code: "PGRST202", message: "not found" } });
@@ -137,6 +143,7 @@ test("WhatsApp da loja: serviço não publicado explica o que fazer", async ({ p
     functions: { "whatsapp-connect": () => ({ status: 503, json: { error: "WHATSAPP_NOT_CONFIGURED" } }) } });
   await signIn(page);
   await page.goto("/integracoes");
+  await openService(page, "WhatsApp da loja");
   await card(page).getByRole("button", { name: "Conectar por QR Code" }).click();
   await expect(card(page).getByRole("alert")).toContainText("ainda não foram publicados");
 });

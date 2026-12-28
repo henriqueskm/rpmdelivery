@@ -103,19 +103,20 @@ export function shortTime(iso: string | null, now = new Date()): string | null {
   return day(date) === day(now) ? time : `${day(date)} ${time}`;
 }
 
-export type CardState = { label: string; tone: "off" | "on" | "paused" | "pending" | "soon"; detail: string | null };
+export type CardState = { label: string; tone: "off" | "on" | "warning" | "paused" | "pending" | "soon"; detail: string | null };
 
 /** The badge and the line under it, for a system's card. available: its integration is built. */
 export function cardState(link: StoreIntegration | null, available: boolean, now = new Date()): CardState {
   if (!available && !link) return { label: "Em breve", tone: "soon", detail: null };
   if (!link) return { label: "Desligado", tone: "off", detail: null };
   if (link.status === "PENDING") return { label: "Conectando", tone: "pending", detail: "Termine a autorização para começar a receber os pedidos." };
-  if (link.status === "PAUSED") return { label: "Pausado", tone: "paused", detail: "Os pedidos não estão entrando. Ligue de novo quando quiser." };
+  if (link.status === "PAUSED") return { label: "Pausado", tone: "paused", detail: "Os pedidos não estão entrando." };
   const last = shortTime(link.lastEventAt, now);
   const errorAt = shortTime(link.lastErrorAt, now);
-  const lines = [last ? `Último pedido ou aviso às ${last}.` : "Nenhum pedido recebido ainda."];
-  if (link.failed24h > 0 && errorAt) lines.push(`Falhou às ${errorAt}: o sistema tenta de novo sozinho.`);
-  return { label: "Ligado", tone: "on", detail: lines.join(" ") };
+  const received = last ? `Último pedido ou aviso às ${last}.` : "Nenhum pedido recebido ainda.";
+  if (link.failed24h > 0 && errorAt)
+    return { label: "Ligado", tone: "warning", detail: `Falhou às ${errorAt}. O sistema tenta de novo sozinho. ${received}` };
+  return { label: "Ligado", tone: "on", detail: received };
 }
 
 /** What the panel says about an item that needs the store. */

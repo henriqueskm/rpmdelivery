@@ -48,6 +48,10 @@ test("integrações: o cartão diz o estado", () => {
   const on = cardState(linkOf(data, "CARDAPIO_WEB"), true, now);
   assert.equal(on.label, "Ligado");
   assert.equal(on.detail, "Último pedido ou aviso às 14:32.");
+  assert.equal(on.tone, "on");
+  const failing = cardState({ ...linkOf(data, "CARDAPIO_WEB")!, failed24h: 2, lastErrorAt: "2026-12-08T19:10:00Z" }, true, now);
+  assert.equal(failing.tone, "warning");
+  assert.equal(failing.detail, "Falhou às 16:10. O sistema tenta de novo sozinho. Último pedido ou aviso às 14:32.");
   assert.equal(shortTime("2026-12-07T13:05:00Z", now), "07/12 10:05");
   assert.equal(shortTime(null, now), null);
 });

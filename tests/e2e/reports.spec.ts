@@ -33,7 +33,7 @@ const today = {
   summary: { delivered: 0, failed: 0, avgMinutes: null, avgStoreMinutes: null, avgStreetMinutes: null, late: 0, avgLateMinutes: null },
 };
 
-test("relatórios: o tempo das entregas, os atrasos, por motoboy, por bairro e o mapa de calor", async ({ page }) => {
+test("relatórios: o tempo das entregas, os atrasos, por motoboy, por bairro e o mapa de calor", async ({ page, isMobile }) => {
   const asked: Record<string, unknown>[] = [];
   let fail = false;
   const report: RpcHandler = body => {
@@ -63,13 +63,20 @@ test("relatórios: o tempo das entregas, os atrasos, por motoboy, por bairro e o
   await expect(summary).toContainText("Em média 9 min depois do prazo");
 
   const couriers = page.getByRole("table").first();
-  await expect(couriers.getByRole("row", { name: /Dani Lima/ })).toContainText("17143 min27 min4 (24%)");
+  await expect(couriers.getByRole("row", { name: /Dani Lima/ })).toContainText("43 min");
+  // On a phone two of the columns are a line under the name.
+  const dani = couriers.getByRole("row", { name: /Dani Lima/ });
+  if (isMobile) await expect(dani.getByText("27 min na rua · 1 não entregue")).toBeVisible();
+  else await expect(dani.getByRole("cell")).toHaveText(["17", "1", "43 min", "27 min", "4 (24%)"]);
   const bairros = page.getByRole("region", { name: "Por bairro" });
   await expect(bairros.getByRole("row", { name: /Saúde/ })).toContainText("1541 min3 (20%)");
   await expect(bairros.getByRole("row", { name: /Sem bairro/ })).toBeVisible();
   const heat = page.getByRole("region", { name: "Mapa de calor", exact: true });
+  await expect(heat.getByText(/arredondados/)).toBeHidden();
+  await heat.getByRole("button", { name: "O que é: Mapa de calor" }).click();
+  await expect(heat.getByText(/arredondados/)).toBeVisible();
   await expect(heat).toContainText("arredondados a cerca de 100 m");
-  await expect(heat).toContainText("2 entregas sem ponto no mapa ficam de fora do mapa, mas contam nos números.");
+  await expect(heat).toContainText("2 entregas sem ponto no mapa contam só nos números.");
 
   // Today: nothing yet.
   await page.getByRole("button", { name: "Hoje" }).click();

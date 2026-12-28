@@ -22,7 +22,7 @@
 .shell-menu nav a[aria-current="page"] { background: #e8f2ec; color: #17633d; font-weight: 650; }
 .shell-menu a[aria-current="page"] .shell-menu-icon { color: inherit; }
 @media (hover: hover) {
-  .shell-menu :is(nav a:not([aria-current]), nav button, .shell-menu-foot button, .shell-menu-close, .shell-menu-help):hover { background: #f1f3ef; }
+  .shell-menu :is(nav a:not([aria-current]), nav button, .shell-menu-foot button, .shell-menu-close):hover { background: #f1f3ef; }
 }
 .shell-menu :focus-visible { outline: 3px solid #326954; outline-offset: -2px; }
 .shell-menu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -37,13 +37,11 @@
 .shell-menu-layout label:has(:checked) .shell-menu-icon { color: inherit; }
 .shell-menu-layout label:has(:focus-visible) { outline: 3px solid #326954; }
 .shell-menu-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; }
-.shell-menu-row > label, .shell-menu-row > p:not(.shell-menu-explain) { grid-area: 1 / 1; display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; padding: 4px 0 4px 10px; }
+.shell-menu-row > label, .shell-menu-row > p:not(.help-text) { grid-area: 1 / 1; display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; padding: 4px 0 4px 10px; }
 .shell-menu-row > label { cursor: pointer; }
 .shell-menu-row[data-sub] > label { padding-left: 42px; }
 .shell-menu-name { flex: 1; min-width: 0; font-size: 14px; line-height: 1.25; }
-.shell-menu-help { grid-area: 1 / 2; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; }
-.shell-menu-help span { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid #aab5ac; border-radius: 50%; color: #5d6b62; font-size: 11px; font-weight: 650; line-height: 1; }
-.shell-menu-help[aria-expanded="true"] span { border-color: #1d2c24; background: #1d2c24; color: #fff; }
+.shell-menu-row > .help-button { grid-area: 1 / 2; }
 /* A line says what is happening only when there is something to say. */
 .shell-menu-state { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin: -4px 0 6px 42px; color: var(--muted); font-size: 12px; }
 .shell-menu-state:empty { display: none; }
@@ -51,36 +49,24 @@
 .shell-menu-state[data-tone="ok"]::before { background: #277347; }
 .shell-menu-state[data-tone="bad"] { color: #942b1a; font-weight: 600; }
 .shell-menu-state[data-tone="bad"]::before { background: #d0021b; }
-.shell-menu-explain { grid-column: 1 / -1; margin: 0 6px 8px 42px; color: var(--muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-.shell-menu-explain[hidden] { display: none; }
-/* The switch: a checkbox underneath, so the keyboard and screen readers get the real control. */
-.shell-menu input[role="switch"] { appearance: none; flex: none; position: relative; width: 36px; height: 21px; margin: 0; border-radius: 999px; background: #7d8a81; cursor: pointer; transition: background-color 140ms ease; }
-.shell-menu input[role="switch"]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
-.shell-menu input[role="switch"]:checked { background: #277347; }
-.shell-menu input[role="switch"]:checked::before { transform: translateX(15px); }
+.shell-menu-row > .help-text { grid-column: 1 / -1; margin: 0 6px 8px 42px; line-height: 1.45; }
 .shell-menu-foot { margin-top: auto; padding-top: 8px; }
 
 /* ---------- The page, beside the menu ---------- */
-.shell-page { flex: none; width: min(1040px, 100vw - var(--menu)); height: 100%; overflow: auto; overscroll-behavior: contain; background: var(--background); box-shadow: -10px 0 32px rgb(29 44 36 / 0.2); animation: shell-page-in 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+.shell-page { flex: none; width: min(1040px, 100vw - var(--menu)); height: 100%; overflow: auto; overscroll-behavior: contain; scroll-padding-top: 68px; background: var(--background); box-shadow: -10px 0 32px rgb(29 44 36 / 0.2); animation: shell-page-in 200ms cubic-bezier(0.23, 1, 0.32, 1); }
 .shell-page:focus-visible { outline: none; }
 @keyframes shell-page-in { from { opacity: 0; transform: translateX(20px); } }
 .store-shell[data-page] .shell-menu { border-left: 1px solid var(--line); box-shadow: none; }
-.shell-page-bar { position: sticky; top: 0; z-index: 4; display: flex; padding: 6px 12px; border-bottom: 1px solid var(--line); background: rgb(255 255 255 / 0.96); }
+.shell-page-bar { position: sticky; top: 0; z-index: 4; display: flex; padding: 6px 12px; border-bottom: 1px solid var(--line); background: #fff; }
 .shell-page-bar a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 9px; font-size: 14px; font-weight: 650; text-decoration: none; }
 @media (hover: hover) { .shell-page-bar a:hover { background: #f1f3ef; } }
 /* The menu and the bar already say where one is: the page's own top line repeats it. */
 .shell-page .invite-header { display: none; }
-.shell-page .invite-header :is(.brand, a[href="/dashboard"], span) { display: none; }
 .shell-page .invite-page { padding-top: 12px; }
-.shell-page .invite-page > h1 + p { margin-bottom: 16px; }
-.shell-page .invite-page h1 { margin-top: 12px; font-size: clamp(24px, 3vw, 30px); }
 .shell-page .workspace-status { min-height: 0; }
 .shell-page .workspace-status > .brand,
 .shell-page .workspace-status .eyebrow { display: none; }
 .shell-page .workspace-status > div { margin: 14vh auto; }
-
-/* One column on phones: the page's shortcuts to its sections are worth their line. */
-@media (max-width: 680px) { .shell-page .invite-header:has(a[href^="#"]) { display: flex; padding: 0; border: 0; } }
 
 /* "Sair sem salvar?" */
 .shell-confirm { width: min(380px, calc(100vw - 32px)); margin: auto; padding: 22px; border: 0; border-radius: 14px; background: #fff; color: inherit; box-shadow: 0 16px 48px rgb(18 30 24 / 0.3); }

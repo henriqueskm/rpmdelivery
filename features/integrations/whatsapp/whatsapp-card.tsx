@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { shownPhone, whatsAppCardState, type StoreWhatsApp } from "@/lib/whatsapp/store-whatsapp";
 import { disconnectWhatsApp, loadStoreWhatsApp, readWhatsAppNow, setWhatsAppPaused } from "@/services/store-whatsapp";
+import { ServiceActions, ServiceCard } from "../service-card";
 import { WhatsAppConnect } from "./whatsapp-connect";
 import "./whatsapp.css";
 
@@ -14,7 +15,6 @@ export function WhatsAppCard({ restaurantId }: { restaurantId: string }) {
   const [data, setData] = useState<StoreWhatsApp | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(async () => {
     const loaded = await loadStoreWhatsApp(restaurantId);
@@ -39,7 +39,7 @@ export function WhatsAppCard({ restaurantId }: { restaurantId: string }) {
 
   async function run(change: () => Promise<void>) {
     setPending(true); setError(null);
-    try { await change(); setConfirming(false); await load(); }
+    try { await change(); await load(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível mudar o WhatsApp da loja."); }
     finally { setPending(false); }
   }
@@ -50,31 +50,21 @@ export function WhatsAppCard({ restaurantId }: { restaurantId: string }) {
   const linked = !!link?.connectedAt;
   const phone = shownPhone(link?.phone ?? null);
 
-  return <section className="invite-card integration-card" aria-labelledby="integration-whatsapp" aria-busy={pending}>
-    <div className="integration-head">
-      <h2 id="integration-whatsapp">WhatsApp da loja</h2>
-      <span className="integration-badge" data-tone={state.tone}>{state.label}</span>
-    </div>
+  const dropped = linked && link.status === "DISCONNECTED";
+
+  return <><h2 className="group-title">Avisos aos clientes</h2><div className="setting-list"><ServiceCard id="integration-whatsapp" name="WhatsApp da loja" mark={<ChatIcon />} state={state} busy={pending} needsAction={dropped && canManage}>
     <p>O cliente recebe dois avisos do número da loja: quando o pedido sai para entrega, com o link de acompanhamento, e quando o motoboy está chegando.</p>
-    {linked && phone && <p className="integration-account">Número: {phone}{link.profileName ? ` · ${link.profileName}` : ""}</p>}
-    {state.detail && <p className="integration-detail" role="status">{state.detail}</p>}
-    {canManage && (!linked || link.status === "DISCONNECTED") && !confirming &&
-      <WhatsAppConnect restaurantId={restaurantId} again={linked} onConnected={connected} />}
-    {!linked && canManage && <p className="integration-detail">O WhatsApp continua funcionando normal no celular. A ligação não é a oficial da Meta: existe o risco de o WhatsApp bloquear o número. Para diminuir esse risco, só saem esses dois avisos, para quem acabou de pedir. Quem faz a ligação é a Orkesio, que passa a receber as conversas do número como um aparelho conectado.</p>}
-    {!linked && !canManage && <p className="notice" role="note">Somente o dono ou um gerente da loja liga o WhatsApp.</p>}
-    {linked && canManage && !confirming && <div className="invite-actions">
-      {link.status !== "DISCONNECTED" && <button type="button" className="button invite-secondary" disabled={pending}
-        onClick={() => run(() => setWhatsAppPaused(restaurantId, !link.paused))}>{link.paused ? "Ligar de novo" : "Pausar"}</button>}
-      <button type="button" className="text-button" disabled={pending} onClick={() => setConfirming(true)}>Desligar</button>
-    </div>}
-    {linked && canManage && confirming && <div className="integration-confirm" role="group" aria-label="Desligar o WhatsApp da loja">
-      <p>Desligar o WhatsApp da loja? Os clientes param de receber os avisos, e o RpmDelivery sai dos aparelhos conectados do celular.</p>
-      <div className="invite-actions">
-        <button type="button" className="button invite-secondary" disabled={pending} onClick={() => setConfirming(false)}>Cancelar</button>
-        <button type="button" className="button integration-danger" disabled={pending}
-          onClick={() => run(() => disconnectWhatsApp(restaurantId))}>{pending ? "Desligando…" : "Sim, desligar"}</button>
-      </div>
-    </div>}
-    {error && <p className="notice error invite-message" role="alert">{error}</p>}
-  </section>;
+    {linked && phone && <p className="service-fact">Número: <strong>{phone}{link.profileName ? ` · ${link.profileName}` : ""}</strong></p>}
+    {canManage && (!linked || dropped) && <WhatsAppConnect restaurantId={restaurantId} again={linked} onConnected={connected} />}
+    {linked && canManage && <ServiceActions name="o WhatsApp da loja" paused={link.paused} canPause={!dropped} pending={pending}
+      warning="Os clientes param de receber os avisos, e o RpmDelivery sai dos aparelhos conectados do celular."
+      onPause={() => void run(() => setWhatsAppPaused(restaurantId, !link.paused))}
+      onDisconnect={() => void run(() => disconnectWhatsApp(restaurantId))} />}
+    {error && <p className="notice error" role="alert">{error}</p>}
+  </ServiceCard></div></>;
+}
+
+function ChatIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"
+    strokeLinejoin="round"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12.2h5" /></svg>;
 }

@@ -8,8 +8,8 @@ import { ReturnMessage, useCardapioWebReturn } from "./return-notice";
  * Not connected: "Conectar ao Cardápio Web" takes the owner to Cardápio Web, where the store's
  * owner there authorizes the RpmDelivery app; Cardápio Web sends them back to this page.
  */
-export function CardapioWebConnect({ restaurantId, reload }: ProviderCardProps) {
-  const notice = useCardapioWebReturn(reload);
+export function CardapioWebConnect({ restaurantId, reload, callAttention }: ProviderCardProps) {
+  const notice = useCardapioWebReturn(reload, callAttention);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -19,14 +19,14 @@ export function CardapioWebConnect({ restaurantId, reload }: ProviderCardProps) 
     catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível abrir o Cardápio Web agora."); setPending(false); }
   }
 
-  return <div className="integration-connect">
+  return <>
     <ReturnMessage notice={notice} />
-    <p className="integration-detail">Você entra no Cardápio Web com a conta do proprietário da loja e autoriza o RpmDelivery. Depois volta para cá.</p>
-    <div className="invite-actions">
-      <button type="button" className="button" disabled={pending} onClick={connect}>
+    <p>Você entra no Cardápio Web com a conta do proprietário da loja e autoriza o RpmDelivery. Depois volta para cá.</p>
+    <div className="service-actions">
+      <button type="button" className="button primary" disabled={pending} onClick={connect}>
         {pending ? "Abrindo o Cardápio Web…" : "Conectar ao Cardápio Web"}
       </button>
     </div>
     {error && <p className="notice error" role="alert">{error}</p>}
-  </div>;
+  </>;
 }

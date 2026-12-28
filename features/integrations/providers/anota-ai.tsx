@@ -5,7 +5,8 @@ import type { ProviderDefinition } from "./types";
 export const anotaAi: ProviderDefinition = {
   provider: "ANOTA_AI",
   name: "Anota AI",
-  summary: "Os pedidos de entrega do Anota AI entram sozinhos, e a entrega concluída volta como finalizado. Para lojas que não usam a Saipos ligada ao Anota AI.",
+  mark: "An",
+  summary: "Os pedidos de entrega do Anota AI entram sozinhos quando a loja aceita. Para lojas que não usam a Saipos ligada ao Anota AI.",
   available: true,
   Connect: AnotaAiConnect,
   Details: AnotaAiDetails,

@@ -22,7 +22,7 @@ A Orkesio (antiga uazapi, [docs.orkesio.com](https://docs.orkesio.com/)) **não 
 - **Caiu, mas continua pareado:** a função pede para a ligação voltar sozinha. Se na conferência seguinte continuar fora, a loja é avisada.
 - **Sem resposta no envio:** a função procura a mensagem pelo nosso id (`track_id`) antes de tentar de novo, para o cliente não receber duas vezes.
 - **Telefone sem WhatsApp** ou limite de conversas novas: falha definitiva, sem nova tentativa.
-- **Loja avisada:** o cartão diz, antes de ligar, que a ligação não é oficial, que o número pode ser bloqueado e que a Orkesio recebe as conversas dele.
+- **Loja avisada:** o risco de bloqueio e o papel da Orkesio são conversados com a loja na contratação (decisão do Henrique em 27/12/2026). O cartão não repete o aviso; a página de privacidade continua citando a Orkesio.
 - **Histórico:** ao ligar, pedimos à Orkesio só 1 dia de conversas (o mínimo). O RpmDelivery não lê conversas.
 - **Desligar** remove o RpmDelivery dos aparelhos conectados e apaga o número na Orkesio e aqui.
 

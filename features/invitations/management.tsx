@@ -2,14 +2,18 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Brand } from "@/components/brand";
-import { FormField } from "@/components/form-field";
-import { WorkspaceStatus } from "@/components/workspace-status";
+import { HelpTitle } from "@/components/help";
+import { NumberInput } from "@/components/settings-list";
+import { CardsSkeleton, WorkspaceStatus } from "@/components/workspace-status";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { getSupabase } from "@/lib/supabase/client";
-import { loadManagement, invitationMessage, type Management } from "@/services/invitations";
-import { CourierInviteCard } from "./invite-card";
+import { loadManagement, invitationMessage, type Invite, type Management } from "@/services/invitations";
+import { ActiveInvite, EndedInvites, inviteState } from "./invite-card";
 import { useOperationsClock } from "@/features/operations/use-operations-clock";
 import "./invitations.css";
+import "./management.css";
+type Group = "requests" | "invites";
+
 export function CourierManagement() {
   const { state, retry } = useWorkspace("dashboard");
   const id = state.status === "ready" ? state.restaurant?.id : undefined;
@@ -17,7 +21,8 @@ export function CourierManagement() {
   const [loaded, setLoaded] = useState<{ restaurantId: string; userId: string; data: Management } | null>(null);
   const data = loaded && loaded.restaurantId === id && loaded.userId === userId ? loaded.data : null;
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  /** What came of the last command, shown in the group it was given in. */
+  const [notice, setNotice] = useState<{ group: Group; text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const now = useOperationsClock();
@@ -32,47 +37,72 @@ export function CourierManagement() {
     loadManagement(id).then(result => { if (active) { setLoaded({ restaurantId: id, userId, data: result }); setError(""); } }, cause => { if (active) setError(invitationMessage(cause)); });
     return () => { active = false; };
   }, [id, userId]);
-  async function command(action: () => PromiseLike<{ error: unknown }>, message: string) {
+  async function command(group: Group, action: () => PromiseLike<{ error: unknown }>, message: string) {
     if (submitting.current) return;
-    submitting.current = true; setBusy(true); setNotice("");
+    submitting.current = true; setBusy(true); setNotice(null);
     try {
       const result = await action();
       if (result.error) throw result.error;
-      await refresh(); setNotice(message);
-    } catch (cause) { setNotice(invitationMessage(cause)); await refresh(); }
+      await refresh(); setNotice({ group, text: message, error: false });
+    } catch (cause) { setNotice({ group, text: invitationMessage(cause), error: true }); await refresh(); }
     finally { submitting.current = false; setBusy(false); }
   }
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!id) return;
     const fields = new FormData(event.currentTarget);
-    void command(() => getSupabase().rpc("create_courier_invite", { p_restaurant_id: id, p_hours: Number(fields.get("hours")), p_max_uses: Number(fields.get("uses")) }).retry(false), "Convite criado. Exiba o QR Code ou copie o link para compartilhar.");
+    void command("invites", () => getSupabase().rpc("create_courier_invite", { p_restaurant_id: id, p_hours: Number(fields.get("hours")), p_max_uses: Number(fields.get("uses")) }).retry(false), "Convite criado. Copie o link ou mostre o QR Code.");
   }
   if (state.status !== "ready" || !state.restaurant) return <WorkspaceStatus message={state.status === "error" ? state.message : undefined} retry={retry} />;
-  return <main className="invite-page">
-    <header className="invite-header"><Brand href="/dashboard" /><nav><Link href="/dashboard">Voltar à operação</Link><a href="#courier-requests">Solicitações</a><a href="#courier-invites">Convites</a><span>{state.restaurant.name}</span></nav></header>
-    <h1>Motoboys e convites</h1><p>Vínculos reais da sua loja. A aprovação não inicia turno nem rota.</p>
-    {error && <div className="notice error invite-section" role="alert">{error}<button className="text-button" onClick={refresh}>Atualizar</button></div>}
-    {notice && <p className="notice invite-message" role="status">{notice}</p>}
-    {!data && !error && <p role="status">Carregando convites e solicitações…</p>}
-    {data && <div className="invite-grid">
-      <section className="invite-requests" aria-label="Solicitações pendentes" id="courier-requests" tabIndex={-1}><h2>Solicitações pendentes · {data.requests.length}</h2><p className="invite-note">Confira a pessoa e a moto antes de aprovar.</p>
-        {!data.requests.length && <div className="invite-card"><p>Nenhuma solicitação pendente.</p></div>}
-        {data.requests.map(request => <article className="invite-card" key={request.id}><h2>{request.name}</h2><span className="invite-status" data-status="PENDING">Pendente</span>
-          <p>{request.motorcycleModel ?? "Modelo não informado"} · {request.motorcycleColor ?? "Cor não informada"}</p><p>Placa: {request.motorcyclePlate ?? "Não informada"}</p>
-          <div className="invite-actions">{[true, false].map(approve => <button key={String(approve)} className={`button ${approve ? "primary" : "invite-secondary"}`} disabled={busy} onClick={() => void command(() => getSupabase().rpc("review_courier_membership", { p_restaurant_id: state.restaurant!.id, p_relationship_id: request.id, p_approve: approve }).retry(false), approve ? "Vínculo aprovado. O motoboy verá o status em Meus estabelecimentos." : "Solicitação rejeitada.")}>{approve ? "Aprovar" : "Rejeitar"}</button>)}</div>
-        </article>)}
-        <button className="text-button" onClick={refresh} disabled={busy}>Atualizar solicitações</button>
+  const restaurantId = state.restaurant.id;
+  const revoke = (invite: Invite) => void command("invites", () => getSupabase().rpc("revoke_courier_invite", { p_restaurant_id: restaurantId, p_invite_id: invite.id }).retry(false),
+    "Convite revogado. Vínculos já aprovados continuam válidos.");
+  const review = (relationshipId: string, approve: boolean) => void command("requests", () => getSupabase().rpc("review_courier_membership", { p_restaurant_id: restaurantId, p_relationship_id: relationshipId, p_approve: approve }).retry(false),
+    approve ? "Vínculo aprovado. O motoboy verá o status em Meus estabelecimentos." : "Solicitação rejeitada.");
+  const active = data?.invites.filter(invite => inviteState(invite, now) === "Ativo") ?? [];
+  const result = (group: Group) => notice?.group === group &&
+    <p className="setting-message" data-error={notice.error || undefined} role={notice.error ? "alert" : "status"}>{notice.text}</p>;
+
+  return <main className="invite-page store-screen">
+    <header className="invite-header"><Brand href="/dashboard" /><nav><Link href="/dashboard">Voltar à operação</Link><span>{state.restaurant.name}</span></nav></header>
+    <HelpTitle level="h1" title="Motoboys e convites" help="O motoboy entra na loja por um convite e espera a sua aprovação aqui. Aprovar não inicia turno nem rota." />
+    {error && <div className="notice error" role="alert">{error} <button type="button" className="text-button" onClick={refresh}>Atualizar</button></div>}
+    {!data && !error && <CardsSkeleton label="Carregando convites e solicitações…" />}
+    {data && <>
+      <section aria-label="Solicitações pendentes">
+        <div className="invite-group-title">
+          <h2 className="group-title">Solicitações{data.requests.length > 0 && <span className="invite-count">{data.requests.length}</span>}</h2>
+          <button type="button" className="text-button" aria-label="Atualizar solicitações" onClick={refresh} disabled={busy}>Atualizar</button>
+        </div>
+        <div className="setting-list">
+          {!data.requests.length && <p className="setting-empty">Nenhuma solicitação pendente.</p>}
+          {data.requests.map(request => <article className="invite-request" key={request.id}>
+            <div>
+              <h3>{request.name}</h3>
+              <p>{request.motorcycleModel ?? "Modelo não informado"} · {request.motorcycleColor ?? "Cor não informada"} · Placa {request.motorcyclePlate ?? "não informada"}</p>
+            </div>
+            <div className="invite-line-actions">
+              <button type="button" className="button primary" disabled={busy} onClick={() => review(request.id, true)}>Aprovar</button>
+              <button type="button" className="button invite-secondary" disabled={busy} onClick={() => review(request.id, false)}>Rejeitar</button>
+            </div>
+          </article>)}
+          {result("requests")}
+        </div>
+        {data.requests.length > 0 && <p className="invite-check">Confira a pessoa e a moto antes de aprovar.</p>}
       </section>
-      <section aria-label="Convites" id="courier-invites" tabIndex={-1}><h2>Convites da loja</h2>
-        <form className="invite-card" aria-label="Gerar convite" onSubmit={create} aria-busy={busy}><fieldset disabled={busy}>
-          <FormField label="Validade (horas)" id="invite-hours" name="hours" type="number" min={1} max={168} defaultValue={72} required />
-          <FormField label="Limite de usos" id="invite-uses" name="uses" type="number" min={1} max={100} defaultValue={20} required />
-          <button className="button primary">{busy ? "Aguarde…" : "Gerar convite"}</button>
-        </fieldset></form>
-        {!data.invites.length && <p className="invite-note">Nenhum convite. Gere um para receber solicitações.</p>}
-        {data.invites.map(invite => <CourierInviteCard key={invite.id} now={now} invite={invite} busy={busy} revoke={() => void command(() => getSupabase().rpc("revoke_courier_invite", { p_restaurant_id: state.restaurant!.id, p_invite_id: invite.id }).retry(false), "Convite revogado. Vínculos já aprovados continuam válidos.")} />)}
+      <section aria-label="Convites">
+        <h2 className="group-title">Convites</h2>
+        <div className="setting-list">
+          <form className="invite-new" aria-label="Gerar convite" onSubmit={create} aria-busy={busy}><fieldset disabled={busy}>
+            <div><label htmlFor="invite-hours">Validade</label><NumberInput unit="horas" id="invite-hours" name="hours" type="number" min={1} max={168} defaultValue={72} required /></div>
+            <div><label htmlFor="invite-uses">Limite</label><NumberInput unit="usos" id="invite-uses" name="uses" type="number" min={1} max={100} defaultValue={20} required /></div>
+            <button className={`button ${active.length ? "invite-secondary" : "primary"}`}>{busy ? "Aguarde…" : "Gerar convite"}</button>
+          </fieldset></form>
+          {active.map(invite => <ActiveInvite key={invite.id} invite={invite} busy={busy} revoke={() => revoke(invite)} />)}
+          <EndedInvites invites={data.invites.filter(invite => !active.includes(invite))} now={now} />
+          {result("invites")}
+        </div>
       </section>
-    </div>}
+    </>}
   </main>;
 }

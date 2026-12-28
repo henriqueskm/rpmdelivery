@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openService } from "./support/integrations";
 import { mockSupabase, testRestaurant } from "./support/supabase";
 
 async function signIn(page: Page) {
@@ -40,7 +41,7 @@ test("voltar à aba não recarrega o painel nem apaga o que estava na tela", asy
   // Integrações: o que foi digitado continua no campo.
   await menu.getByRole("link", { name: "Integrações" }).click();
   await expect(page).toHaveURL(/\/integracoes$/);
-  const field = page.getByRole("region", { name: "Saipos" }).getByLabel("Merchant ID");
+  const field = (await openService(page, "Saipos")).getByLabel("Merchant ID");
   await field.fill("e1b2c3d4-0000-4000-8000-00000000abcd");
   const before = userChecks;
   await leaveAndComeBack(page);

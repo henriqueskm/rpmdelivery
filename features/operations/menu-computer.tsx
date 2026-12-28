@@ -1,5 +1,7 @@
 "use client";
-import { useId, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useHelp } from "@/components/help";
+import { Switch } from "@/components/switch";
 import type { IfoodStatus } from "@/lib/ifood/sync";
 import type { PrinterStatus } from "./live/use-printer-inbox";
 import type { PanelLayout } from "./map/use-panel-layout";
@@ -32,21 +34,14 @@ function Row({ icon, name, state, help, children }: {
   /** The switch, when the line turns something on. */
   children?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const explain = useRef<HTMLParagraphElement>(null);
+  const { button, explanation } = useHelp(name, help);
   const text = <><span className="shell-menu-name">{name}{children && <span className="shell-menu-sr"> neste computador</span>}</span></>;
   return <div className="shell-menu-row" data-sub={icon ? undefined : ""}>
     {children ? <label>{icon && <MenuIcon name={icon} />}{text}{children}</label>
       : <p>{icon && <MenuIcon name={icon} />}{text}</p>}
-    <button type="button" className="shell-menu-help" aria-expanded={open} aria-controls={id} aria-label={`O que é: ${name}`}
-      onClick={() => {
-        setOpen(!open);
-        // On a small phone the explanation may open below the edge.
-        requestAnimationFrame(() => explain.current?.scrollIntoView({ block: "nearest" }));
-      }}><span aria-hidden="true">?</span></button>
+    {button}
     <span className="shell-menu-state" role="status" data-tone={state?.tone}>{state?.short}</span>
-    <p ref={explain} id={id} className="shell-menu-explain" hidden={!open}>{help}</p>
+    {explanation}
   </div>;
 }
 
@@ -76,12 +71,12 @@ export function MenuComputer({ printer, ifood, layout }: ComputerSettings) {
       </label>)}
     </fieldset>}
     {printer && <Row icon="printer" name="Pedidos da impressora" {...PRINTER[printer.status]}>
-      <input type="checkbox" role="switch" checked={printer.enabled} onChange={event => printer.onToggle(event.currentTarget.checked)} />
+      <Switch checked={printer.enabled} onChange={event => printer.onToggle(event.currentTarget.checked)} />
     </Row>}
     {printer?.enabled && <Row name="Cadastrar sozinho" help={<>
       O pedido vai direto para Aguardando despacho quando o mapa acha a mesma rua e número do cupom, perto da loja,
       com bairro e celular. Senão, ele espera você conferir.{linked && " Cupons do iFood não entram pela impressora: o pedido já chega direto do iFood."}</>}>
-      <input type="checkbox" role="switch" checked={printer.auto} onChange={event => printer.onAuto(event.currentTarget.checked)} />
+      <Switch checked={printer.auto} onChange={event => printer.onAuto(event.currentTarget.checked)} />
     </Row>}
     {linked && <Row icon="ifood" name="Pedidos do iFood" {...linked} />}
   </div>;

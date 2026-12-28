@@ -7,6 +7,8 @@ export type ProviderCardProps = {
   link: StoreIntegration | null;
   canManage: boolean;
   reload: () => void;
+  /** Opens the card: there is something on it the store must see now. */
+  callAttention: () => void;
 };
 
 /**
@@ -18,6 +20,8 @@ export type ProviderCardProps = {
 export type ProviderDefinition = {
   provider: IntegrationProvider;
   name: string;
+  /** Two letters for its square. */
+  mark: string;
   /** One line: what comes in and what goes back. */
   summary: string;
   available: boolean;

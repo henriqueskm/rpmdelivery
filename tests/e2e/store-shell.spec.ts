@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openService } from "./support/integrations";
 import { adminBackend } from "./support/admin-backend";
 import { openMapStore } from "./support/map-board";
 import { testRestaurant } from "./support/supabase";
@@ -68,7 +69,7 @@ test("Esc volta ao painel; com algo digitado na página, toda saída pergunta an
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await (await openMenu(page)).getByRole("link", { name: "Integrações" }).click();
-  const field = page.getByRole("region", { name: "Saipos" }).getByLabel("Merchant ID");
+  const field = (await openService(page, "Saipos")).getByLabel("Merchant ID");
   await field.fill("e1b2c3d4");
   const ask = page.getByRole("dialog", { name: "Sair sem salvar?" });
   const stay = async () => {

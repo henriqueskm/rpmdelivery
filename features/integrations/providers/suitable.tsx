@@ -15,6 +15,7 @@ const system: OpenDeliverySystem = {
 export const suitable: ProviderDefinition = {
   provider: "SUITABLE",
   name: "Suitable",
+  mark: "Su",
   summary: "Quando a loja pede entregador na Suitable, o pedido entra sozinho, e o andamento da entrega volta para a Suitable.",
   available: false,
   Connect: (props: ProviderCardProps) => <OpenDeliveryConnect {...props} system={system} />,

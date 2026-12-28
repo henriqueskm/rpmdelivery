@@ -1,16 +1,6 @@
-/* "Relatórios": same page frame as "Dados da loja", wider for the tables. */
-.reports-page { max-width: 960px; width: 100%; min-width: 0; }
-.reports-section { margin-top: 16px; }
-.reports-section h2 { margin-top: 0; }
-
-/* Period: three buttons that read as one control; the chosen one is filled. */
-.reports-periods { display: inline-flex; margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; background: white; padding: 3px; gap: 3px; max-width: 100%; }
-.reports-periods button { min-height: 44px; min-width: 84px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent;
-  font: inherit; font-size: 15px; font-weight: 650; color: var(--foreground); cursor: pointer; }
-.reports-periods button[aria-pressed="true"] { background: #1d6640; color: white; }
-.reports-periods button:focus-visible { outline: 2px solid #1d6640; outline-offset: 2px; }
-
-.reports-page .reports-period { margin: 18px 0 8px; font-size: 14px; font-weight: 650; color: var(--muted); }
+/* Relatórios: the frame, the groups and the period buttons are components/settings-list.css. */
+.reports-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 0 14px; }
+.reports-page .reports-period { margin: 0; font-size: 14px; color: var(--muted); }
 .reports-page .reports-empty { margin: 0; padding: 20px; background: white; border: 1px solid var(--line); border-radius: 12px; }
 
 /* Summary: three tiles, the number first. */
@@ -20,13 +10,13 @@
 .reports-tile dd { margin: 0; font-size: 30px; font-weight: 750; letter-spacing: -0.5px; color: var(--foreground); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .reports-tile dd small { font-size: 16px; font-weight: 650; color: var(--muted); }
 .reports-tile .reports-tile-note { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
-.reports-tile-late { border-color: #f0c9a8; background: #fff8f1; }
-.reports-tile-late dd:not(.reports-tile-note) { color: #a13a12; }
+.reports-tile-late { border-color: #f3c6ca; background: #fdecee; }
+.reports-tile-late dd:not(.reports-tile-note) { color: #d0021b; }
 
 /* Tables: they scroll inside their card on a phone, never the page. */
-.reports-table-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.reports-table-wrap { overflow-x: auto; padding: 0 8px; }
 .reports-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-.reports-table th, .reports-table td { padding: 10px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.reports-table th, .reports-table td { padding: 11px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .reports-table thead th { font-size: 12px; font-weight: 650; color: var(--muted); }
 .reports-table th:first-child { text-align: left; white-space: normal; min-width: 120px; }
 .reports-table tbody th { font-weight: 650; color: var(--foreground); }
@@ -34,19 +24,35 @@
 .reports-table small { color: var(--muted); }
 .reports-table em { font-style: normal; color: var(--muted); }
 
+/* On a phone two columns become a line under the name. */
+.reports-narrow { display: none; }
+
 /* Heat map. */
 .reports-map-canvas { height: 380px; border-radius: 10px; overflow: hidden; background: #eef1ec; }
 .reports-page .reports-map-off { margin: 0; padding: 24px; border-radius: 10px; background: #f1f3ed; text-align: center; }
-.reports-page .reports-map-legend { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; }
+.reports-page .reports-more { margin-top: 8px; font-size: 13px; }
+.reports-map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.reports-map-legend p { flex: 1 1 260px; text-align: right; }
 .reports-map-scale { width: 96px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #b9dfc6, #5fae7c, #f2b33d, #d9480f); }
 
 @media (max-width: 640px) {
-  .reports-tiles { grid-template-columns: 1fr; }
-  .reports-tile dd { font-size: 26px; }
-  .reports-periods { display: flex; }
-  .reports-periods button { flex: 1; min-width: 0; }
+  /* The number at the right of its name: three short lines instead of three tall tiles. */
+  .reports-tiles { grid-template-columns: 1fr; gap: 8px; }
+  .reports-tile { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; padding: 10px 14px; }
+  .reports-tile dt { align-self: end; }
+  .reports-tile dd:not(.reports-tile-note) { grid-area: 1 / 2 / 3 / 3; align-self: center; font-size: 24px; }
+  .reports-table .reports-wide { display: none; }
+  .reports-table .reports-narrow { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; }
+  .reports-when .segments { flex: 1 0 100%; }
+  .reports-map-legend p { text-align: left; }
   .reports-map-canvas { height: 300px; }
   .reports-table { font-size: 13px; }
   .reports-table th, .reports-table td { padding: 10px 6px; }
   .reports-table th:first-child { min-width: 96px; }
+}
+@media (max-width: 400px) {
+  .reports-table-wrap { padding: 0 6px; }
+  .reports-table th, .reports-table td { padding-inline: 4px; }
+  .reports-table thead th { white-space: normal; vertical-align: bottom; }
+  .reports-table td small { display: block; }
 }

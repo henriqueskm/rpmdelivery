@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openService } from "./support/integrations";
 import { mockSupabase, testRestaurant, type RpcHandler } from "./support/supabase";
 
 async function signIn(page: Page) {
@@ -34,6 +35,7 @@ test("cardápio web: o dono conecta pelo Cardápio Web e volta com o resultado",
   await signIn(page);
   await page.goto("/integracoes");
   const card = page.getByRole("region", { name: "Cardápio Web" });
+  await openService(page, "Cardápio Web");
   await expect(card.getByText(/conta do proprietário da loja/)).toBeVisible();
   await card.getByRole("button", { name: "Conectar ao Cardápio Web" }).click();
   await expect(page).toHaveURL(/portal\.cardapioweb\.com\/cw-apps/);
@@ -76,7 +78,7 @@ test("cardápio web: conectado, o dono escolhe o entregador de cada motoboy", as
   expect(confirmed).toEqual([{ confirm: "c".repeat(43) }]);
   await expect(page).toHaveURL(/\/integracoes$/);
   await expect(card.getByText("Conta: Pizzaria da Vila (CW)")).toBeVisible();
-  await expect(card.getByText(/Não lance à mão os cupons do Cardápio Web/)).toBeVisible();
+  await expect(card.getByText(/não lance à mão os cupons do Cardápio Web/)).toBeVisible();
   // The drivers are read from Cardápio Web only when asked.
   expect(driversAsked).toBe(0);
   await card.getByRole("button", { name: "Entregadores no Cardápio Web" }).click();
@@ -104,7 +106,7 @@ test("cardápio web: sem acesso ao Cardápio Web, a lista de entregadores diz o 
   }, functions: { "cardapio-web-drivers": () => ({ status: 409, json: { error: "CW_AUTH_LOST" } }) } });
   await signIn(page);
   await page.goto("/integracoes");
-  const card = page.getByRole("region", { name: "Cardápio Web" });
+  const card = await openService(page, "Cardápio Web");
   await card.getByRole("button", { name: "Entregadores no Cardápio Web" }).click();
   await expect(card.getByRole("alert")).toContainText("O Cardápio Web não aceitou mais o acesso. Desligue e conecte de novo.");
   await expect(card.getByRole("button", { name: "Tentar de novo" })).toBeVisible();

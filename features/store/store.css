@@ -1,10 +1,9 @@
-.store-page { max-width: 640px; }
-.store-form fieldset { display: grid; gap: 18px; border: 0; padding: 0; margin: 0; min-width: 0; }
-.store-address { display: grid; gap: 6px; min-width: 0; }
-.store-address-label { font-size: 14px; font-weight: 650; color: var(--ink, #203329); }
-.store-page .store-address-current { margin: 0; color: var(--ink, #203329); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
-.store-page .store-address-warning { margin: 0; color: #8a4b00; font-size: 13px; }
-.store-address .text-button { justify-self: start; }
-/* "Montar as rotas sozinho": a checkbox big enough to tap. */
-.store-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; font-weight: 650; color: var(--ink, #203329); cursor: pointer; }
-.store-check input { width: 22px; height: 22px; margin: 0; accent-color: #1d6640; }
+/* Dados da loja: the lines are components/settings-list.css. */
+.store-address { padding: 8px 0; font-size: 15px; line-height: 1.4; text-align: right; overflow-wrap: anywhere; }
+.store-address + .text-button { flex: none; margin-left: 10px; }
+.store-new-address { padding: 12px 16px; }
+.store-new-address .field { margin-bottom: 4px; }
+.store-new-address .field input { font-size: 16px; }
+.store-new-address .field label { font-size: 15px; font-weight: 400; }
+.store-limits > * + * { border-top: 1px solid #edf0ea; }
+@media (max-width: 560px) { .store-address { flex: 1; padding: 0; text-align: left; } }

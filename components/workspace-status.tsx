@@ -42,13 +42,19 @@ export function WorkspaceStatus({ message, retry, card = false }: {
 function PageSkeleton() {
   return (
     <main className="page-skeleton">
-      <p className="skeleton-status" role="status">Preparando seu espaço…</p>
-      <div aria-hidden="true">
-        <span className="skeleton skeleton-title" />
-        <span className="skeleton skeleton-line" />
-        <span className="skeleton skeleton-card" />
-        <span className="skeleton skeleton-card" />
-      </div>
+      <span className="skeleton skeleton-title" aria-hidden="true" />
+      <CardsSkeleton label="Preparando seu espaço…" />
     </main>
+  );
+}
+
+/** The outline of a page's groups while they load, under the title already in place. */
+export function CardsSkeleton({ label }: { label: string }) {
+  return (
+    <div className="cards-skeleton">
+      <p className="skeleton-status" role="status">{label}</p>
+      <span className="skeleton skeleton-card" aria-hidden="true" />
+      <span className="skeleton skeleton-card" aria-hidden="true" />
+    </div>
   );
 }
