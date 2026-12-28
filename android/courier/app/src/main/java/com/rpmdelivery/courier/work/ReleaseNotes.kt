@@ -11,9 +11,9 @@ import androidx.core.content.edit
  */
 data class ReleaseNotes(val version: String, val items: List<Pair<String, String>>)
 
-val RELEASE_NOTES = ReleaseNotes("1.0.19", listOf(
-    "Visual novo" to "A espera na fila, o menu e as telas do app foram redesenhados, e o modo escuro ficou bem mais nítido.",
-    "Atualize por aqui" to "Quando sair uma versão nova, o app avisa no Início e você atualiza com um toque.",
+val RELEASE_NOTES = ReleaseNotes("1.0.20", listOf(
+    "Mapa da rota" to "Veja no mapa onde fica cada entrega. Toque nele para abrir grande e dar zoom até a rua.",
+    "Ir agora" to "Quando a loja mandar tentar uma entrega de novo, você pode ir nela antes: puxe a aba da rota para cima e toque em \"Ir agora\".",
 ))
 
 /**
