@@ -30,7 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -39,12 +39,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -63,7 +61,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.rpmdelivery.courier.R
 import com.rpmdelivery.courier.ui.components.DialogBars
 import com.rpmdelivery.courier.ui.components.Forward
-import com.rpmdelivery.courier.ui.components.MapLens
+import com.rpmdelivery.courier.ui.components.LivePins
+import com.rpmdelivery.courier.ui.components.LocalLiveStreets
+import com.rpmdelivery.courier.ui.components.MapCamera
 import com.rpmdelivery.courier.ui.components.Primary
 import com.rpmdelivery.courier.ui.components.RoundButton
 import com.rpmdelivery.courier.ui.components.StillMap
@@ -71,13 +71,16 @@ import com.rpmdelivery.courier.ui.components.StopNumber
 import com.rpmdelivery.courier.ui.components.Streets
 import com.rpmdelivery.courier.ui.components.darkMap
 import com.rpmdelivery.courier.ui.components.decodeMap
+import com.rpmdelivery.courier.ui.components.pinAt
 import com.rpmdelivery.courier.ui.components.rememberRouteMap
 import com.rpmdelivery.courier.ui.theme.Amber
 import com.rpmdelivery.courier.ui.theme.CoralFill
 import com.rpmdelivery.courier.ui.theme.Green
 import com.rpmdelivery.courier.ui.theme.GreenFill
 import com.rpmdelivery.courier.work.CourierRoute
-import com.rpmdelivery.courier.work.MapKind
+import com.rpmdelivery.courier.work.LiveMapAccess
+import com.rpmdelivery.courier.work.MapFrame
+import com.rpmdelivery.courier.work.MapPoint
 import com.rpmdelivery.courier.work.MapStatus
 import com.rpmdelivery.courier.work.RouteMaps
 import com.rpmdelivery.courier.work.Stop
@@ -85,12 +88,9 @@ import com.rpmdelivery.courier.work.mapPoints
 import com.rpmdelivery.courier.work.paymentTitle
 import com.rpmdelivery.courier.work.shortAddress
 import com.rpmdelivery.courier.work.stopLabel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** The strip's shape, wide and low, so the stop below it keeps its place on the screen. */
@@ -105,7 +105,7 @@ private const val ROOM_FOR_STRIP = 770
 internal class RouteMapEntry(val shown: Boolean, val compact: Boolean, val open: (Stop?) -> Unit)
 
 /**
- * The still map over the route's card, and the full screen it opens. Without an image (no signal, a server
+ * The still map over the route's card, and the full screen it opens, with the live one. Without an image (no signal, a server
  * without the function, no pins) nothing is drawn and [RouteMapEntry.shown] is false: the route's screen stays
  * as it was. [roomy]: the screen scrolls anyway, so the strip shows on small phones too.
  */
@@ -132,7 +132,7 @@ private fun mapStrip(route: CourierRoute, maps: RouteMaps, onOpen: (Stop?) -> Un
     // Missing, it still measures the space: a later try may bring the image.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = maxWidth.value.roundToInt()
-        val status = rememberRouteMap(maps, route, MapKind.Strip, width, (width / STRIP_SHAPE).roundToInt())
+        val status = rememberRouteMap(maps, route, width, (width / STRIP_SHAPE).roundToInt())
         val map = (status as? MapStatus.Ready)?.map
         val streets = remember(map) { map?.let { found -> decodeMap(found.image)?.let { Streets(found, it) } } }
         val none = status == MapStatus.Missing || (map != null && streets == null)
@@ -189,8 +189,8 @@ internal fun StopsOnMap(route: CourierRoute, onOpen: (Stop) -> Unit) {
 }
 
 /**
- * The route's map in full screen, still too: it only moves under the courier's fingers, to look closer. Below it
- * one card per delivery, side by side: swiping them marks the pin, tapping a pin brings its card. "Navegar" opens the courier's own maps app, as everywhere.
+ * The route's map in full screen, a real one: it moves under the courier's fingers, with every street sharp. It is
+ * there only while this screen is, and never follows the phone or reads the GPS. Below it one card per delivery, side by side: swiping them marks the pin, tapping a pin brings its card. "Navegar" opens the courier's own maps app, as everywhere.
  */
 @Composable
 internal fun RouteMapScreen(route: CourierRoute, maps: RouteMaps, startAt: String?, actions: WorkActions, onClose: () -> Unit) {
@@ -215,8 +215,7 @@ internal fun RouteMapScreen(route: CourierRoute, maps: RouteMaps, startAt: Strin
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.systemBarsPadding().testTag("route-map-full"), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    BigMap(route, maps, picked = pages.getOrNull(pager.targetPage)?.deliveryId,
-                        onCredits = { actions.navigate(MAP_CREDITS) }) { id -> scope.launch { turnTo(id) } }
+                    BigMap(route, maps, picked = pages.getOrNull(pager.targetPage)?.deliveryId) { id -> scope.launch { turnTo(id) } }
                     RoundButton(R.drawable.line_back, "Fechar o mapa", Modifier.padding(12.dp).shadow(4.dp, CircleShape), onClick = onClose)
                 }
                 Box(Modifier.widthIn(max = 480.dp).padding(top = 12.dp, bottom = 16.dp)) {
@@ -232,75 +231,55 @@ internal fun RouteMapScreen(route: CourierRoute, maps: RouteMaps, startAt: Strin
 }
 
 /** The large map: zooming in on a stop brings the sharper image of its streets, once. */
+/** The streets, drawn by the phone, with the pins and the zoom button over them. */
 @Composable
-private fun BigMap(route: CourierRoute, maps: RouteMaps, picked: String?, onCredits: () -> Unit, onPick: (String) -> Unit) {
+private fun BigMap(route: CourierRoute, maps: RouteMaps, picked: String?, onPick: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-        val status = rememberRouteMap(maps, route, MapKind.Full, maxWidth.value.roundToInt(), maxHeight.value.roundToInt())
-        val map = (status as? MapStatus.Ready)?.map
-        val streets = remember(map) { map?.let { found -> decodeMap(found.image)?.let { Streets(found, it) } } }
-        if (map == null || streets == null) {
-            Hint(if (status == null || status == MapStatus.Loading) "Abrindo o mapa…" else "O mapa não abriu agora. As entregas continuam aqui embaixo.")
-            return@BoxWithConstraints
+        val points = remember(route) { route.mapPoints() }
+        val whole = remember(points, maxWidth, maxHeight) { MapFrame.around(points, maxWidth.value, maxHeight.value) }
+        val camera = remember(route.routeId) { MapCamera(whole) }
+        var streets by remember { mutableStateOf<Boolean?>(null) }
+        val access by produceState<LiveMapAccess?>(null, route.routeId) { value = maps.access(route.routeId) { streets = false } }
+        access?.let { ready ->
+            val density = LocalDensity.current.density
+            LocalLiveStreets.current.Draw(ready, darkMap(), camera, onTap = { at -> pinAt(route, camera.frame, at, density, picked)?.let(onPick) },
+                onStreets = { streets = it }, Modifier.fillMaxSize())
         }
-        val motion = rememberMotion()
-        val lens = remember(map) { MapLens(motion) }
-        val scope = rememberCoroutineScope()
-        val dark = darkMap()
-        val pixels = map.scale(maxWidth.value, maxHeight.value) * LocalDensity.current.density
-        /** A stop's place in pixels from the center, with no zoom. */
-        fun place(deliveryId: String?): Offset? = route.mapPoints().find { it.deliveryId == deliveryId && deliveryId != null }
-            ?.let { map.frame.offset(it) }?.let { Offset(it.x, it.y) * pixels }
-        val now by rememberUpdatedState(route)
-        val chosen by rememberUpdatedState(picked)
+        if (streets == true) LivePins(route, camera, picked, Modifier.fillMaxSize(), onPick)
+        else Hint(if (streets == null) "Abrindo o mapa…" else "O mapa não abriu agora. As entregas continuam aqui embaixo.")
 
-        // The stop being looked at: the picked one while it is in sight, or the closest to the middle.
-        var looking by remember(map) { mutableStateOf<String?>(null) }
-        val half = Offset(constraints.maxWidth / 2f, constraints.maxHeight / 2f)
-        LaunchedEffect(lens) {
-            snapshotFlow { lens.zoom to lens.pan }.collectLatest { (zoom, pan) ->
-                if (!lens.near) return@collectLatest
-                // Only when the fingers stop.
-                delay(LOOK_MS)
-                val inSight = now.stops.mapNotNull { stop -> place(stop.deliveryId)?.let { stop.deliveryId to it * zoom + pan } }
-                    .filter { (_, at) -> abs(at.x) < half.x && abs(at.y) < half.y }
-                looking = (inSight.find { it.first == chosen } ?: inSight.minByOrNull { it.second.getDistanceSquared() })?.first ?: looking
-            }
-        }
-        LaunchedEffect(looking, dark) { looking?.let { maps.loadCloseUp(now, it, dark) } }
+        val near by remember(camera, whole) { derivedStateOf { camera.frame.zoom >= whole.zoom + NEAR } }
+        /** Close enough to read the street of a stop. */
+        fun close(deliveryId: String?): MapFrame? = points.find { it.deliveryId == deliveryId && deliveryId != null }
+            ?.let { MapFrame(it.longitude, it.latitude, if (near) camera.frame.zoom else max(CLOSE_ZOOM, whole.zoom + 1)) }
         // Another card while looking up close: the map goes to that delivery.
-        var last by remember(map) { mutableStateOf(picked) }
+        var last by remember(camera) { mutableStateOf(picked) }
         LaunchedEffect(picked) {
-            if (picked != last && lens.near) place(picked)?.let { lens.approach(it) }
+            if (picked != last && near) close(picked)?.let(camera::goTo)
             last = picked
         }
-        val all by maps.status.collectAsState()
-        val near = looking?.let { (all[maps.closeUpName(route.routeId, it, dark)] as? MapStatus.Ready)?.map }
-        val closeUp by produceState<Streets?>(null, near) {
-            value = near?.let { found -> withContext(Dispatchers.Default) { decodeMap(found.image) }?.let { Streets(found, it) } }
+        // Slid away from the route, the way back is the same button.
+        val away by remember(camera, whole) { derivedStateOf { near || camera.frame.offset(MapPoint(null, whole.longitude, whole.latitude))
+            .let { abs(it.x) > maxWidth.value / 3 || abs(it.y) > maxHeight.value / 3 } } }
+        val at = close(picked)
+        if (streets == true && (at != null || away)) {
+            RoundButton(if (away) R.drawable.line_zoom_out else R.drawable.line_zoom_in, if (away) "Ver a rota toda" else "Ver a entrega de perto",
+                Modifier.align(Alignment.TopEnd).padding(12.dp).shadow(4.dp, CircleShape)) { camera.goTo(if (away) whole else at ?: whole) }
         }
-        StillMap(streets, route, Modifier.fillMaxSize(), lens, closeUp, picked, onPick)
-        val at = place(picked)
-        if (at != null || lens.near) {
-            RoundButton(if (lens.near) R.drawable.line_zoom_out else R.drawable.line_zoom_in,
-                if (lens.near) "Ver a rota toda" else "Ver a entrega de perto",
-                Modifier.align(Alignment.TopEnd).padding(12.dp).shadow(4.dp, CircleShape)) {
-                scope.launch { if (lens.near) lens.whole() else at?.let { lens.approach(it) } }
-            }
-        }
-        MapCredits(onCredits)
     }
 }
+/** This many zoom levels past the whole route, it is one place being looked at. */
+private const val NEAR = 0.7
+private const val CLOSE_ZOOM = 16.9
 
-/** Mapbox's logo and credits, over every map and whole, as its terms ask: they stay put while the map is zoomed. */
+/** Mapbox's logo and credits, whole over the image, as its terms ask. Over the large map, Mapbox draws its own. */
 @Composable
-private fun BoxScope.MapCredits(onOpen: (() -> Unit)? = null) {
+private fun BoxScope.MapCredits() {
     Image(painterResource(R.drawable.mapbox_logo), contentDescription = "Mapbox", modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
-    Text("© Mapbox © OpenStreetMap", fontSize = if (onOpen != null) 11.sp else 9.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.align(Alignment.BottomEnd).then(if (onOpen != null) Modifier.clickable(onClickLabel = "Ver os créditos do mapa") { onOpen() } else Modifier)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)).padding(start = 6.dp, end = if (onOpen != null) 6.dp else 12.dp, top = 3.dp, bottom = 3.dp))
+    Text("© Mapbox © OpenStreetMap", fontSize = 9.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.align(Alignment.BottomEnd)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)).padding(start = 6.dp, end = 12.dp, top = 3.dp, bottom = 3.dp))
 }
-private const val LOOK_MS = 300L
-private const val MAP_CREDITS = "https://www.mapbox.com/about/maps/"
 
 @Composable
 private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
