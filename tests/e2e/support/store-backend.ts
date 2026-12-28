@@ -99,6 +99,13 @@ export function storeBackend() {
   const ok = (json: unknown = {}): RpcReply => ({ json });
   const find = <T extends { [k: string]: unknown }>(items: T[], key: keyof T, value: unknown) => items.find(item => item[key] === value);
 
+  /** On a route that is not over: with the courier, on the street or on the way back. */
+  const carried = (deliveryId: string) => board.routes.some(route => route.deliveryIds.includes(deliveryId)
+    && ["ON_ROUTE", "RETURNING"].includes(route.status));
+  /** The order is in the store's hands: waiting, or brought back with its route over. */
+  const atStore = (order: { deliveryId: string; deliveryStatus: string }) => order.deliveryStatus === "WAITING"
+    || (order.deliveryStatus === "RETURN_TO_STORE" && !carried(order.deliveryId));
+
   const commands: Record<string, (body: Record<string, unknown>) => RpcReply> = {
     review_shift(body) {
       const shift = find(board.couriers, "shiftId", body.p_shift_id)!;
@@ -257,14 +264,14 @@ export function storeBackend() {
     },
     cancel_order(body) {
       const target = find(board.orders, "orderId", body.p_order_id);
-      if (!target || target.deliveryStatus !== "WAITING") return { status: 400, json: { code: "P0001", message: "RPM_ORDER_NOT_CANCELLABLE" } };
+      if (!target || !atStore(target)) return { status: 400, json: { code: "P0001", message: "RPM_ORDER_NOT_CANCELLABLE" } };
       target.deliveryStatus = "CANCELLED"; target.orderStatus = "CANCELLED";
       return ok("CANCELLED");
     },
     update_order(body) {
       const target = find(board.orders, "orderId", body.p_order_id);
       if (!target) return { status: 400, json: { code: "P0002", message: "RPM_ORDER_NOT_FOUND" } };
-      if (target.deliveryStatus !== "WAITING") return { status: 400, json: { code: "55000", message: "RPM_ORDER_NOT_EDITABLE" } };
+      if (!atStore(target)) return { status: 400, json: { code: "55000", message: "RPM_ORDER_NOT_EDITABLE" } };
       Object.assign(target, { customer: body.p_customer_name, phone: body.p_customer_phone, address: body.p_delivery_address,
         neighborhood: body.p_neighborhood ?? null, complement: body.p_complement ?? null, notes: body.p_notes ?? null,
         reference: body.p_reference ?? target.reference, promisedMinutes: body.p_promised_minutes });
@@ -273,8 +280,7 @@ export function storeBackend() {
     },
     requeue_delivery(body) {
       const target = find(board.orders, "deliveryId", body.p_delivery_id)!;
-      const moving = board.routes.some(route => route.deliveryIds.includes(target.deliveryId) && ["ON_ROUTE", "RETURNING"].includes(route.status));
-      if (moving) return { status: 400, json: { code: "P0001", message: "RPM_DELIVERY_IN_TRANSIT" } };
+      if (carried(target.deliveryId)) return { status: 400, json: { code: "P0001", message: "RPM_DELIVERY_IN_TRANSIT" } };
       target.deliveryStatus = "WAITING"; target.orderStatus = "OPEN";
       return ok({ deliveryId: target.deliveryId });
     },

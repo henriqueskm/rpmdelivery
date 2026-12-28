@@ -1110,6 +1110,46 @@ test("editar pedido aguardando despacho: formulário preenchido, salva e mantém
   expect(errors).toEqual([]);
 });
 
+test("pedido que voltou: edita e cancela na própria caixa, sem devolver à fila antes", async ({ page }) => {
+  const errors = watchErrors(page);
+  const backend = storeBackend();
+  // Two brought back on a route already closed, one still with the courier.
+  for (const [reference, customer] of [["1045", "Otávio Lima"], ["1046", "Nina Prado"]])
+    backend.board.orders.push({ ...backend.board.orders[0], deliveryId: `d-${reference}`, orderId: `o-${reference}`, reference,
+      customer, deliveryStatus: "RETURN_TO_STORE", orderStatus: "DELIVERING", failedAttempts: 1 });
+  backend.board.orders.find(item => item.deliveryId === "d-1050")!.deliveryStatus = "RETURN_TO_STORE";
+  backend.board.issues[0].decision = "RETURN";
+  await mockSupabase(page, { existing: true, rpc: backend.handlers });
+  await openPanel(page);
+  await showArea(page, /^Pedidos/);
+  const returned = page.getByRole("region", { name: /Voltaram para a loja/ });
+  await expect(returned).toContainText("Volta com o motoboy");
+  await expect(returned.getByRole("button", { name: /1050/ })).toHaveCount(0);
+
+  await returned.getByRole("button", { name: "Editar pedido 1046" }).click();
+  const form = page.getByRole("dialog", { name: "Editar pedido #1046" });
+  await expect(form).toContainText("Continua em Voltaram para a loja.");
+  await form.getByRole("radio", { name: "Já pago" }).check();
+  await form.getByLabel("Observações").fill("Tocar no 32");
+  await form.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(form).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "Pedido #1046 atualizado. Para sair de novo, devolva à fila." })).toBeVisible();
+  await expect(returned).toContainText("#1046");
+  expect(backend.commandCalls().find(call => call.fn === "update_order")!.body).toMatchObject({
+    p_restaurant_id: testRestaurant.id, p_order_id: "o-1046", p_notes: "Tocar no 32", p_keep_location: true });
+
+  await returned.getByRole("button", { name: "Cancelar pedido 1045" }).click();
+  const confirm = page.getByRole("dialog", { name: "Cancelar o pedido #1045?" });
+  await expect(confirm).toContainText("Otávio Lima sai dos pedidos que voltaram para a loja.");
+  await confirm.getByRole("button", { name: "Cancelar pedido" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Pedido #1045 cancelado." })).toBeVisible();
+  await expect(returned).not.toContainText("#1045");
+  expect(backend.commandCalls().find(call => call.fn === "cancel_order")!.body).toEqual({
+    p_restaurant_id: testRestaurant.id, p_order_id: "o-1045" });
+  expect(backend.commandCalls().some(call => call.fn === "requeue_delivery")).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test("impressora deste computador: pedido impresso vira pedido do painel depois de conferido", async ({ page }) => {
   const errors = watchErrors(page);
   const backend = storeBackend();

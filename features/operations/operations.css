@@ -1237,6 +1237,10 @@
 
 /* Orders brought back by the courier, waiting for the store's choice. */
 .ops-returned {
+  /* Many brought back: the box scrolls and the list above keeps its place. */
+  max-height: 40%;
+  overflow-y: auto;
+  scrollbar-width: thin;
   margin: 0 14px 12px;
   padding: 12px 14px;
   border: 1px solid #efc6b5;
@@ -1261,11 +1265,19 @@
 .ops-returned-row small {
   color: var(--muted);
 }
+.ops-returned-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .operations .ops-returned-row button {
   min-height: 44px;
   padding: 6px 12px;
   font-size: 12px;
 }
+.operations .ops-returned-row .is-danger { color: #a33826; }
+/* The three actions on one line down to 320 px. */
+@media (max-width: 360px) { .operations .ops-returned-row button { padding-inline: 8px; } }
 
 /* Confirmation before canceling a route or an order. */
 .ops-confirm {

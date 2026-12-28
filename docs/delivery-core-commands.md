@@ -44,7 +44,7 @@ Coordenadas são **opcionais**: em cidade pequena a geocodificação pode falhar
 | RPC | Quem | Regra |
 | --- | --- | --- |
 | `create_order(...)` | membro ativo (inclui OPERATOR) | Cria `orders` (OPEN) + `deliveries` (WAITING) na mesma transação. Idempotente por `p_request_id`. Telefone `+55` + DDD + 8/9 dígitos. `ordered_at` entre 24 h atrás e agora; padrão = agora. Promessa padrão = do restaurante. |
-| `cancel_order(restaurant, order)` | membro ativo | Só enquanto a entrega está WAITING (fora de rota). Cancelamento em rota é da fatia 3. Repetir é sucesso. |
+| `cancel_order(restaurant, order)` | membro ativo | Com a entrega WAITING (fora de rota) ou RETURN_TO_STORE depois que o motoboy chegou. Cancelamento em rota é da fatia 3. Repetir é sucesso. |
 | `request_shift(restaurant)` | motoboy | Exige cadastro completo e vínculo ACTIVE. Cria turno PENDING. Já existe turno aberto na mesma loja → devolve o existente; em outra loja → `RPM_SHIFT_OPEN_ELSEWHERE`. |
 | `review_shift(restaurant, shift, approve)` | membro ativo (inclui OPERATOR) | PENDING → AVAILABLE (`started_at = available_since = agora`) ou REJECTED. Revalida vínculo ACTIVE na aprovação. |
 | `end_shift(shift)` | o próprio motoboy ou membro ativo da loja | PENDING ou AVAILABLE → ENDED, sem rota ativa no turno. ON_ROUTE/RETURNING → `RPM_SHIFT_BUSY`. |
@@ -114,7 +114,7 @@ Segue as regras do protótipo de ocorrências (`docs/delivery-occurrences-protot
 | --- | --- |
 | `decide_delivery_failure(restaurant, delivery, decision)` | RETRY (volta para a fila de nova tentativa, depois das primeiras tentativas restantes), RETURN ou CANCEL. Repetir a mesma decisão é sucesso; ocorrência já fechada por outra decisão, pelo prazo ou pelo fim da rota → `RPM_ISSUE_CLOSED` (motivo no `detail`). |
 | `cancel_delivery_on_route(restaurant, delivery)` | Entrega ON_ROUTE, NEXT ou ATTEMPT_FAILED de rota em andamento. Fecha a ocorrência aberta com CANCEL. Repetir é sucesso. |
-| `requeue_delivery(restaurant, delivery)` | RETURN_TO_STORE → WAITING (pedido volta a OPEN) só depois que o motoboy chegou (`RPM_DELIVERY_IN_TRANSIT` antes). Nunca é automático: a loja decide se despacha de novo ou cancela com `cancel_order`. |
+| `requeue_delivery(restaurant, delivery)` | RETURN_TO_STORE → WAITING (pedido volta a OPEN) só depois que o motoboy chegou (`RPM_DELIVERY_IN_TRANSIT` antes). Nunca é automático: a loja decide se despacha de novo, corrige com `update_order` ou cancela com `cancel_order`. |
 
 ### Progressão automática
 
@@ -325,9 +325,9 @@ Marcar como pago, adiantamentos, taxa por distância ou por bairro, e gorjetas.
 
 Comandos que já existiam no banco (fatias 1 a 3) e agora têm botão no `/dashboard`. Sem migration.
 
-- **Cancelar pedido** (`cancel_order`): botão "Cancelar" em cada pedido aguardando despacho. Pede confirmação. Pedido que já saiu da fila: "Esse pedido já saiu da fila de despacho".
+- **Cancelar pedido** (`cancel_order`): botão "Cancelar" em cada pedido aguardando despacho. Pede confirmação. Pedido que já saiu da fila: "Esse pedido está com um motoboy ou já foi encerrado".
 - **Cancelar rota em preparação** (`cancel_route`): "Cancelar rota" no cartão da rota, com confirmação. Os pedidos voltam a aguardar e o motoboy volta para a fila; uma retirada liberada é desfeita. Com o despacho automático ligado, o quadro traz esses pedidos, e os que a loja tirou de uma rota não iniciada, em `autoDispatchHeld`: o painel não monta rota com eles sozinho (nem os encaixa em outra) e mostra "fora do automático" com o botão "Devolver ao automático". "Sugerir rotas" e a montagem à mão continuam valendo para eles.
-- **Devolver à fila** (`requeue_delivery`): a seção "Voltaram para a loja", abaixo dos pedidos, lista os pedidos que o motoboy trouxe de volta. Com a rota encerrada, "Devolver à fila" põe o pedido de novo em despacho; com o motoboy ainda na rua, aparece "Volta com o motoboy". Para desistir de um pedido devolvido, devolva à fila e cancele.
+- **Devolver à fila** (`requeue_delivery`): a seção "Voltaram para a loja", abaixo dos pedidos, lista os pedidos que o motoboy trouxe de volta. Com a rota encerrada, "Devolver à fila" põe o pedido de novo em despacho; com o motoboy ainda na rua, aparece "Volta com o motoboy". "Editar" e "Cancelar" ficam ao lado: o pedido editado continua ali até a loja devolver à fila (migration 20270109120000).
 - O rótulo "— simulação" saiu do cancelamento de entrega em rota no painel real.
 
 ## Endereço do pedido com localização
