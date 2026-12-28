@@ -73,7 +73,16 @@ class UpdateNoticeTest {
         compose.runOnIdle { assertEquals(listOf("download", "install", "install", "download", "browser"), tapped) }
     }
 
-    @Test fun androidsInstallerGetsOnlyTheDownloadedFile() {
+    @Test fun aFileThatIsNotTheAppIsRefused() {
+        assertFalse(Installer.isUpdate(app, File(app.cacheDir, "cut.apk").apply { writeText("not an apk") }))
+        assertFalse(Installer.isUpdate(app, File(app.cacheDir, "missing.apk")))
+    }
+
+    /**
+     * One test for both: FileProvider keeps the first cache folder it saw for the whole process, and
+     * Robolectric gives each test a new one.
+     */
+    @Test fun androidsInstallerGetsOnlyTheDownloadAndTheCourierInShiftIsCalledBackOnce() {
         val apk = File(app.cacheDir, "update/RpmDelivery-Motoboy-1.0.20.apk").apply { parentFile?.mkdirs(); writeText("apk") }
         assertTrue(Installer.open(app, apk, inShift = false))
         val sent = shadowOf(app).nextStartedActivity
@@ -82,20 +91,10 @@ class UpdateNoticeTest {
         assertEquals("${app.packageName}.update", sent.data?.authority)
         assertTrue(sent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
         assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Installer.permissionPage(app).action)
-    }
 
-    @Test fun aFileThatIsNotTheAppIsRefused() {
-        assertFalse(Installer.isUpdate(app, File(app.cacheDir, "cut.apk").apply { writeText("not an apk") }))
-        assertFalse(Installer.isUpdate(app, File(app.cacheDir, "missing.apk")))
-    }
-
-    @Test fun afterUpdatingInAShiftTheCourierIsCalledBackOnce() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val replaced = Intent(Intent.ACTION_MY_PACKAGE_REPLACED)
-        val apk = File(app.cacheDir, "update/x.apk").apply { parentFile?.mkdirs(); writeText("apk") }
-
-        Installer.open(app, apk, inShift = false)
         UpdatedReceiver().onReceive(app, replaced)
         assertNull("off duty there is nothing to come back to", shadowOf(manager).getNotification(ShiftNotifications.UPDATED_ID))
 
