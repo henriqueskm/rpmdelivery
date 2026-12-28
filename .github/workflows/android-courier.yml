@@ -41,8 +41,6 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: TEMPORARY measure of the map
         run: |
-          bash ./gradlew --no-daemon :app:compileDebugKotlin --write-locks || true
-          for A in $(find ~/.gradle -name 'classes.jar' -path '*transformed*'); do for C in com.mapbox.common.TelemetryUtils com.mapbox.common.MapboxOptions com.mapbox.maps.extension.compose.MapState; do javap -cp $A $C 2>/dev/null | sed 's/^/@@J /'; done; done
           bash ./gradlew --no-daemon :app:assembleRelease
           A=$(ls app/build/outputs/apk/release/*.apk); echo "@@SIZE $(stat -c %s $A)"
           unzip -v $A | awk '/ lib\// {split($8,p,"/"); u[p[2]]+=$1; c[p[2]]+=$3} END {for (k in u) print "@@ABI",k,u[k],c[k]}'

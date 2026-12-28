@@ -13,6 +13,7 @@ data class ReleaseNotes(val version: String, val items: List<Pair<String, String
 
 val RELEASE_NOTES = ReleaseNotes("1.0.22", listOf(
     "Mapa de verdade" to "Toque no mapa da rota: agora você arrasta, dá zoom e vê todas as ruas e nomes nítidos, em qualquer lugar. Ele só fica ligado enquanto está aberto.",
+    "Prazo e pagamento" to "Ficaram mais fáceis de ler na tela da entrega.",
 ))
 
 /**

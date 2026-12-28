@@ -1,11 +1,15 @@
 package com.rpmdelivery.courier.ui.components
 
+import android.annotation.SuppressLint
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.startup.AppInitializer
 import com.mapbox.common.MapboxOptions
 import com.mapbox.common.TelemetryUtils
 import com.mapbox.geojson.Point
@@ -18,6 +22,7 @@ import com.mapbox.maps.extension.compose.MapboxMap
 import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
 import com.mapbox.maps.extension.compose.rememberMapState
 import com.mapbox.maps.extension.compose.style.MapStyle
+import com.mapbox.maps.loader.MapboxMapsInitializer
 import com.mapbox.maps.plugin.animation.MapAnimationOptions
 import com.mapbox.maps.plugin.gestures.generated.GesturesSettings
 import com.rpmdelivery.courier.ui.screens.rememberMotion
@@ -32,14 +37,12 @@ import com.rpmdelivery.courier.work.MapPoint
 internal object MapboxStreets : LiveStreets {
     @Composable
     override fun Draw(access: LiveMapAccess, dark: Boolean, camera: MapCamera, onTap: (MapPoint) -> Unit, onStreets: (Boolean) -> Unit, modifier: Modifier) {
-        // Before the first map: without a token Mapbox stops the app. Nor does it collect how the app is used, or where.
-        remember(access) {
-            MapboxOptions.accessToken = access.token
-            TelemetryUtils.setEventsCollectionState(false, null)
-            access
-        }
-        val tapped by rememberUpdatedState(onTap)
         val streets by rememberUpdatedState(onStreets)
+        val context = LocalContext.current.applicationContext
+        // Before the first map: without a token Mapbox stops the app.
+        val ready = remember(access) { runCatching { wake(context, access.token) }.isSuccess }
+        if (!ready) return LaunchedEffect(access) { streets(false) }
+        val tapped by rememberUpdatedState(onTap)
         val motion = rememberMotion()
         val viewport = rememberMapViewportState { setCameraOptions(camera.frame.options()) }
         val map = rememberMapState {
@@ -66,6 +69,17 @@ internal object MapboxStreets : LiveStreets {
                 else viewport.setCameraOptions(to.options())
             }
         }
+    }
+
+    /**
+     * Mapbox would start with the app, every time; the manifest takes that away, so it starts here, with the first
+     * large map. It sends its maker nothing about how the app is used, nor where the phone is.
+     */
+    @SuppressLint("RestrictedApi") // The Compose map gives no other way to turn its telemetry off.
+    private fun wake(context: Context, token: String) {
+        AppInitializer.getInstance(context).initializeComponent(MapboxMapsInitializer::class.java)
+        MapboxOptions.accessToken = token
+        TelemetryUtils.setEventsCollectionState(false, null)
     }
 
     private fun MapFrame.options(): CameraOptions =

@@ -57,9 +57,13 @@ android {
             // validated on a phone before turning it on.
             isMinifyEnabled = false
             signingConfigs.findByName("release")?.let { signingConfig = it }
+            // Phones are ARM; x86 is only for emulators, which use the debug build. The map's libraries are large.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
     buildFeatures { compose = true; buildConfig = true }
+    // Compressed libraries: the couriers download the APK itself, over their own data.
+    packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -130,6 +134,7 @@ dependencies {
     val mapbox = "11.37.1"
     implementation("com.mapbox.maps:android-ndk27:$mapbox")
     implementation("com.mapbox.extension:maps-compose-ndk27:$mapbox")
+    implementation("androidx.startup:startup-runtime:1.2.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 
