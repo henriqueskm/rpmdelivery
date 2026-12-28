@@ -1,15 +1,6 @@
 package com.rpmdelivery.courier.ui.screens
 
 import android.Manifest
-import android.graphics.BitmapFactory
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.compose.foundation.Image
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import com.rpmdelivery.courier.ui.components.ProfilePhoto
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
@@ -33,8 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -56,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ColumnScope
-import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,28 +57,20 @@ import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetScaffoldState
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.testTag
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import kotlinx.coroutines.launch
 import androidx.compose.material3.IconButton
 import com.rpmdelivery.courier.auth.CourierRegistration
-import com.rpmdelivery.courier.registration.BrazilianPhone
 import com.rpmdelivery.courier.work.Section
 import com.rpmdelivery.courier.work.GpsPoint
 import com.rpmdelivery.courier.work.NotesSeen
-import com.rpmdelivery.courier.work.RELEASE_NOTES
 import com.rpmdelivery.courier.BuildConfig
-import com.rpmdelivery.courier.ui.theme.Ink
 import com.rpmdelivery.courier.work.Today
-import com.rpmdelivery.courier.work.historyDate
 import com.rpmdelivery.courier.work.reais
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.rpmdelivery.courier.shift.ShiftService
-import com.rpmdelivery.courier.shift.PickupWake
 import com.rpmdelivery.courier.shift.RouteBubble
 import com.rpmdelivery.courier.shift.CurrentPosition
 import com.rpmdelivery.courier.work.WorkCopy
@@ -147,7 +127,14 @@ import com.rpmdelivery.courier.ui.components.StationaryNotice
 import com.rpmdelivery.courier.ui.components.SwipeToConfirm
 import com.rpmdelivery.courier.ui.components.OrderItemsDialog
 import com.rpmdelivery.courier.ui.components.DeliveryCodeDialog
+import com.rpmdelivery.courier.ui.components.BigValue
+import com.rpmdelivery.courier.ui.components.Opening
+import com.rpmdelivery.courier.ui.components.Secondary
+import com.rpmdelivery.courier.ui.components.tabular
 import com.rpmdelivery.courier.ui.theme.Amber
+import com.rpmdelivery.courier.ui.theme.Stage
+import com.rpmdelivery.courier.ui.theme.filledButton
+import androidx.compose.foundation.layout.wrapContentWidth
 import com.rpmdelivery.courier.ui.theme.Coral
 import com.rpmdelivery.courier.ui.theme.GreenFill
 import com.rpmdelivery.courier.ui.theme.PillColor
@@ -170,15 +157,9 @@ import com.rpmdelivery.courier.work.Countdown
 import com.rpmdelivery.courier.work.countdown
 import com.rpmdelivery.courier.work.DeadlineTone
 import androidx.compose.runtime.produceState
-import kotlinx.coroutines.delay
 import java.time.Instant
-import com.rpmdelivery.courier.work.InviteCard
 import com.rpmdelivery.courier.work.InviteLink
-import com.rpmdelivery.courier.work.InvitePhase
 import com.rpmdelivery.courier.ui.components.InviteScanner
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.rpmdelivery.courier.work.stopLabel
 import com.rpmdelivery.courier.work.RouteKit
 import com.rpmdelivery.courier.work.StopPayment
@@ -198,12 +179,11 @@ import com.rpmdelivery.courier.ui.components.LocationAlert
 import com.rpmdelivery.courier.ui.components.LocationOffCard
 import com.rpmdelivery.courier.ui.components.rememberLocationProblem
 import com.rpmdelivery.courier.work.LOCATION_REMINDER_MS
-import com.rpmdelivery.courier.work.LocationCopy
 import com.rpmdelivery.courier.work.LocationProblem
 
 /** The signed-in courier's day: ask for a shift, wait in line, run the route, come back. */
 @Composable
-fun WorkScreen(work: WorkController, registration: CourierRegistration = CourierRegistration(), onTutorial: () -> Unit = {}) {
+fun WorkScreen(work: WorkController, registration: CourierRegistration, alerts: List<AlertCheck>, onTutorial: () -> Unit) {
     val state by work.state.collectAsState()
     DisposableEffect(work) {
         work.setShown(true)
@@ -286,6 +266,8 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
         arriveForShift = { work.arriveForShift { CurrentPosition.fresh(context) } },
         retry = work::refresh,
         openHistory = work::openHistory,
+        alertOff = alerts.off().firstOrNull(),
+        openAlerts = { work.show(Section.Alerts) },
         navigate = { query -> open(Intent(Intent.ACTION_VIEW, query.toUri()), "Nenhum aplicativo de mapas encontrado neste aparelho.") },
         position = { CurrentPosition.read(context) },
         dial = { phone -> open(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri()), "Nenhum aplicativo de telefone encontrado neste aparelho.") },
@@ -339,26 +321,24 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration = Courier
     val route = state.home?.route
     val home = { work.show(Section.Home) }
     when (state.section) {
-        Section.Earnings -> Scrolling { HistoryContent(state, onBack = home, onRetry = work::loadHistory) }
-        Section.Stores -> Scrolling { StoresDirectory(state, actions, onBack = home) }
-        Section.Profile -> Scrolling {
-            ProfileContent(registration, state, onDelete = work::deleteAccount, onBack = home,
-                onPhoto = work::savePhoto, onRemovePhoto = work::removePhoto)
-        }
-        Section.Alerts -> Scrolling { AlertsContent(onBack = home) }
-        Section.Help -> Scrolling { HelpContent(onBack = home, onTutorial = onTutorial) }
-        Section.Feedback -> Scrolling {
-            FeedbackContent(state.feedback, onSend = { kind, text -> work.sendFeedback(kind, text, deviceContext()) },
-                onAnother = work::newFeedback, onBack = home)
-        }
+        Section.Earnings -> HistoryContent(state, onBack = home, onRetry = work::loadHistory)
+        Section.Stores -> StoresDirectory(state, actions, onBack = home)
+        Section.Profile -> ProfileContent(registration, state, onDelete = work::deleteAccount, onBack = home,
+            onPhoto = work::savePhoto, onRemovePhoto = work::removePhoto)
+        Section.Alerts -> AlertsContent(alerts, onBack = home)
+        Section.Help -> HelpContent(onBack = home, onTutorial = onTutorial, onReport = { work.show(Section.Feedback) })
+        Section.Feedback -> FeedbackContent(state.feedback, onSend = { kind, text -> work.sendFeedback(kind, text, deviceContext()) },
+            onAnother = work::newFeedback, onBack = home)
         Section.Home -> HomeContent(state, route, actions)
     }
 }
 
-/** Início as the courier's moment asks: the line or the stores, or the route on the street. Also drawn small in the tutorial. */
+/** Início as the courier's moment asks: the stores, the line, or the route on the street. Also drawn small in the tutorial. */
 @Composable
 internal fun HomeContent(state: WorkState, route: CourierRoute?, actions: WorkActions) {
+    val shift = state.home?.shift
     when {
+        shift != null && state.inLine -> QueueContent(state, shift, actions)
         // On the street the screen stays put; the route's stops slide up from the bottom.
         route != null && (route.status == "ON_ROUTE" || route.status == "RETURNING") -> RouteSheetScreen(state, route, actions)
         else -> Scrolling { WorkContent(state, actions) }
@@ -367,7 +347,7 @@ internal fun HomeContent(state: WorkState, route: CourierRoute?, actions: WorkAc
 
 @Composable
 private fun Scrolling(content: @Composable () -> Unit) {
-    Column(Modifier.widthIn(max = 480.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) { content() }
+    Column(Modifier.widthIn(max = 480.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) { content() }
 }
 
 /**
@@ -375,7 +355,7 @@ private fun Scrolling(content: @Composable () -> Unit) {
  * [refusalBelow]: on a route the refusal shows under the swipe instead (see [Refusal]).
  */
 @Composable
-private fun Feedback(state: WorkState, refusalBelow: Boolean = false) {
+internal fun Feedback(state: WorkState, refusalBelow: Boolean = false) {
     if (state.offline) Banner("Sem conexão. Mostrando os últimos dados; o aplicativo tenta de novo sozinho.", SoftCoral)
     if (state.pendingDeliveries > 0) Banner(pendingText(state.pendingDeliveries), SoftAmber)
     state.notice?.let { Banner(it, SoftGreen, Green) }
@@ -478,8 +458,10 @@ fun WorkHeader(work: WorkController, onMenu: () -> Unit, todayOpen: Boolean = fa
 /** The top line as [state] says: also drawn small, with sample data, in the tutorial. */
 @Composable
 internal fun WorkTopLine(state: WorkState, onMenu: () -> Unit, todayOpen: Boolean, onToday: () -> Unit, onConversations: () -> Unit) {
-    Row(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically) {
+    // In line, the street begins under it: the same color, up to the status bar (see WorkShell).
+    val background = if (state.inLine) Stage.sky else MaterialTheme.colorScheme.background
+    Row(Modifier.fillMaxWidth().background(background).wrapContentWidth().widthIn(max = 480.dp).fillMaxWidth()
+        .padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) {
             Icon(painterResource(R.drawable.menu), contentDescription = "Abrir menu", tint = MaterialTheme.colorScheme.onSurface)
         }
@@ -543,8 +525,8 @@ private const val EARNINGS_COUNT_MS = 900
 private const val EARNINGS_GAIN_MS = 1_400L
 
 /**
- * The day's summary, dropped from the pill on the top line over about 40% of the screen: the
- * deliveries, the encosta and what they add up to, and the way into the full history. A tap on the
+ * The day's summary, dropped from the pill on the top line: what the day adds up to, its deliveries and
+ * encosta, and the way into Ganhos. A tap on the
  * dimmed rest of the screen, the pill again or back closes it.
  */
 @Composable
@@ -557,7 +539,6 @@ fun TodaySheet(work: WorkController, open: Boolean, onClose: () -> Unit) {
     val shown = open && available
     BackHandler(enabled = shown, onBack = onClose)
     val motion = rememberMotion()
-    val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.4f).toDp() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         AnimatedVisibility(shown, enter = if (motion) fadeIn() else EnterTransition.None,
             exit = if (motion) fadeOut() else ExitTransition.None) {
@@ -567,26 +548,18 @@ fun TodaySheet(work: WorkController, open: Boolean, onClose: () -> Unit) {
         AnimatedVisibility(shown,
             enter = if (motion) expandVertically(expandFrom = Alignment.Top) + fadeIn() else EnterTransition.None,
             exit = if (motion) shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut() else ExitTransition.None) {
-            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp,
-                shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
-                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(max = maxHeight)) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Resumo de hoje", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.semantics { heading() })
+            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp, shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).widthIn(max = 456.dp).fillMaxWidth()) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (today != null) {
-                        Surface(color = SoftGreen, contentColor = Green, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp).semantics(mergeDescendants = true) { }) {
-                                Text("A receber hoje", style = MaterialTheme.typography.bodyMedium)
-                                Text(reais(today.totalCents), fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                        Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
+                            Text("A receber hoje", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            BigValue(reais(today.totalCents))
                         }
-                        DayLine("Entregas hoje", "${today.deliveries}")
+                        DayLine(entregasTotal(today.deliveries), reais(today.deliveryFeesCents))
                         DayLine("Encosta", reais(today.shiftFeeCents))
-                        DayLine("Entregas", reais(today.deliveryFeesCents))
                     }
-                    OutlinedButton(onClick = { onClose(); work.openHistory() }, shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Ver histórico completo") }
+                    Secondary("Ver todos os ganhos", false) { onClose(); work.openHistory() }
                 }
             }
         }
@@ -639,6 +612,9 @@ class WorkActions(
     val arriveForShift: () -> Unit = {},
     val retry: () -> Unit,
     val openHistory: () -> Unit = {},
+    /** The first thing off among what makes the phone ring in a pocket; null when it will ring. */
+    val alertOff: AlertCheck? = null,
+    val openAlerts: () -> Unit = {},
     /** Opens a geo: URI in the installed maps app. */
     val navigate: (String) -> Unit,
     /** The phone's latest GPS reading, if recent: the start of "Ver a rota inteira no Google Maps". */
@@ -705,22 +681,25 @@ fun stopSearch(address: String, neighborhood: String?): String {
     else "${address.substring(0, comma).trim()}, $bairro, ${address.substring(comma + 1).trim()}"
 }
 
+/** Início off the street and out of the line: the stores, a shift asked for or on its way, or the route being prepared. */
 @Composable
-fun WorkContent(state: WorkState, actions: WorkActions) {
+internal fun WorkContent(state: WorkState, actions: WorkActions) {
     val home = state.home
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Feedback(state, refusalBelow = home?.route != null)
         state.invite?.let { InviteContent(it, state.busy, actions.invite) }
         when {
             home == null && state.loading -> Text("Carregando suas lojas e seu turno…")
-            home == null -> OutlinedButton(onClick = actions.retry, enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(14.dp)) { Text("Tentar novamente") }
-            home.route != null -> RouteContent(home.route, home.shift, state.busy, actions, refusal = state.message)
-            home.shift != null -> {
-                ShiftContent(home.shift, state.busy, actions, home.stores.find { it.restaurantId == home.shift.restaurantId })
-                // Waiting in line: make sure the alerts will reach the pocket, and show the day so far.
-                ReadyChecks()
-                home.today?.let { YourDay(it, home.shift, actions.openHistory) }
+            home == null -> Secondary("Tentar novamente", state.busy, onClick = actions.retry)
+            home.route != null -> {
+                RouteContent(home.route, home.shift, state.busy, actions, refusal = state.message)
+                StationaryNotice()
+            }
+            home.shift != null -> when {
+                home.shift.status == "AVAILABLE" -> ComingToTheStore(home.shift, state.busy, actions,
+                    home.stores.find { it.restaurantId == home.shift.restaurantId })
+                home.shift.status == "PENDING" -> PendingShift(home.shift, state.busy, actions)
+                else -> Opening("Atualizando seu turno…", home.shift.restaurantName)
             }
             // With an invite open, its card is the one action: no second reader or code field below it.
             state.invite != null -> if (home.stores.isNotEmpty()) StoresContent(home.stores, state.busy, actions, inviting = true)
@@ -732,55 +711,8 @@ fun WorkContent(state: WorkState, actions: WorkActions) {
                 StoresContent(home.stores, state.busy, actions)
             }
         }
-        StationaryNotice()
     }
 }
-
-/** The courier's last 30 days, one line per day and store. */
-@Composable
-private fun HistoryContent(state: WorkState, onBack: () -> Unit, onRetry: () -> Unit) {
-    val history = state.history
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Card {
-            Heading("Histórico", "Últimos 30 dias")
-            when {
-                history == null && state.historyError != null -> {
-                    Text(state.historyError, color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    Secondary("Tentar novamente", state.historyLoading, onRetry)
-                }
-                history == null -> Text("Carregando seus ganhos…")
-                history.isEmpty() -> Text("Nenhum ganho nos últimos 30 dias.", style = MaterialTheme.typography.bodyLarge)
-                else -> {
-                    Surface(color = SoftGreen, contentColor = Green, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(reais(history.sumOf { it.totalCents }), fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-                            Text("${entregasTotal(history.sumOf { it.deliveries })} em 30 dias", style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                    history.forEach { day ->
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { },
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("${historyDate(day.day)} · ${day.restaurantName}", style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold)
-                                Text("${entregasTotal(day.deliveries)} · encosta ${reais(day.shiftFeeCents)} · entregas ${reais(day.deliveryFeesCents)}",
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(reais(day.totalCents), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-            Text("Valores pelas taxas da loja: encosta uma vez por dia e só entregas concluídas. O pagamento é combinado com a loja.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Secondary("Voltar", false, onBack)
-        }
-    }
-}
-
-private fun entregasTotal(count: Int) = if (count == 1) "1 entrega" else "$count entregas"
 
 @Composable
 private fun Banner(text: String, color: androidx.compose.ui.graphics.Color, content: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface) {
@@ -792,7 +724,7 @@ private fun Banner(text: String, color: androidx.compose.ui.graphics.Color, cont
 
 @Composable
 internal fun Card(content: @Composable () -> Unit) {
-    Surface(shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
     }
 }
@@ -801,7 +733,7 @@ internal fun Card(content: @Composable () -> Unit) {
 internal fun Heading(title: String, detail: String? = null, chip: String? = null) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+            Text(title, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         chip?.let {
@@ -812,26 +744,18 @@ internal fun Heading(title: String, detail: String? = null, chip: String? = null
     }
 }
 
+/** A name and its value on one line. */
 @Composable
-internal fun Primary(label: String, busy: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = !busy, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 4.dp))
-    }
-}
-
-@Composable
-internal fun Secondary(label: String, busy: Boolean, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = !busy, shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text(label, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 4.dp))
+internal fun DayLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, style = tabular())
     }
 }
 
 @Composable
 private fun NavigationButton(title: String, hint: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)) {
         Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(painterResource(R.drawable.navigation_arrow), contentDescription = null, modifier = Modifier.size(22.dp))
@@ -841,290 +765,6 @@ private fun NavigationButton(title: String, hint: String, onClick: () -> Unit) {
             }
         }
     }
-}
-
-// ---------------------------------------------------------------- stores and shift
-
-@Composable
-private fun StoresContent(stores: List<Store>, busy: Boolean, actions: WorkActions, inviting: Boolean = false) {
-    val active = stores.filter { it.active }
-    val waiting = stores.filterNot { it.active }
-    Card {
-        if (active.isEmpty()) {
-            Heading("Nenhuma loja aprovada")
-            if (!inviting) {
-                Text("Peça o convite à loja e leia o QR Code aqui no aplicativo. Quando a loja aprovar, ela aparece aqui.",
-                    style = MaterialTheme.typography.bodyLarge)
-                Primary("Ler QR Code do convite", busy, actions.invite.scan)
-                InviteCodeEntry(busy, actions.invite.enter)
-            }
-        } else {
-            Heading("Pronto para começar?", "Ao chegar na loja, peça seu turno. A loja aprova e você entra na fila.")
-            active.forEach { store ->
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(store.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                // With one store its name is right above; with several, each button names its store.
-                Primary(if (active.size == 1) "Pedir turno" else "Pedir turno em ${store.name}", busy) { actions.requestShift(store) }
-            }
-        }
-        waiting.forEach {
-            Text("Aguardando a loja ${it.name} aprovar seu vínculo.", style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        // Already working for a store: another store's invite is a quiet link, not the main action.
-        if (active.isNotEmpty() && !inviting) TextButton(onClick = actions.invite.scan, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("Ler convite de outra loja")
-        }
-    }
-}
-
-/** The code printed under the QR Code, for when the camera cannot read it. */
-@Composable
-private fun InviteCodeEntry(busy: Boolean, onCode: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    var text by remember { mutableStateOf("") }
-    var wrong by remember { mutableStateOf(false) }
-    if (!open) {
-        TextButton(onClick = { open = true }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Digitar o código do convite") }
-        return
-    }
-    OutlinedTextField(value = text, onValueChange = { text = it.take(30); wrong = false }, label = { Text("Código do convite") },
-        supportingText = { Text(if (wrong) "Digite os 20 caracteres do código, com ou sem hífens." else "20 caracteres, com ou sem hífens") },
-        isError = wrong, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done))
-    Secondary("Continuar com o código", busy) {
-        val code = InviteLink.normalize(text)
-        if (code == null) wrong = true else { onCode(code); text = ""; open = false }
-    }
-}
-
-/** The invite just read: which store it is and the request for a link. */
-@Composable
-private fun InviteContent(card: InviteCard, busy: Boolean, actions: InviteActions) {
-    Card {
-        val name = card.restaurantName
-        when (card.phase) {
-            InvitePhase.Waiting, InvitePhase.Checking -> {
-                Heading("Convite recebido")
-                Text("Conferindo o convite…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            }
-            InvitePhase.Ready, InvitePhase.Sending -> {
-                Heading(name ?: "Convite de uma loja", "Convite para trabalhar com esta loja")
-                Text("Peça o vínculo. A loja confere seu cadastro e aprova pelo painel.",
-                    style = MaterialTheme.typography.bodyLarge)
-                card.message?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-                Primary(if (card.phase == InvitePhase.Sending) "Enviando…" else "Pedir vínculo", busy || card.phase == InvitePhase.Sending, actions.request)
-                TextButton(onClick = actions.dismiss, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Agora não") }
-            }
-            InvitePhase.Failed -> {
-                Heading(name ?: "Convite")
-                card.message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-                if (card.retry) Secondary("Tentar novamente", busy, actions.retry)
-                TextButton(onClick = actions.dismiss, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Fechar") }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShiftContent(shift: Shift, busy: Boolean, actions: WorkActions, store: Store? = null) {
-    Card {
-        when {
-            // Approved from home: the line starts at the store. The GPS registers the arrival by itself
-            // (shift service); the swipe covers a phone without location, as on the way back.
-            shift.status == "AVAILABLE" && shift.onTheWay -> {
-                Heading("Turno aprovado", shift.restaurantName, "A caminho")
-                Text("Venha para a loja. Você entra na fila quando chegar.", style = MaterialTheme.typography.bodyLarge)
-                if (actions.locationOn) Text("Com a localização ligada, a chegada é registrada sozinha.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else {
-                    Text("Ligue a localização para entrar na fila sozinho ao chegar.", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Secondary(LocationCopy.action(actions.locationProblem ?: LocationProblem.NO_PERMISSION), busy, actions.askLocation)
-                }
-                if (store != null && (!store.address.isNullOrBlank() || store.latitude != null))
-                    Secondary("Ver o caminho até a loja", busy) {
-                        actions.navigate(mapQuery(store.latitude, store.longitude, store.address.orEmpty()))
-                    }
-                SwipeToConfirm("Deslize quando chegar na loja", busy, SoftCoral, Coral, Coral, busyLabel = "Registrando chegada…") {
-                    actions.arriveForShift()
-                }
-                EndShift(shift, busy, actions)
-            }
-            else -> ShiftWaiting(shift, busy, actions)
-        }
-    }
-}
-
-@Composable
-private fun ShiftWaiting(shift: Shift, busy: Boolean, actions: WorkActions) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        when (shift.status) {
-            "PENDING" -> {
-                Heading("Aguardando a loja", shift.restaurantName)
-                Text("Seu turno foi pedido. Quando a loja aprovar, venha para a loja: você entra na fila ao chegar.", style = MaterialTheme.typography.bodyLarge)
-                Secondary("Cancelar pedido de turno", busy) { actions.endShift(shift) }
-            }
-            "AVAILABLE" -> {
-                Heading("Você está na fila", shift.restaurantName, "Disponível")
-                shift.queuePosition?.let { position ->
-                    Surface(color = SoftGreen, contentColor = Green, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("${position}º", fontSize = 40.sp, fontWeight = FontWeight.SemiBold)
-                            Text(if (position == 1) "Você é o próximo da fila" else "da fila", style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                }
-                Text("Quando a loja montar sua rota, ela aparece aqui sozinha.", style = MaterialTheme.typography.bodyLarge)
-                EndShift(shift, busy, actions)
-            }
-            else -> {
-                Heading("Atualizando seu turno…", shift.restaurantName)
-            }
-        }
-    }
-}
-
-/**
- * "Pronto para os avisos": what makes the queue alerts reach a phone in the pocket. Each item that
- * is off has a button that fixes it on the spot; it reads again when the courier comes back.
- */
-@Composable
-private fun ReadyChecks(withBubble: Boolean = false) {
-    val context = LocalContext.current
-    var checks by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) { checks++; onPauseOrDispose { } }
-    val notificationsOn = remember(checks) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
-    val locationOn = remember(checks) { hasLocation(context) }
-    val batteryFree = remember(checks) {
-        (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
-    }
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { checks++ }
-    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { checks++ }
-    fun open(intent: Intent) { try { context.startActivity(intent) } catch (_: ActivityNotFoundException) { } }
-    Card {
-        Heading("Pronto para os avisos")
-        CheckRow("Notificações", "Toca quando você for o próximo e na liberação.", notificationsOn) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-            else open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-        }
-        // Couriers of other apps complain they don't know when they are being followed: say exactly when.
-        CheckRow("Localização", "Só no turno: na ida para a loja e na rota.", locationOn,
-            more = "Na ida para a loja, a localização fica no celular, só para você entrar na fila. Na rota, a loja e o " +
-                "próximo cliente veem você chegando. Na fila e fora do turno, não. " +
-                "Escolha \"Durante o uso do app\": não precisa \"o tempo todo\".") {
-            askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-        }
-        CheckRow("Uso de bateria", "O aviso chega com a tela apagada.", batteryFree,
-            on = "sem restrição", off = "restrito") { askBatteryExemption(context) }
-        val wakeOn = remember(checks) { PickupWake.allowed(context) }
-        CheckRow("Abrir na liberação", "A tela acende e o app abre na rota.", wakeOn) {
-            PickupWake.settings(context)?.let(::open)
-        }
-        if (notificationsOn && locationOn && batteryFree && wakeOn)
-            Text("Tudo certo: você recebe os avisos com a tela apagada.", style = MaterialTheme.typography.bodyMedium, color = Green)
-        // Optional, so only in Avisos e permissões: the queue shows what the alerts need, nothing more.
-        if (withBubble) {
-            val bubbleOn = remember(checks) { RouteBubble.allowed(context) }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            CheckRow("Sobrepor outros apps", "Opcional: um botão sobre o Maps volta para o app.", bubbleOn,
-                more = "Na rota, um botão redondo fica sobre o Maps e volta para o app com um toque. " +
-                    "E se você estiver em outro app quando a retirada for liberada, o RpmDelivery abre sozinho." +
-                    // Android blocks this switch for apps installed from a link ("configuração restrita").
-                    if (bubbleOn) "" else "\nSe a chave estiver bloqueada: Configurações → Apps → RpmDelivery Motoboy → ⋮ → " +
-                        "\"Permitir configurações restritas\". Depois, volte e ligue.") {
-                open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()))
-            }
-        }
-    }
-}
-
-/**
- * One line each, read at a glance: what it is, on or off, why in a few words. The long explanation,
- * when there is one, waits behind "Saiba mais".
- */
-@Composable
-private fun CheckRow(title: String, why: String, ok: Boolean, on: String = "ligado", off: String = "desligado",
-    more: String? = null, fix: () -> Unit) {
-    var open by rememberSaveable(title) { mutableStateOf(false) }
-    Column {
-        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(shape = CircleShape, color = if (ok) SoftGreen else SoftCoral, contentColor = if (ok) Green else Coral,
-                modifier = Modifier.size(28.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(painterResource(if (ok) R.drawable.check else R.drawable.priority), contentDescription = null,
-                        modifier = Modifier.size(if (ok) 18.dp else 16.dp))
-                }
-            }
-            Column(Modifier.weight(1f)) {
-                Text("$title · ${if (ok) on else off}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                Text(why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (!ok) TextButton(onClick = fix, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ativar") }
-        }
-        more?.let { text ->
-            if (open) Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 40.dp, top = 4.dp))
-            TextButton(onClick = { open = !open }, modifier = Modifier.padding(start = 28.dp).heightIn(min = 48.dp)) {
-                Text(if (open) "Mostrar menos" else "Saiba mais", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-    }
-}
-
-/** "Seu dia": since when the courier waits, and today's earnings split into encosta and deliveries. */
-@Composable
-private fun YourDay(today: Today, shift: Shift, onHistory: () -> Unit) {
-    Card {
-        Heading("Seu dia")
-        if (shift.status == "AVAILABLE") clockTime(shift.availableSince)?.let {
-            DayLine("Na fila desde", it)
-        }
-        DayLine("Entregas hoje", "${today.deliveries}")
-        DayLine("Encosta", reais(today.shiftFeeCents))
-        DayLine("Entregas", reais(today.deliveryFeesCents))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        DayLine("A receber hoje", reais(today.totalCents), strong = true)
-        TextButton(onClick = onHistory, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver histórico") }
-    }
-}
-
-@Composable
-private fun DayLine(label: String, value: String, strong: Boolean = false) {
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = if (strong) FontWeight.Bold else FontWeight.Medium)
-    }
-}
-
-/**
- * Ending the shift happens once, at the end of the day: a quiet link at the foot of the card,
- * confirmed in a dialog, so a stray tap never takes the courier out of line.
- */
-@Composable
-private fun EndShift(shift: Shift, busy: Boolean, actions: WorkActions) {
-    var confirming by remember { mutableStateOf(false) }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    TextButton(onClick = { confirming = true }, enabled = !busy,
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-        modifier = Modifier.heightIn(min = 48.dp)) {
-        Text("Encerrar turno", style = MaterialTheme.typography.bodyMedium)
-    }
-    if (confirming) AlertDialog(
-        onDismissRequest = { confirming = false },
-        title = { Text("Encerrar o turno?") },
-        text = { Text("Você sai da fila de ${shift.restaurantName}. Para voltar, peça um novo turno na loja.") },
-        confirmButton = {
-            TextButton(onClick = { confirming = false; actions.endShift(shift) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sim, encerrar") }
-        },
-        dismissButton = {
-            TextButton(onClick = { confirming = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Continuar na fila") }
-        },
-    )
 }
 
 // ---------------------------------------------------------------- route
@@ -1218,7 +858,7 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
                             // Orders from iFood or a printed receipt bring their items: they open alone at the door.
                             if (next.items.isNotEmpty()) {
                                 val units = next.items.sumOf { it.quantity }
-                                OutlinedButton(onClick = { actions.showItems(next) }, shape = RoundedCornerShape(14.dp),
+                                OutlinedButton(onClick = { actions.showItems(next) }, shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                     Text(if (units == 1) "Ver itens do pedido · 1 item" else "Ver itens do pedido · $units itens")
                                 }
@@ -1480,8 +1120,8 @@ private fun DeadlineClock(clock: Countdown) {
 @Composable
 private fun PaymentLine(payment: StopPayment?) {
     val paid = payment?.collects == false
-    FactLine("Pagamento", paymentTitle(payment), if (paid) Green else MaterialTheme.colorScheme.onSurface,
-        if (paid) Color.Transparent else SoftCoral, "stop-payment", detail = paymentDetail(payment))
+    FactLine("Pagamento", paymentTitle(payment), if (paid) Green else Amber,
+        if (paid) Color.Transparent else SoftAmber, "stop-payment", detail = paymentDetail(payment))
 }
 
 /**
@@ -1593,251 +1233,10 @@ private fun FailureForm(busy: Boolean, onBack: () -> Unit, onSend: (FailureReaso
             modifier = Modifier.fillMaxWidth())
         Text("A loja decide se você tenta de novo, devolve o pedido ou cancela.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = { reason?.let { onSend(it, trimmed) } }, enabled = valid && !busy, shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Button(onClick = { reason?.let { onSend(it, trimmed) } }, enabled = valid && !busy, shape = RoundedCornerShape(16.dp),
+            colors = filledButton(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Text("Enviar para a loja", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
-        Secondary("Voltar", busy, onBack)
-    }
-}
-
-// ---------------------------------------------------------------- side menu parts
-
-/** Every store link: approved ones work on Início; pending ones wait for the store. Another store's invite starts here too. */
-@Composable
-private fun StoresDirectory(state: WorkState, actions: WorkActions, onBack: () -> Unit) {
-    val stores = state.home?.stores.orEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Feedback(state)
-        Card {
-            Heading("Estabelecimentos", "Lojas em que você trabalha ou pediu para trabalhar")
-            when {
-                state.home == null -> Text("Carregando suas lojas…")
-                stores.isEmpty() -> Text("Nenhuma loja ainda. Leia o QR Code do convite que a loja mostra no painel.",
-                    style = MaterialTheme.typography.bodyLarge)
-                else -> stores.sortedBy { !it.active }.forEach { store ->
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(store.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        StatusChip(if (store.active) "Aprovado" else "Aguardando a loja", store.active)
-                    }
-                    if (store.active) StoreContactLine(store, actions)
-                }
-            }
-            Primary(if (stores.isEmpty()) "Ler QR Code do convite" else "Ler convite de outra loja", state.busy, actions.invite.scan)
-            InviteCodeEntry(state.busy, actions.invite.enter)
-        }
-        val refused = state.home?.refusedStores.orEmpty()
-        if (refused.isNotEmpty()) Card {
-            Heading("Vínculos recusados", "A loja não aprovou ou suspendeu o seu vínculo")
-            refused.forEach { store ->
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(store.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        store.since?.let { Text("Desde ${historyDate(it.take(10))}", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                    StatusChip(if (store.suspended) "Suspenso" else "Recusado", false)
-                }
-            }
-            Text("Se foi engano, fale com a loja e peça um novo convite.", style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Secondary("Voltar ao início", false, onBack)
-    }
-}
-
-/** An approved store's address, with a call and the way there. Nothing shows for what the store never filled in. */
-@Composable
-private fun StoreContactLine(store: Store, actions: WorkActions) {
-    val address = store.address?.takeIf { it.isNotBlank() }
-    val canNavigate = address != null || (store.latitude != null && store.longitude != null)
-    if (address == null && store.phone == null) return
-    val phone = store.phone?.let { BrazilianPhone.format(it.removePrefix("+55")) }
-    Text(listOfNotNull(address, phone).joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        store.phone?.let { number ->
-            OutlinedButton(onClick = { actions.dial(number) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                .semantics { contentDescription = "Ligar para ${store.name}" }) { Text("Ligar", maxLines = 1) }
-        }
-        if (canNavigate) OutlinedButton(onClick = { actions.navigate(mapQuery(store.latitude, store.longitude, address.orEmpty())) },
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Como chegar em ${store.name}" }) {
-            Text("Como chegar", maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun StatusChip(text: String, ok: Boolean) {
-    Surface(color = if (ok) SoftGreen else MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = if (ok) Green else MaterialTheme.colorScheme.onSurfaceVariant, shape = RoundedCornerShape(100.dp)) {
-        Text(text, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold)
-    }
-}
-
-/** What the stores see when they approve a link. Read only: the server keeps saved data as it is. */
-@Composable
-private fun ProfileContent(
-    registration: CourierRegistration, state: WorkState, onDelete: () -> Unit, onBack: () -> Unit,
-    onPhoto: (suspend () -> ByteArray?) -> Unit = {}, onRemovePhoto: () -> Unit = {},
-) {
-    var confirmDelete by remember { mutableStateOf(false) }
-    var confirmRemove by remember { mutableStateOf(false) }
-    val resolver = LocalContext.current.contentResolver
-    // The system photo picker: no storage permission, the courier only shares the one image chosen.
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) onPhoto { withContext(Dispatchers.Default) { ProfilePhoto.squareJpeg(resolver, uri) } }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Feedback(state)
-        Card {
-            Heading("Meu cadastro", "O que a loja vê ao aprovar seu vínculo")
-            ProfilePicture(registration.name, state.photo)
-            Secondary(when {
-                state.photoSaving -> "Enviando foto…"
-                state.photo != null -> "Trocar foto"
-                else -> "Adicionar foto"
-            }, state.photoSaving || state.photoLoading) {
-                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }
-            if (state.photo != null) TextButton(onClick = { confirmRemove = true }, enabled = !state.photoSaving,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Remover foto") }
-            Text("Use uma foto do seu rosto, de frente. Ela aparece para as lojas em que você trabalha.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            DayLine("Nome", registration.name.ifBlank { "—" })
-            DayLine("Celular", if (registration.hasStoredPhone) BrazilianPhone.format(registration.phone.removePrefix("+55")) else "Não informado")
-            DayLine("Moto", registration.model.ifBlank { "—" })
-            DayLine("Placa", registration.plate.ifBlank { "—" })
-            DayLine("Cor", registration.color.ifBlank { "—" })
-            Text("Ainda não dá para alterar estes dados pelo aplicativo.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Secondary("Voltar ao início", false, onBack)
-        // Quiet, at the bottom, and always behind a confirmation: it cannot be undone.
-        TextButton(onClick = { confirmDelete = true }, enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(if (state.busy) "Excluindo a conta…" else "Excluir minha conta", color = MaterialTheme.colorScheme.error)
-        }
-    }
-    if (confirmRemove) AlertDialog(onDismissRequest = { confirmRemove = false },
-        title = { Text("Remover sua foto?") },
-        text = { Text("As lojas voltam a ver só as suas iniciais.") },
-        confirmButton = {
-            TextButton(onClick = { confirmRemove = false; onRemovePhoto() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remover") }
-        },
-        dismissButton = {
-            TextButton(onClick = { confirmRemove = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
-        })
-    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
-        title = { Text("Excluir sua conta?") },
-        text = {
-            Text("Apagamos seu nome, celular, dados da moto, seu histórico de localização e seu acesso ao aplicativo. " +
-                "As lojas guardam só o registro das entregas e dos valores, sem o seu nome. Não dá para desfazer.")
-        },
-        confirmButton = {
-            TextButton(onClick = { confirmDelete = false; onDelete() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Excluir conta", color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { confirmDelete = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
-        })
-}
-
-/** The courier's photo in a circle, or the initials while there is none. */
-@Composable
-private fun ProfilePicture(name: String, photo: ByteArray?) {
-    val image = remember(photo) {
-        photo?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
-    }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        if (image != null) Image(image, contentDescription = "Sua foto", contentScale = ContentScale.Crop,
-            modifier = Modifier.size(112.dp).clip(CircleShape).testTag("profile-photo"))
-        else Box(Modifier.size(112.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
-            .semantics { contentDescription = "Sem foto" }, contentAlignment = Alignment.Center) {
-            Text(initials(name), fontSize = 34.sp, fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** "Ana Paula Souza" → "AS"; "?" without a name. */
-internal fun initials(name: String): String {
-    val words = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    if (words.isEmpty()) return "?"
-    val first = words.first().take(1)
-    val last = if (words.size > 1) words.last().take(1) else ""
-    return (first + last).uppercase(java.util.Locale.forLanguageTag("pt-BR"))
-}
-
-@Composable
-private fun AlertsContent(onBack: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ReadyChecks(withBubble = true)
-        Text("Os avisos chegam quando a loja aprova seu turno, quando você é o próximo da fila e quando a rota é liberada. A localização só é usada durante a rota.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Secondary("Voltar ao início", false, onBack)
-    }
-}
-
-/** What changed in this version, title and one line each. */
-@Composable
-private fun NotesList() {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        RELEASE_NOTES.items.forEach { (title, detail) ->
-            Column(Modifier.semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-/** Shown once after an update. The same notes stay in Ajuda. */
-@Composable
-fun NotesDialog(onClose: () -> Unit) {
-    AlertDialog(onDismissRequest = onClose,
-        title = { Text("Novidades da versão ${RELEASE_NOTES.version}") },
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) { NotesList() } },
-        confirmButton = { TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Entendi") } })
-}
-
-private val helpTopics = listOf(
-    "A loja não aparece em Início" to "Ela aparece depois que a loja aprovar seu vínculo no painel. Em Estabelecimentos você vê se ainda está aguardando.",
-    "Pedi turno e nada aconteceu" to "A loja precisa aprovar o turno no painel. Você recebe um aviso quando ela aprovar.",
-    "Não recebo os avisos" to "Abra Avisos e permissões e ative o que estiver desligado. Sem restrição de bateria, o aviso chega com a tela apagada.",
-    "O cliente não vê a moto no mapa" to "O mapa usa sua localização só durante a rota. Permita a localização em Avisos e permissões.",
-    "Como falo com a loja?" to "Durante o turno, toque no balão no canto de cima. A conversa é apagada quando a loja fecha o dia.",
-    "Como recebo meus ganhos?" to "Os valores seguem as taxas da loja: encosta uma vez por dia e cada entrega concluída. O pagamento é combinado com a loja.",
-)
-
-@Composable
-private fun HelpContent(onBack: () -> Unit, onTutorial: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        // The first-access walkthrough, again: each screen of the day with its picture.
-        Primary("Ver o passo a passo do app", false, onTutorial)
-        Card {
-            Heading("Novidades da versão ${RELEASE_NOTES.version}")
-            NotesList()
-        }
-        Card {
-            Heading("Ajuda")
-            helpTopics.forEachIndexed { index, (question, answer) ->
-                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(Modifier.semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(question, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(answer, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Text("Em dúvida durante uma rota, ligue para a loja pela lista de entregas.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Secondary("Voltar ao início", false, onBack)
+        Secondary("Voltar", busy, onClick = onBack)
     }
 }

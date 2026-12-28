@@ -25,12 +25,14 @@ import androidx.compose.ui.unit.sp
 import com.rpmdelivery.courier.demo.DemoFormValidation
 import com.rpmdelivery.courier.ui.components.DemoTextField
 import com.rpmdelivery.courier.ui.components.ScreenHeading
+import com.rpmdelivery.courier.ui.theme.filledButton
 
 const val PASSWORD_RESET_URL = "https://rpmdelivery.vercel.app/redefinir-senha"
 
 @Composable
 fun AuthAction(label: String, busy: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(14.dp)) {
+    Button(onClick = onClick, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(16.dp),
+        colors = filledButton()) {
         Text(if (busy) "Aguarde…" else label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
 }

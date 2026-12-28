@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.rpmdelivery.courier.R
 import com.rpmdelivery.courier.auth.CourierRegistration
 import com.rpmdelivery.courier.ui.theme.Scrim
+import com.rpmdelivery.courier.ui.theme.filledButton
 import com.rpmdelivery.courier.work.CourierHome
 import com.rpmdelivery.courier.work.CourierRoute
 import com.rpmdelivery.courier.work.Section
@@ -107,12 +108,12 @@ fun TutorialScreen(registration: CourierRegistration, onDone: () -> Unit) {
             Dots(pages.size, page)
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (page > 0) OutlinedButton(onClick = { go(page - 1) }, shape = RoundedCornerShape(14.dp),
+                if (page > 0) OutlinedButton(onClick = { go(page - 1) }, shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                     Text("Voltar", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Button(onClick = { if (last) onDone() else go(page + 1) }, shape = RoundedCornerShape(14.dp),
+                Button(onClick = { if (last) onDone() else go(page + 1) }, shape = RoundedCornerShape(16.dp), colors = filledButton(),
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                     Text(if (last) "Começar" else "Próximo", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -222,9 +223,10 @@ private fun MenuScreen(state: WorkState, registration: CourierRegistration) {
     Box(Modifier.fillMaxSize()) {
         SampleScreen(state)
         Box(Modifier.matchParentSize().background(Scrim))
-        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp),
-            modifier = Modifier.width(290.dp).fillMaxHeight()) {
-            DrawerItems(registration, state.home?.shift, Section.Home, pendingStores = 0, onSelect = {}, onSignOut = {})
+        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp),
+            modifier = Modifier.width(316.dp).fillMaxHeight()) {
+            DrawerItems(registration, state.home?.shift, Section.Home, pendingStores = 0, alertsOff = 0, photo = null,
+                onSelect = {}, onClose = {}, onSignOut = {})
         }
     }
 }
@@ -252,7 +254,7 @@ internal fun tutorialPages(registration: CourierRegistration): List<TutorialPage
             "Chegue na loja e entre na fila",
             "Com o turno aprovado, vá para a loja. Com a localização ligada, você entra na fila sozinho ao chegar. " +
                 "Deixe as notificações ligadas e a bateria sem restrição: o celular toca quando chegar a sua vez, mesmo com a tela apagada.",
-        ) { PhoneMiniature("Exemplo da fila: você é o segundo, com a lista de avisos e permissões") { SampleScreen(Samples.queue) } },
+        ) { PhoneMiniature("Exemplo da fila: você é o segundo, com 1 motoboy na sua frente, na porta da loja") { SampleScreen(Samples.queue) } },
         TutorialPage(
             "Pegue os pedidos e inicie a rota",
             "Quando a loja liberar a retirada, o app abre sozinho na rota. Pegue os pedidos, veja o que levar (maquininha e troco) " +
@@ -271,10 +273,10 @@ internal fun tutorialPages(registration: CourierRegistration): List<TutorialPage
         ) { PhoneMiniature("Exemplo da volta para a loja, com o botão Navegar até a loja") { SampleScreen(Samples.returning) } },
         TutorialPage(
             "Menu, ganhos e conversa",
-            "O ☰ no canto de cima abre o menu: Estabelecimentos, Ganhos, Meu cadastro, Avisos e permissões, Ajuda e Relatar erro ou sugestão. " +
+            "O ☰ no canto de cima abre o menu: Ganhos, Estabelecimentos, Meu cadastro, Avisos e permissões, Ajuda e Relatar erro ou sugestão. " +
                 "No turno, o valor no alto mostra quanto você tem a receber hoje, e o balão abre a conversa com a loja. " +
                 "Este passo a passo fica em Ajuda.",
-        ) { PhoneMiniature("Exemplo do menu aberto, com Início, Estabelecimentos, Ganhos, Meu cadastro, Avisos e permissões, Ajuda e Relatar erro ou sugestão") { MenuScreen(Samples.queue, sampleRegistration) } },
+        ) { PhoneMiniature("Exemplo do menu aberto, com Início, Ganhos, Estabelecimentos, Meu cadastro, Avisos e permissões, Ajuda e Relatar erro ou sugestão") { MenuScreen(Samples.queue, sampleRegistration) } },
     )
 }
 
@@ -289,7 +291,8 @@ private object Samples {
     private val store = Store("tutorial-store", "Cozinha da Vila", "ACTIVE", address = "Rua da Loja, 10")
     private val contact = StoreContact("Cozinha da Vila", "+551130000000", "Rua da Loja, 10", null, null)
     private val today = Today(deliveries = 3, shiftFeeCents = 2000, deliveryFeesCents = 2100, totalCents = 4100)
-    private fun shift(position: Int?) = Shift("tutorial-shift", store.restaurantId, store.name, "AVAILABLE", position)
+    private fun shift(position: Int?) = Shift("tutorial-shift", store.restaurantId, store.name, "AVAILABLE", position,
+        OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(18).withNano(0).toString())
     /** A deadline 25 minutes from when the picture is drawn: the countdown shows in green. */
     private fun soon(): String = OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(25).withNano(0).toString()
 
