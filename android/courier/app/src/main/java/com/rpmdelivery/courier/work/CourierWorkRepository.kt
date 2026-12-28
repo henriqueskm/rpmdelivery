@@ -57,6 +57,12 @@ interface CourierWorkRepository {
      */
     suspend fun markArrived(routeId: String, deliveryId: String): Unit = throw WorkProblem(WorkCopy.GENERIC)
     /**
+     * "Ir agora": a delivery the store let the courier retry becomes the current stop; the one it was going to
+     * waits and comes right after. Also undoes it (see [canGoNow]). Any other stop: RPM_DELIVERY_NOT_RETRY.
+     * Repeating it is harmless.
+     */
+    suspend fun goToRetryNow(routeId: String, deliveryId: String): Unit = throw WorkProblem(WorkCopy.GENERIC)
+    /**
      * "Faltou item": an occurrence for the store, which sends what was missing or refunds the customer.
      * The stop at the door or one already delivered on this route. Already resolved: RPM_ISSUE_CLOSED.
      */
@@ -181,6 +187,8 @@ val CODE_CARD_CLOSERS = setOf("RPM_DELIVERY_STATE", "RPM_DELIVERY_NOT_FOUND", "R
 
 object WorkCopy {
     const val GENERIC = "Não foi possível concluir. Tente novamente."
+    /** "Ir agora" changes the route for everyone (store, customers), so it is not kept on the phone like "Entregue". */
+    const val GO_NOW_OFFLINE = "Sem internet, não deu para trocar a entrega. Siga na atual ou tente de novo quando o sinal voltar."
     const val UNEXPECTED = "O aplicativo recebeu uma resposta inesperada. Atualize e tente de novo."
     fun forCode(code: String?): String = when (code) {
         "RPM_PICKUP_NOT_RELEASED" -> "A loja ainda não liberou a retirada. Aguarde a liberação."
@@ -188,6 +196,7 @@ object WorkCopy {
         "RPM_ROUTE_STATE" -> "A rota mudou de situação. Confira a tela atualizada."
         "RPM_ROUTE_NOT_FOUND" -> "Esta rota não está mais com você. Fale com a loja."
         "RPM_DELIVERY_STATE", "RPM_DELIVERY_NOT_FOUND" -> "Esta entrega mudou; a loja pode ter cancelado. Confira a rota."
+        "RPM_DELIVERY_NOT_RETRY" -> "Só dá para adiantar uma entrega que a loja mandou tentar de novo."
         "RPM_FAILURE_FIELDS" -> "Escolha o motivo. Em \"Outro motivo\", conte o que aconteceu (3 a 500 caracteres)."
         "RPM_COURIER_LINK_REQUIRED" -> "Seu vínculo com esta loja não está ativo. Fale com a loja."
         "RPM_COURIER_REGISTRATION_INCOMPLETE" -> "Complete seu cadastro de motoboy antes de pedir turno."
@@ -285,6 +294,9 @@ class SupabaseCourierWork(
     }
     override suspend fun markArrived(routeId: String, deliveryId: String) {
         rpc("mark_arrived_at_customer", buildJsonObject { put("p_route_id", routeId); put("p_delivery_id", deliveryId) })
+    }
+    override suspend fun goToRetryNow(routeId: String, deliveryId: String) {
+        rpc("go_to_retry_now", buildJsonObject { put("p_route_id", routeId); put("p_delivery_id", deliveryId) })
     }
     override suspend fun reportMissingItems(requestId: String, routeId: String, deliveryId: String, items: List<OrderItem>) {
         rpc("report_missing_items", buildJsonObject {

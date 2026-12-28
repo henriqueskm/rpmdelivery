@@ -168,6 +168,20 @@ data class CourierRoute(
     /** Stops already settled on the street: delivered, waiting for the store or going back. */
     val settled: Int get() = stops.count { it.status in setOf("DELIVERED", "ATTEMPT_FAILED", "RETURN_TO_STORE", "CANCELLED") }
     val toReturn: Int get() = stops.count { it.status in setOf("ATTEMPT_FAILED", "RETURN_TO_STORE") }
+    /** Deliveries the store let the courier try again, still waiting their turn. */
+    val retries: Int get() = stops.count { it.status == "ON_ROUTE" && it.retryQueued }
+}
+
+/**
+ * "Ir agora" on a stop of the list: a delivery that failed and the store let the courier try again, before its
+ * turn (he may still be close to it). While he goes to one, the stop that waits for him has it too, to go
+ * back after a tap by mistake. The others follow the store's order; the server has the same rule.
+ */
+fun canGoNow(route: CourierRoute, stop: Stop): Boolean {
+    if (route.status != "ON_ROUTE" || stop.status != "ON_ROUTE") return false
+    if (stop.retryQueued) return true
+    return route.next?.retryQueued == true &&
+        route.stops.filter { it.status == "ON_ROUTE" && !it.retryQueued }.minByOrNull { it.sequence }?.deliveryId == stop.deliveryId
 }
 
 /** What the courier did and earned today, across stores (encosta + deliveries). */

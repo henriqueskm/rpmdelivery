@@ -132,6 +132,7 @@ import com.rpmdelivery.courier.ui.components.SwipeToConfirm
 import com.rpmdelivery.courier.ui.components.OrderItemsDialog
 import com.rpmdelivery.courier.ui.components.DeliveryCodeDialog
 import com.rpmdelivery.courier.ui.components.BigValue
+import com.rpmdelivery.courier.ui.components.MiniButton
 import com.rpmdelivery.courier.ui.components.Opening
 import com.rpmdelivery.courier.ui.components.Secondary
 import com.rpmdelivery.courier.ui.components.tabular
@@ -155,6 +156,7 @@ import com.rpmdelivery.courier.work.Stop
 import com.rpmdelivery.courier.work.Store
 import com.rpmdelivery.courier.work.WorkController
 import com.rpmdelivery.courier.work.WorkState
+import com.rpmdelivery.courier.work.canGoNow
 import com.rpmdelivery.courier.work.clockTime
 import com.rpmdelivery.courier.work.shortAddress
 import com.rpmdelivery.courier.work.Countdown
@@ -266,6 +268,7 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration, alerts: 
         complete = { route, stop -> work.completeDelivery(route, stop, CurrentPosition.read(context)) },
         openCode = work::openDeliveryCode,
         arrived = work::markArrived,
+        goNow = work::goNow,
         showItems = work::showItems,
         fail = work::reportFailure,
         // "Cheguei" asks the GPS now when there is no recent reading: without a position the server refuses it.
@@ -422,7 +425,11 @@ private fun RouteSheetScreen(state: WorkState, route: CourierRoute, actions: Wor
                         Column(Modifier.weight(1f)) {
                             Text("Entregas da rota", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.semantics { heading() })
-                            Text("${entregues(route.delivered)} de ${route.stops.size}", style = MaterialTheme.typography.bodyMedium,
+                            // The store let a failed stop be tried again: that shows with the list closed too, in
+                            // place of the count (the card above has it), so the line never wraps.
+                            if (route.retries > 0) Text(novasTentativas(route.retries), style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold, color = Coral)
+                            else Text("${entregues(route.delivered)} de ${route.stops.size}", style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         // Its own target inside the row: a tap here opens Maps, not the list.
@@ -434,7 +441,11 @@ private fun RouteSheetScreen(state: WorkState, route: CourierRoute, actions: Wor
                     }
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StopRows(route)
+                        // The picked stop is on the card above: the list gets out of its way.
+                        StopRows(route, busy = state.busy) { stop ->
+                            scope.launch { sheet.bottomSheetState.partialExpand() }
+                            actions.goNow(route, stop)
+                        }
                         route.store.phone?.let { phone ->
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             TextButton(onClick = { actions.dial(phone) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ligar para a loja") }
@@ -612,6 +623,8 @@ class WorkActions(
     val openCode: (Stop) -> Unit = {},
     /** "Deslize ao chegar no cliente": the customer and iFood hear the courier is at the door. */
     val arrived: (CourierRoute, Stop) -> Unit = { _, _ -> },
+    /** "Ir agora" on a stop of the list that failed and the store let the courier try again. */
+    val goNow: (CourierRoute, Stop) -> Unit = { _, _ -> },
     /** "Ver itens do pedido": the order's items again (they open by themselves once at the door). */
     val showItems: (Stop) -> Unit = {},
     val fail: (CourierRoute, Stop, FailureReason, String) -> Unit,
@@ -1045,6 +1058,7 @@ private fun LocationOff(actions: WorkActions) {
 
 private fun entregas(count: Int) = if (count == 1) "1 entrega" else "$count entregas"
 private fun entregues(count: Int) = if (count == 1) "1 entregue" else "$count entregues"
+private fun novasTentativas(count: Int) = if (count == 1) "1 nova tentativa" else "$count novas tentativas"
 
 /**
  * The stop: who and where in one card, with "Navegar" as a round button at its side ("Rota inteira"
@@ -1224,8 +1238,9 @@ private fun WholeRouteButton(route: CourierRoute, actions: WorkActions) {
     }
 }
 
+/** The stops in the route's order. [onGoNow]: on the street, "Ir agora" under the ones that may be made before their turn. */
 @Composable
-private fun StopRows(route: CourierRoute) {
+private fun StopRows(route: CourierRoute, busy: Boolean = false, onGoNow: ((Stop) -> Unit)? = null) {
     // Read at arm's length, often in the sun: the address is body size, not fine print.
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         route.stops.forEach { stop ->
@@ -1238,6 +1253,11 @@ private fun StopRows(route: CourierRoute) {
                         modifier = Modifier.semantics { contentDescription = listOfNotNull(stop.address, stop.neighborhood).joinToString(", ") })
                     Text(paymentTitle(stop.payment), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                         color = if (stop.payment?.collects == false) Green else Coral)
+                    if (onGoNow != null && canGoNow(route, stop)) {
+                        Box(Modifier.padding(top = 6.dp)) {
+                            MiniButton("Ir agora", enabled = !busy, name = "Ir agora na entrega de ${stop.customerName}") { onGoNow(stop) }
+                        }
+                    }
                 }
                 Text(stopLabel(stop), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                     color = if (stop.status == "NEXT") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
