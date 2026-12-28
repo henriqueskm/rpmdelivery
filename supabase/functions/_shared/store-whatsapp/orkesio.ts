@@ -93,6 +93,12 @@ export function messageText(config: OrkesioConfig, item: ClaimedNotification): s
   if (item.type === "COURIER_NEARBY") {
     return `📍 Seu pedido de *${store}* está chegando! O motoboy já está perto do seu endereço.\n\nAcompanhe por aqui:\n${link}`;
   }
+  // At the door, only when "está chegando" did not go out (20270105120000).
+  if (item.type === "COURIER_ARRIVED") return [
+    `🏠 O motoboy chegou com o seu pedido de *${store}*! Ele está te esperando na porta.`,
+    `Se precisar, fale com ele pelo chat:\n${link}`,
+    ...(item.deliveryCode === true ? ["🔑 Informe o *código de entrega* que está no link."] : []),
+  ].join("\n\n");
   throw new Error("UNSUPPORTED_TYPE");
 }
 

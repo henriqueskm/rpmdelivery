@@ -9,7 +9,7 @@ export type WhatsAppConfig = {
   template: string;
   /** "Você é o próximo" (NEXT_DELIVERY): no longer queued since 20261209120000, kept for messages already waiting. */
   nextTemplate: string;
-  /** "Seu pedido está chegando" (COURIER_NEARBY). */
+  /** "Seu pedido está chegando" (COURIER_NEARBY), also at the door (COURIER_ARRIVED). */
   nearbyTemplate: string;
   language: string;
   graphVersion: string;
@@ -65,7 +65,7 @@ export function readWhatsAppConfig(get: (name: string) => string | undefined): W
 // The kind of message picks the template; an unknown kind is never sent.
 export function messageFor(config: WhatsAppConfig, item: ClaimedNotification) {
   if (item.type === "TRACKING_LINK") return templateMessage(config, config.template, item);
-  if (item.type === "COURIER_NEARBY") return templateMessage(config, config.nearbyTemplate, item);
+  if (item.type === "COURIER_NEARBY" || item.type === "COURIER_ARRIVED") return templateMessage(config, config.nearbyTemplate, item);
   if (item.type === "NEXT_DELIVERY") return templateMessage(config, config.nextTemplate, item);
   throw new Error("UNSUPPORTED_TYPE");
 }

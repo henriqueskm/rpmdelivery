@@ -211,7 +211,7 @@ select core_test.check('a push with no browser left is closed, not sent',
 
 -- WhatsApp "chegando" for p2: claimed with the link data, and dropped when late.
 select core_test.as_actor(21,format($s$select to_jsonb(public.record_courier_locations(%L,jsonb_build_array(jsonb_build_object(
- 'latitude',-23.0195,'longitude',-46.8497,'accuracy',8,'recordedAt',clock_timestamp()+interval '6 seconds'))))$s$,core_test.s('route_p')));
+ 'latitude',-23.0175,'longitude',-46.8497,'accuracy',8,'recordedAt',clock_timestamp()+interval '6 seconds'))))$s$,core_test.s('route_p')));
 set role service_role;
 select set_config('core.wa_claim',public.claim_route_notifications(core_test.id(21),core_test.s('route_p'))::text,false);
 reset role;

@@ -1,6 +1,6 @@
 # WhatsApp da loja (Orkesio)
 
-Os dois avisos automáticos ("saiu para entrega" e "está chegando", regras em [customer-notifications.md](customer-notifications.md)) saem do **número da própria loja**. O dono lê um QR Code em Integrações, como no WhatsApp Web. Decisão do Henrique em 26/12/2026: Orkesio, número de cada loja, em vez da API oficial da Meta.
+Os avisos automáticos ("saiu para entrega" e "está chegando" ou "chegou", regras em [customer-notifications.md](customer-notifications.md)) saem do **número da própria loja**. O dono lê um QR Code em Integrações, como no WhatsApp Web. Decisão do Henrique em 26/12/2026: Orkesio, número de cada loja, em vez da API oficial da Meta.
 
 A Orkesio (antiga uazapi, [docs.orkesio.com](https://docs.orkesio.com/)) **não é ligada à Meta**: o WhatsApp pode bloquear um número por usar uma conexão não oficial. O que reduz o risco aqui: no máximo dois avisos por pedido, só para quem acabou de pedir, um de cada vez com pausa entre eles, e sem insistir quando o WhatsApp limita conversas novas.
 
@@ -33,6 +33,8 @@ Aprovados pelo Henrique em 27/12/2026 (`messageText`, em `orkesio.ts`):
 - **Saiu para entrega:** "🛵 Seu pedido de *Loja* saiu para entrega! / No link você acompanha a entrega pelo mapa, vê a previsão e pode falar com o motoboy pelo chat: *link*"
 - **Com código na entrega** (opção da loja ligada, pedido com celular e fora do iFood), a mesma mensagem termina com: "🔑 O *código de entrega* também está no link. Informe ao motoboy quando ele chegar." Os números ficam só na página.
 - **Está chegando:** "📍 Seu pedido de *Loja* está chegando! O motoboy já está perto do seu endereço. / Acompanhe por aqui: *link*"
+
+- **Chegou** (só quando o "está chegando" não saiu; proposto em 28/12/2026): "🏠 O motoboy chegou com o seu pedido de *Loja*! Ele está te esperando na porta. / Se precisar, fale com ele pelo chat: *link*", com "🔑 Informe o *código de entrega* que está no link." na mesma regra do código. Pela Meta, sai o modelo do "está chegando".
 
 O texto diz "acompanha a entrega pelo mapa", e não "vê o motoboy": antes da vez do cliente, a página mostra só a região aproximada.
 
