@@ -116,15 +116,22 @@ fun paymentTitle(payment: StopPayment?): String = when {
     }
 }
 
-/** What else the courier needs for it, or null. */
-fun paymentDetail(payment: StopPayment?): String? {
-    val change = payment?.changeCents
-    return when {
-        payment == null -> "Confirme com a loja se está pago antes de entregar."
-        change != null -> "Troco para ${reais(payment.changeForCents ?: 0)}: devolva ${reais(change)}"
-        payment.method == "CARD" -> "Na maquininha"
-        payment.method == "PIX" -> "Pelo QR da maquininha ou pela chave Pix da loja"
-        else -> null
+/**
+ * The payment beside the deadline, in half a card: how to collect ("Cobrar no cartão"), the one thing to
+ * read ("R$ 45,90") and what else the courier needs, in short lines under it.
+ */
+data class PaymentFact(val label: String, val value: String, val details: List<String> = emptyList())
+
+fun paymentFact(payment: StopPayment?): PaymentFact {
+    if (payment == null) return PaymentFact("Pagamento", "Não informado", listOf("Pergunte à loja antes de entregar"))
+    if (!payment.collects) return PaymentFact("Pagamento", "Já pago", listOf("Não cobrar"))
+    val amount = reais(payment.amountDueCents ?: 0)
+    return when (payment.method) {
+        "CASH" -> PaymentFact("Cobrar dinheiro", amount, payment.changeCents?.let {
+            listOf("Troco p/ ${reais(payment.changeForCents ?: 0).removeSuffix(",00")}", "Devolva ${reais(it)}")
+        }.orEmpty())
+        "CARD" -> PaymentFact("Cobrar no cartão", amount, listOf("Na maquininha"))
+        else -> PaymentFact("Cobrar no Pix", amount, listOf("QR da maquininha ou chave da loja"))
     }
 }
 
@@ -264,7 +271,10 @@ fun stopLabel(stop: Stop): String = when (stop.status) {
  */
 enum class DeadlineTone { ON_TIME, NEAR, CRITICAL, LATE }
 
-data class Countdown(val text: String, val tone: DeadlineTone)
+/** [left] is the time ("Atrasado 3h54"), [limit] the hour it counts to ("era até 11:30"). */
+data class Countdown(val left: String, val limit: String, val tone: DeadlineTone) {
+    val text: String get() = "$left · $limit"
+}
 
 const val NEAR_DEADLINE_MINUTES = 10L
 const val CRITICAL_DEADLINE_MINUTES = 5L
@@ -278,15 +288,16 @@ fun countdown(deadlineAt: String?, now: java.time.Instant, zone: ZoneId = ZoneId
     val clock = clockTime(deadlineAt, zone)
     val millis = java.time.Duration.between(now, due).toMillis()
     fun span(minutes: Long) = if (minutes < 60) "$minutes min"
-        else "${minutes / 60}h" + (minutes % 60).let { if (it > 0) " $it min" else "" }
+        else "${minutes / 60}h" + (minutes % 60).let { if (it > 0) "$it".padStart(2, '0') else "" }
     if (millis <= 0) {
         val late = -millis / 60_000
         val lateText = when {
             late == 0L -> "Atrasado agora"
-            late >= 24 * 60 -> "Atrasado mais de 1 dia"
+            late >= 48 * 60 -> "Atrasado ${late / (24 * 60)} dias"
+            late >= 24 * 60 -> "Atrasado 1 dia"
             else -> "Atrasado ${span(late)}"
         }
-        return Countdown("$lateText · era até $clock", DeadlineTone.LATE)
+        return Countdown(lateText, "era até $clock", DeadlineTone.LATE)
     }
     val left = (millis + 59_999) / 60_000
     val tone = when {
@@ -294,7 +305,7 @@ fun countdown(deadlineAt: String?, now: java.time.Instant, zone: ZoneId = ZoneId
         left <= NEAR_DEADLINE_MINUTES -> DeadlineTone.NEAR
         else -> DeadlineTone.ON_TIME
     }
-    return Countdown("Faltam ${span(left)} · até $clock", tone)
+    return Countdown("Faltam ${span(left)}", "até $clock", tone)
 }
 
 private val CEP = Regex("""\d{5}-?\d{3}""")

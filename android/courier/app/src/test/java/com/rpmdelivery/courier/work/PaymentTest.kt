@@ -12,15 +12,21 @@ class PaymentTest {
 
     @Test fun eachStopSaysWhetherToCollectAndHowMuch() {
         assertEquals("Já pago · não cobrar", paymentTitle(StopPayment("PAID", null, null)))
-        assertNull(paymentDetail(StopPayment("PAID", null, null)))
         assertEquals("Cobrar R$ 45,90 no cartão", paymentTitle(StopPayment("CARD", 4590, null)))
-        assertEquals("Na maquininha", paymentDetail(StopPayment("CARD", 4590, null)))
         assertEquals("Cobrar R$ 30,00 no Pix", paymentTitle(StopPayment("PIX", 3000, null)))
         assertEquals("Cobrar R$ 52,90 em dinheiro", paymentTitle(StopPayment("CASH", 5290, 10000)))
-        assertEquals("Troco para R$ 100,00: devolva R$ 47,10", paymentDetail(StopPayment("CASH", 5290, 10000)))
-        assertNull("exact cash, no change", paymentDetail(StopPayment("CASH", 5290, null)))
         assertEquals("Pagamento não informado", paymentTitle(null))
-        assertEquals("Confirme com a loja se está pago antes de entregar.", paymentDetail(null))
+    }
+
+    @Test fun besideTheDeadlineTheAmountStandsAloneAndTheRestGoesUnderIt() {
+        assertEquals(PaymentFact("Pagamento", "Já pago", listOf("Não cobrar")), paymentFact(StopPayment("PAID", null, null)))
+        assertEquals(PaymentFact("Cobrar no cartão", "R$ 45,90", listOf("Na maquininha")), paymentFact(StopPayment("CARD", 4590, null)))
+        assertEquals(PaymentFact("Cobrar no Pix", "R$ 30,00", listOf("QR da maquininha ou chave da loja")), paymentFact(StopPayment("PIX", 3000, null)))
+        assertEquals(PaymentFact("Cobrar dinheiro", "R$ 52,90", listOf("Troco p/ R$ 100", "Devolva R$ 47,10")),
+            paymentFact(StopPayment("CASH", 5290, 10000)))
+        assertEquals(listOf("Troco p/ R$ 60,50", "Devolva R$ 7,60"), paymentFact(StopPayment("CASH", 5290, 6050)).details)
+        assertEquals("exact cash, no change", PaymentFact("Cobrar dinheiro", "R$ 52,90"), paymentFact(StopPayment("CASH", 5290, null)))
+        assertEquals(PaymentFact("Pagamento", "Não informado", listOf("Pergunte à loja antes de entregar")), paymentFact(null))
     }
 
     @Test fun theRouteSaysWhatToTakeFromTheStore() {
