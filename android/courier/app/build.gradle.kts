@@ -82,6 +82,8 @@ android {
                 "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
             )
             it.testLogging.events("passed", "failed", "skipped")
+            // The reason of a failure in the log itself, not only in the report.
+            it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
     }
     lint {
