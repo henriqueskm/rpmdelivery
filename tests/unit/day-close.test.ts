@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { closeQuestion, dayTime, ordersLine, parseClosedDays, parseDayClose, parseDayReport, shiftLine } from "../../features/day-close/day-close.ts";
 import { dayNotice, dayOf, minutesTo, nextCloseText } from "../../features/day-close/schedule.ts";
-import { closedLine, dayPaymentText, dayTitle, dayTotals, nameList, occurrenceText } from "../../features/day-close/summary-text.ts";
+import { closedLine, dayPaymentText, dayTitle, dayTotals, nameList, occurrenceText, shortNames } from "../../features/day-close/summary-text.ts";
 
 const report = {
   periodStart: "2026-11-24T13:00:00Z", periodEnd: "2026-11-25T04:10:00Z",
@@ -87,6 +87,8 @@ test("a noite pertence ao dia em que começou", () => {
 
 test("o resumo em palavras e os totais", () => {
   assert.equal(nameList(["Ana", "Bia", "Caio"]), "Ana, Bia e Caio");
+  assert.equal(shortNames(["A", "B", "C", "D"]), "A, B, C e D");
+  assert.equal(shortNames(["A", "B", "C", "D", "E"]), "A, B, C e mais 2");
   assert.equal(closedLine({ ...report, automatic: true, waitedFor: ["Ana", "Bia"], stillOut: ["Bia"] }),
     "Fechado sozinho às 01:10, depois que Ana voltou. Conta desde 24/11, 10:00.");
   assert.equal(closedLine({ ...report, closedBy: "Bia" }), "Fechado por Bia às 01:10. Conta desde 24/11, 10:00.");

@@ -36,6 +36,19 @@ for (const layout of LAYOUTS) test(`aviso de 10 minutos, adiar e voltar atrás (
   await expect(notice(page)).toContainText("O dia fecha às");
   await notice(page).getByRole("button", { name: "Tudo bem" }).click();
   await expect(notice(page)).toHaveCount(0);
+  await expect(page.locator(".ops-alert-count")).toBeFocused();
+});
+
+test("no celular, o aviso sai da frente de uma aba aberta do mapa e volta depois", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "No computador a aba e o aviso ficam em lados opostos.");
+  const day = dayCloseBackend();
+  day.state.dayClose = day.schedule(-3, { blockedBy: "ORDERS" });
+  await open(page, day, "map");
+  await expect(notice(page)).toBeVisible();
+  await page.getByRole("button", { name: /^Pedidos/ }).click();
+  await expect(notice(page)).toBeHidden();
+  await page.getByRole("button", { name: "Fechar Pedidos" }).click();
+  await expect(notice(page)).toBeVisible();
 });
 
 test("em dia sem movimento não há aviso, e um horário distante também não", async ({ page }) => {
@@ -74,6 +87,9 @@ for (const layout of LAYOUTS) test(`pedido sem rota segura o fechamento (${layou
   await expect(notice(page)).toContainText(/Sem resposta até \d{2}:\d{2}, fecha e o pedido aparece no resumo\./);
   expect(await noSidewaysScroll(page)).toBe(true);
   await notice(page).getByRole("button", { name: "Fechar assim mesmo" }).click();
+  const question = page.getByRole("dialog", { name: "Fechar o dia agora?" });
+  await expect(question).toContainText("3 turnos terminam agora. Rafael Souza e Diego Ramos continuam em turno até voltar. 1 pedido fica sem rota e continua no painel.");
+  await question.getByRole("button", { name: "Fechar o dia" }).click();
   await expect(summaryOf(page)).toContainText("1 pedido ficou sem rota: #126, Vila Belém. Ele continua no painel.");
 });
 
@@ -102,6 +118,7 @@ test("o resumo abre sozinho até a loja concluir, corrige um pagamento e muda os
   await expect(occurrences).toContainText("#102 · Faltou item · Dani LimaItem enviado depois");
   expect(await noSidewaysScroll(page)).toBe(true);
 
+  await expect(summary).toContainText("Marcos Pereira1 sem pagamento");
   await expect(summary).toContainText("#106 sem forma de pagamento. Marcos Pereira pode ter recebido na porta.");
   await summary.getByRole("button", { name: "Informar o pagamento do pedido 106" }).click();
   const form = summary.getByRole("form", { name: "Pagamento do pedido 106" });
@@ -131,6 +148,21 @@ test("o resumo abre sozinho até a loja concluir, corrige um pagamento e muda os
   // The next reads of the board do not bring it back.
   await page.waitForResponse(/get_operations_board/);
   await expect(summary).toHaveCount(0);
+});
+
+test("pelo teclado, nada do resumo fica escondido atrás do título ou dos botões", async ({ page }) => {
+  const day = dayCloseBackend();
+  day.state.daySummary = "close-1";
+  await open(page, day, "map");
+  await summaryOf(page).getByText("Dani Lima", { exact: true }).click();
+  for (const key of [...Array(12).fill("Tab"), ...Array(12).fill("Shift+Tab")]) {
+    await page.keyboard.press(key);
+    expect(await page.evaluate(() => {
+      const active = document.activeElement!, { x, y, width, height } = active.getBoundingClientRect();
+      const top = document.elementFromPoint(x + width / 2, y + height / 2);
+      return !active.closest(".day-summary") || active.contains(top) || top!.contains(active);
+    }), key).toBe(true);
+  }
 });
 
 test("o resumo espera a loja terminar o que está fazendo", async ({ page }) => {

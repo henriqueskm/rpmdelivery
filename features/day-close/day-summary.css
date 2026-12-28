@@ -2,17 +2,18 @@
  * "Resumo do dia" (day-summary-view.tsx), in the panel's "Fechar o dia" and over the panel or Relatórios. Two classes
  * in every rule that a page's own `h2`, `p` or `button` rules could reach.
  */
-.day-summary { width: min(840px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px); margin: auto; padding: 0; overflow: auto; border: 0; border-radius: 16px; background: #fff; color: var(--foreground); font-size: 15px; line-height: 1.45; box-shadow: 0 16px 48px rgb(18 30 24 / 0.34); }
+.day-summary { width: min(840px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px); margin: auto; padding: 0; overflow: hidden; border: 0; border-radius: 16px; background: #fff; color: var(--foreground); font-size: 15px; line-height: 1.45; box-shadow: 0 16px 48px rgb(18 30 24 / 0.34); }
+/* Only what is between the title and the buttons scrolls: a control reached by keyboard is never under them. */
+.day-summary[open] { display: flex; flex-direction: column; }
+.day-summary-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 2px 24px 20px; }
 .day-summary::backdrop { background: rgb(18 30 24 / 0.45); }
-.day-summary-top { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 18px 12px 12px 24px; background: #fff; }
+.day-summary-top { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 12px 6px 24px; }
 .day-summary-top h2 { font-size: 25px; font-weight: 600; line-height: 1.15; letter-spacing: -0.6px; }
-.day-summary-top p { margin-top: 4px; color: var(--muted); font-size: 14px; }
-.day-summary-top > div { min-width: 0; overflow-wrap: anywhere; }
-.day-summary-end { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--line); background: #fff; }
+.day-summary-scroll > .day-closed-line { margin-bottom: 14px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.day-summary-end { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--line); }
 .day-summary-end p { flex: 1; color: #215a30; font-size: 14px; }
 
 .day-summary-body { display: grid; gap: 22px; min-width: 0; }
-.day-summary > .day-summary-body { padding: 2px 24px 20px; }
 .day-summary-body > * { min-width: 0; }
 .day-summary-body :is(p, h3, ul, dl, dd) { margin: 0; }
 .day-summary-body ul { padding: 0; list-style: none; }
@@ -42,13 +43,13 @@
 .day-pending p { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
 
 .day-methods { margin-top: 8px; }
-.day-methods li { display: grid; grid-template-columns: 92px minmax(0, 1fr) 82px 110px; align-items: center; gap: 12px; min-height: 34px; font-variant-numeric: tabular-nums; }
+.day-methods li { display: grid; grid-template-columns: 92px minmax(0, 1fr) 82px minmax(110px, max-content); align-items: center; gap: 12px; min-height: 34px; font-variant-numeric: tabular-nums; }
 .day-methods i { height: 12px; overflow: hidden; border-radius: 3px; background: #edf0ea; }
 .day-methods i::before { content: ""; display: block; width: var(--share); height: 100%; background: #285a43; }
 .day-methods :is(small, b, em) { text-align: right; }
 .day-methods :is(small, em) { color: var(--muted); font-size: 13px; font-style: normal; }
-.day-methods b { font-weight: 650; }
-.day-methods li[data-paid] { grid-template-columns: minmax(0, 1fr) 82px 110px; margin-top: 4px; padding-top: 4px; border-top: 1px solid #edf0ea; }
+.day-methods b { font-weight: 650; white-space: nowrap; }
+.day-methods li[data-paid] { grid-template-columns: minmax(0, 1fr) 82px minmax(110px, max-content); margin-top: 4px; padding-top: 4px; border-top: 1px solid #edf0ea; }
 
 .day-couriers-head, .day-courier-line { display: grid; grid-template-columns: minmax(0, 1.5fr) 70px 110px 110px 118px 16px; align-items: center; gap: 10px; }
 .day-couriers-head { padding: 6px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; }
@@ -57,6 +58,7 @@
 .day-courier-line { min-height: 56px; list-style: none; font-variant-numeric: tabular-nums; }
 .day-courier-line::-webkit-details-marker { display: none; }
 .day-courier-line strong { font-weight: 650; overflow-wrap: anywhere; }
+.day-courier-line strong small { display: block; color: #8a4a08; font-size: 13px; font-weight: 600; }
 .day-courier-line b { font-weight: 700; }
 summary.day-courier-line { cursor: pointer; }
 summary.day-courier-line::after { content: "›"; color: var(--muted); font-size: 20px; text-align: center; transition: rotate 140ms ease; }
@@ -91,9 +93,9 @@ summary.day-courier-line::after { content: "›"; color: var(--muted); font-size
 .day-occurrences li > span[data-open]:last-child { color: #a1260f; font-weight: 600; }
 
 @media (max-width: 680px) {
-  .day-summary-top { padding: 14px 6px 10px 16px; }
+  .day-summary-top { padding: 8px 6px 4px 16px; }
   .day-summary-top h2 { font-size: 22px; }
-  .day-summary > .day-summary-body { padding-inline: 16px; }
+  .day-summary-scroll { padding-inline: 16px; }
   .day-summary-end { flex-wrap: wrap; padding-inline: 16px; }
   .day-summary-end p { flex-basis: 100%; }
   .day-summary-end p:empty { display: none; }
@@ -102,8 +104,8 @@ summary.day-courier-line::after { content: "›"; color: var(--muted); font-size
   .day-numbers > div, .day-numbers > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
   .day-numbers > div + div { border-left: 0; }
   .day-numbers dt + dd { grid-area: 1 / 2 / 3; font-size: 22px; }
-  .day-methods li { grid-template-columns: 66px minmax(0, 1fr) 66px 92px; gap: 8px; }
-  .day-methods li[data-paid] { grid-template-columns: minmax(0, 1fr) 66px 92px; }
+  .day-methods li { grid-template-columns: 66px minmax(0, 1fr) 66px minmax(92px, max-content); gap: 8px; }
+  .day-methods li[data-paid] { grid-template-columns: minmax(0, 1fr) 66px minmax(92px, max-content); }
   .day-couriers-head { display: none; }
   .day-courier-line { grid-template-columns: minmax(0, 1fr) auto 16px; gap: 0 10px; padding: 9px 0; }
   .day-courier-line > strong { grid-area: 1 / 1; }
@@ -122,7 +124,8 @@ summary.day-courier-line::after { content: "›"; color: var(--muted); font-size
 @media print {
   body:has(> .day-summary[open]) > :not(.day-summary) { display: none; }
   .day-summary { position: absolute; inset: 0; width: 100%; height: auto; max-height: none; overflow: visible; border-radius: 0; box-shadow: none; }
-  .day-summary-top, .day-summary-end { position: static; }
+  .day-summary[open] { display: block; }
+  .day-summary-scroll { overflow: visible; }
   .day-summary :is(button, .day-correct), .day-summary-end { display: none; }
   .day-methods i { border: 1px solid #9aa69c; print-color-adjust: exact; }
   .day-methods i::before { print-color-adjust: exact; }

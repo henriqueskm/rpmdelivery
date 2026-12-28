@@ -94,8 +94,9 @@ function Courier({ courier, deliveries, editing, onEdit, correct }: {
   const holdsEdit = !!deliveries?.some(d => d.deliveryId === editing);
   // "Informar" opens the courier; it stays open after the correction.
   if (holdsEdit && !open) setOpen(true);
+  const missing = correct ? deliveries?.filter(d => !d.method).length : 0;
   const line = <>
-    <strong dir="auto">{courier.name}</strong>
+    <strong dir="auto">{courier.name}{!!missing && <small>{missing} sem pagamento</small>}</strong>
     <span data-label="Entregas:">{courier.deliveries}</span>
     <span data-label="Encosta:">{formatMoney(courier.shiftFeeCents)}</span>
     <span data-label="Por entrega:">{formatMoney(courier.deliveryFeesCents)}</span>

@@ -59,16 +59,17 @@ export default function DaySummaryDialog({ restaurantId, closeId, onClose, onCor
     onCancel={event => { event.stopPropagation(); if (editing) { event.preventDefault(); edit(null); } }}
     onClose={event => { event.stopPropagation(); onClose(); }}>
     <header className="day-summary-top">
-      <div>
-        <h2 id="day-summary-title">{report ? `Resumo de ${dayTitle(report.periodEnd)}` : "Resumo do dia"}</h2>
-        {report && <p>{closedLine(report)}</p>}
-      </div>
+      <h2 id="day-summary-title">{report ? `Resumo de ${dayTitle(report.periodEnd)}` : "Resumo do dia"}</h2>
       <button type="button" className="day-close" aria-label="Fechar o resumo" onClick={() => dialog.current?.close()}>×</button>
     </header>
-    {report ? <DaySummaryView report={report} editing={editing} onEdit={edit} correct={report.deliveries && correct} />
-      : error ? <div className="day-summary-body" role="alert"><p>{error}</p>
+    <div className="day-summary-scroll">
+      {report ? <>
+        <p className="day-closed-line">{closedLine(report)}</p>
+        <DaySummaryView report={report} editing={editing} onEdit={edit} correct={report.deliveries && correct} />
+      </> : error ? <div className="day-summary-body" role="alert"><p>{error}</p>
         <div><button type="button" className="day-button" onClick={() => { setError(""); setAttempt(n => n + 1); }}>Tentar de novo</button></div></div>
-        : <p className="day-summary-body" role="status">Abrindo o resumo…</p>}
+        : <p role="status">Abrindo o resumo…</p>}
+    </div>
     {report && <footer className="day-summary-end">
       <p role="status">{notice}</p>
       <button type="button" className="day-button" onClick={() => window.print()}>Imprimir</button>

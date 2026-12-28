@@ -1,7 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import { minutesTo, storeTime, type DayNotice, type DaySchedule } from "./schedule";
-import { nameList } from "./summary-text";
+import { shortNames } from "./summary-text";
 import "./day-notice.css";
 
 /** What of the panel the notice talks about. */
@@ -44,8 +44,8 @@ function content(notice: DayNotice, schedule: DaySchedule, panel: DayOnPanel, no
       return {
         title: `O dia fecha às ${storeTime(schedule.dueAt)}`,
         body: <p>{minutes === 1 ? "Falta 1 minuto." : `Faltam ${minutes} minutos.`}
-          {inLine.length > 0 && ` ${inLine.length === 1 ? `O turno de ${inLine[0]} termina` : `Os turnos de ${nameList(inLine)} terminam`} junto.`}
-          {onRoute.length > 0 && ` Antes de fechar, espera ${nameList(onRoute)} voltar${onRoute.length > 1 ? "em" : ""} da rua.`}</p>,
+          {inLine.length > 0 && ` ${inLine.length === 1 ? `O turno de ${inLine[0]} termina` : `Os turnos de ${shortNames(inLine)} terminam`} junto.`}
+          {onRoute.length > 0 && ` Antes de fechar, espera ${shortNames(onRoute)} voltar${onRoute.length > 1 ? "em" : ""} da rua.`}</p>,
         buttons: <>{button("Adiar 30 min", actions.postpone, true)}{button("Tudo bem", actions.dismiss)}</>,
       };
     }
@@ -59,7 +59,7 @@ function content(notice: DayNotice, schedule: DaySchedule, panel: DayOnPanel, no
     }
     case "routes":
       return {
-        title: onRoute.length ? `Esperando ${nameList(onRoute)} para fechar o dia` : "Esperando a volta da rua para fechar o dia",
+        title: onRoute.length ? `Esperando ${shortNames(onRoute)} para fechar o dia` : "Esperando a volta da rua para fechar o dia",
         body: <p>O dia fecha sozinho depois das entregas e da volta para a loja.</p>,
         buttons: <>{button("Fechar agora", actions.closeNow)}{button("Adiar 30 min", actions.postpone)}</>,
         small: "Fechando agora, o turno na rua continua e o que ainda for entregue entra no próximo resumo.",

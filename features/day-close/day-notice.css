@@ -27,4 +27,6 @@
   .ops-day-notice-actions { flex: 1; }
   .operations .ops-day-notice-actions button { flex: 1 1 auto; padding-inline: 10px; }
   .operations.is-map .ops-body > .ops-day-notice { top: 116px; right: 10px; left: 10px; width: auto; max-height: calc(100dvh - 200px); }
+  /* A tab is open over a small map: the notice comes back when it closes. */
+  .operations.is-map[data-drawer] .ops-body > .ops-day-notice { display: none; }
 }

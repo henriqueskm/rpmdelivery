@@ -40,8 +40,8 @@ Em **Dados da loja**, grupo "Fim do dia". Desligado por padrão. Só o dono ou o
 
 - **Quem fecha é o banco**, não o painel: um agendamento do `pg_cron` roda `private.close_due_days()` a cada minuto. Funciona com o computador da loja desligado.
 - **10 minutos antes,** o painel avisa e diz quais turnos terminam. **"Adiar 30 min"** vale só para aquele dia e pode ser repetido, até 12 horas depois do horário marcado. Dois balcões apertando juntos adiam uma vez só. "Voltar para 23:40" desfaz enquanto o horário não passou.
-- **Pedido sem rota no horário:** o dia não fecha, e o painel pergunta ("Ver pedido", "Fechar assim mesmo", "Adiar 30 min").
-- **Motoboy na rua no horário:** espera a volta à loja e fecha. "Fechar agora" pergunta antes e segue a regra do fechamento à mão.
+- **Pedido sem rota no horário:** o dia não fecha, e o painel pergunta ("Ver pedido", "Fechar assim mesmo", "Adiar 30 min"). Fechar pelo aviso sempre pede confirmação.
+- **Motoboy na rua no horário:** espera a volta à loja e fecha. "Fechar agora" segue a regra do fechamento à mão.
 - **Três horas sem solução:** fecha assim mesmo, e o resumo mostra o que ficou pendente.
 - **Dia sem movimento** (nenhum turno, pedido ou entrega desde o último fechamento): não fecha nem avisa.
 - **Fechar à mão** quando faltam 10 minutos ou menos, ou enquanto espera, conta como o fechamento do dia: o automático passa para o dia seguinte.

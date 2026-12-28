@@ -9,7 +9,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { DayCloseDialog, type DayCloseHandle } from "./day-close-dialog";
 import { DayNoticeCard, type DayOnPanel } from "./day-notice";
 import { dayNotice } from "./schedule";
-import { nameList } from "./summary-text";
+import { counted, shortNames } from "./summary-text";
 
 const DaySummaryDialog = dynamic(() => import("./day-summary-dialog"), { ssr: false });
 
@@ -83,6 +83,14 @@ export function DayCloseCenter({ live, state, now, quiet, ref, ask, ring, onShow
       setSummary((answer as { closeId: string }).closeId);
     });
   }
+  /** Closing ends shifts and cannot be undone: it always asks. */
+  function askToClose(consequence: string) {
+    const { inLine, onRoute } = panel;
+    ask({ title: "Fechar o dia agora?", action: "Fechar o dia", run: closeDay, body: [
+      inLine.length > 0 && `${counted(inLine.length, "turno termina", "turnos terminam")} agora.`,
+      onRoute.length > 0 && `${shortNames(onRoute)} continua${onRoute.length > 1 ? "m" : ""} em turno até voltar.`,
+      consequence].filter(Boolean).join(" ") });
+  }
   function leaveSummary() {
     if (summary && summary === board.daySummary) {
       setSeen(summary);
@@ -97,11 +105,14 @@ export function DayCloseCenter({ live, state, now, quiet, ref, ask, ring, onShow
       now={serverNow} pending={pending} error={error} actions={{
         postpone: () => void run(() => getSupabase().rpc("postpone_day_close", { p_restaurant_id: restaurantId, p_due_at: schedule.dueAt })),
         restore: () => void run(() => getSupabase().rpc("restore_day_close", { p_restaurant_id: restaurantId })),
-        closeNow: () => ask({ title: "Fechar o dia agora?", action: "Fechar o dia", run: closeDay,
-          body: `${panel.onRoute.length ? `${nameList(panel.onRoute)} continua${panel.onRoute.length > 1 ? "m" : ""} em turno até voltar. ` : ""}O que ainda for entregue entra no próximo resumo.` }),
-        closeAnyway: closeDay,
+        closeNow: () => askToClose("O que ainda for entregue entra no próximo resumo."),
+        closeAnyway: () => askToClose(`${counted(panel.waiting.length, "pedido fica", "pedidos ficam")} sem rota e ${panel.waiting.length === 1 ? "continua" : "continuam"} no painel.`),
         showOrder: id => { setDismissed(key); onShowOrder(id); },
-        dismiss: () => { setError(""); setDismissed(key); },
+        dismiss: () => {
+          setError(""); setDismissed(key);
+          // The button pressed is gone: the keyboard goes on from the top line, as with the occurrences.
+          requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".ops-alert-count")?.focus());
+        },
       }} />}
     <DayCloseDialog restaurantId={restaurantId} ref={ref} onClosed={() => void refresh()} onSummary={setSummary} />
     {summary && <DaySummaryDialog key={summary} restaurantId={restaurantId} closeId={summary} onClose={leaveSummary} />}

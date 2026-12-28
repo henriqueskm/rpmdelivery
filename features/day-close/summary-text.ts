@@ -6,6 +6,8 @@ import type { DayDelivery, DayOccurrence, DayPayment, DayReport } from "./day-cl
 export const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** "Ana", "Ana e Bruno", "Ana, Bruno e Carla". */
 export const nameList = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`;
+/** The first three, then how many more: "Ana, Bruno, Carla e mais 7". */
+export const shortNames = (names: string[]) => names.length <= 4 ? nameList(names) : `${names.slice(0, 3).join(", ")} e mais ${names.length - 3}`;
 
 /** "domingo, 27/12". */
 export const dayTitle = (closedAt: string) => `${storeWeekday(dayOf(closedAt))}, ${storeDate(dayOf(closedAt))}`;
