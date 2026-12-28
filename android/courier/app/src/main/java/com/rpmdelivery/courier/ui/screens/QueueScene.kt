@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.rpmdelivery.courier.R
 import com.rpmdelivery.courier.ui.theme.CoralFill
@@ -76,7 +77,7 @@ internal fun QueueScene(storeName: String, position: Int?, modifier: Modifier = 
             val x by animateDpAsState(if (inLine) first - step * (shown - 1 - ahead) else width + 30.dp,
                 if (motion) LineMoves else snap(), label = "rider-x")
             val alpha by animateFloatAsState(if (inLine) 1f else 0f, if (motion) tween(400, if (inLine) 0 else 300) else snap(), label = "rider-alpha")
-            if (alpha > 0f) Rider(rider, mine = ahead == 0, stage, Modifier.align(Alignment.BottomStart).absoluteOffset(x = x).padding(bottom = 9.dp).alpha(alpha))
+            if (alpha > 0f) Rider(rider, mine = ahead == 0, stage, Modifier.align(Alignment.BottomStart).absoluteOffset { IntOffset(x.roundToPx(), 0) }.padding(bottom = 9.dp).alpha(alpha))
         }
     }
 }
