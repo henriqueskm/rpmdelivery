@@ -87,7 +87,8 @@ internal fun Line(title: String, detail: String?, modifier: Modifier = Modifier,
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         leading?.invoke()
         Column(Modifier.weight(1f)) {
-            Column(Modifier.semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            // Read as one: the words alone, or the whole line when it is the button.
+            Column(if (onClick == null) Modifier.semantics(mergeDescendants = true) { } else Modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
                 detail?.let { Text(it, fontSize = 14.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }

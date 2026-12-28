@@ -529,8 +529,7 @@ private const val EARNINGS_GAIN_MS = 1_400L
 
 /**
  * The day's summary, dropped from the pill on the top line: what the day adds up to, its deliveries and
- * encosta, and the way into Ganhos. A tap on the
- * dimmed rest of the screen, the pill again or back closes it.
+ * encosta, and the way into Ganhos. A tap on the dimmed rest of the screen, the pill again or back closes it.
  */
 @Composable
 fun TodaySheet(work: WorkController, open: Boolean, onClose: () -> Unit) {

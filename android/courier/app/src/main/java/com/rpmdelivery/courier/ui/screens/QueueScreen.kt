@@ -195,9 +195,9 @@ private fun TodayStrip(today: Today, onHistory: () -> Unit) {
         if (LocalDensity.current.fontScale > 1.15f) Column(open.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             values.forEach { (value, label) ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, style = tabular())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, style = tabular())
                 }
             }
         } else Row(open.fillMaxWidth().height(IntrinsicSize.Min)) {

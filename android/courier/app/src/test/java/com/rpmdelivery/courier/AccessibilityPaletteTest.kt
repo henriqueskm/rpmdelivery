@@ -2,11 +2,14 @@ package com.rpmdelivery.courier
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import com.rpmdelivery.courier.ui.theme.CourierPalette
 import com.rpmdelivery.courier.ui.theme.DarkColors
 import com.rpmdelivery.courier.ui.theme.DarkPalette
+import com.rpmdelivery.courier.ui.theme.DayStage
 import com.rpmdelivery.courier.ui.theme.LightColors
 import com.rpmdelivery.courier.ui.theme.LightPalette
+import com.rpmdelivery.courier.ui.theme.NightStage
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -32,13 +35,18 @@ class AccessibilityPaletteTest {
         "secondary text on background" to (s.onSurfaceVariant to s.background),
         "text on surfaceVariant" to (s.onSurface to s.surfaceVariant),
         "links and text buttons" to (s.primary to s.surface),
-        "filled buttons" to (s.onPrimary to s.primary),
+        "text on primary" to (s.onPrimary to s.primary),
+        "secondary text on surfaceVariant" to (s.onSurfaceVariant to s.surfaceVariant),
+        "chosen part of a selector" to (s.background to s.onSurface),
         "white on coral fill" to (Color.White to p.coralFill),
         "white on green fill" to (Color.White to p.greenFill),
         "white on the earnings pill" to (Color.White to p.pill),
         "green on soft green" to (p.green to p.softGreen),
         "coral on soft coral" to (p.coral to p.softCoral),
         "amber on soft amber" to (p.amber to p.softAmber),
+        "text on soft amber" to (p.ink to p.softAmber),
+        "secondary text on soft amber" to (s.onSurfaceVariant to p.softAmber),
+        "amber on surface" to (p.amber to s.surface),
         "text on soft green" to (p.ink to p.softGreen),
         "text on soft coral" to (p.ink to p.softCoral),
         "green on surface" to (p.green to s.surface),
@@ -49,6 +57,18 @@ class AccessibilityPaletteTest {
     @Test fun lightAndDarkPalettesMeetNormalTextContrast() {
         for ((theme, palette, scheme) in listOf(Triple("light", LightPalette, LightColors), Triple("dark", DarkPalette, DarkColors))) {
             for ((name, colors) in pairs(palette, scheme)) {
+                val value = contrast(colors.first, colors.second)
+                assertTrue("$theme: $name must be >= 4.5, got $value", value >= 4.5)
+            }
+        }
+    }
+
+    @Test fun theWaitingScreenKeepsItsWordsReadableByDayAndByNight() {
+        for ((theme, stage, palette) in listOf(Triple("light", DayStage, LightPalette), Triple("dark", NightStage, DarkPalette))) {
+            val words = listOf("place in line" to (palette.ink to stage.sky),
+                "waiting time" to (palette.ink.copy(alpha = 0.8f).compositeOver(stage.sky) to stage.sky),
+                "store sign" to (stage.signText to stage.sign))
+            for ((name, colors) in words) {
                 val value = contrast(colors.first, colors.second)
                 assertTrue("$theme: $name must be >= 4.5, got $value", value >= 4.5)
             }
