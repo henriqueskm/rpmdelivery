@@ -75,7 +75,7 @@ Uma entrega só entra numa rota se estiver **WAITING**, verificado com a linha t
 | `update_route_composition(restaurant, route, expected_version, delivery_ids[])` | Só PREPARING. `expected_version` diferente da atual → `RPM_ROUTE_STALE` (a tela recarrega). Mudar o **conjunto** limpa a liberação; só reordenar mantém. Toda mudança incrementa a versão. Lista idêntica é no-op. |
 | `release_route_pickup(restaurant, route, expected_version)` | Só PREPARING e na versão atual. Repetir mantém o horário original. |
 | `revoke_route_pickup(restaurant, route)` | Só PREPARING. Repetir é sucesso. Depois de ON_ROUTE é recusado. |
-| `cancel_route(restaurant, route)` | Só PREPARING. Entregas voltam para WAITING; o motoboy volta a ficar livre. Repetir é sucesso. Com o despacho automático ligado, as entregas ficam fora dele (`auto_dispatch_held_at`, migration `20270108120000`) até entrarem numa rota ou até `return_to_auto_dispatch`. |
+| `cancel_route(restaurant, route)` | Só PREPARING. Entregas voltam para WAITING; o motoboy volta a ficar livre. Repetir é sucesso. Com o despacho automático ligado, as entregas ficam fora dele (`auto_dispatch_held_at`, migration `20270110120000`) até entrarem numa rota ou até `return_to_auto_dispatch`. |
 | `return_to_auto_dispatch(restaurant, deliveries[])` | "Devolver ao automático": pedidos de rota cancelada voltam para o despacho automático. Responde quantos mudaram; repetir é sucesso com 0. |
 
 Atribuir e liberar **não** disparam tracking nem notificação ao cliente; isso só acontece no início da rota (fatia 3).

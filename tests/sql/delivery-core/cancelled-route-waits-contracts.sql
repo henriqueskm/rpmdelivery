@@ -1,4 +1,4 @@
--- Contracts for a cancelled route out of the automatic dispatch (migration 20270108120000). A fresh store
+-- Contracts for a cancelled route out of the automatic dispatch (migration 20270110120000). A fresh store
 -- (2000), owner 2001, courier 2002 (couriers.id 2003); a second store (2010) with owner 2011.
 insert into auth.users(id,email,raw_user_meta_data) select core_test.id(n),'core-'||n||'@fixture.invalid',
  jsonb_build_object('name','Synthetic '||n) from unnest(array[2001,2002,2011]) n;
