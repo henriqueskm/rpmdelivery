@@ -126,6 +126,11 @@ interface CourierWorkRepository {
     suspend fun markCustomerChatRead(deliveryId: String) = Unit
     /** Deletes the photo and the mark. */
     suspend fun removePhoto()
+    /**
+     * A still image of the streets around the courier's route (Edge Function route-map), [width] by [height] dp,
+     * without the pins; with a [deliveryId], the close-up of that stop. Null when there is none to show; the route never waits for it.
+     */
+    suspend fun routeMap(routeId: String, width: Int, height: Int, dark: Boolean, deliveryId: String? = null): RouteMap? = null
 }
 
 /** [meters]: with RPM_FAR_FROM_ADDRESS / RPM_FAR_FROM_STORE, how far the phone was. */
@@ -439,9 +444,22 @@ class SupabaseCourierWork(
         ping("dispatch-notifications", buildJsonObject { put("routeId", routeId) })
 
     /** Calls an Edge Function that only sends notices: its answer is not read. */
-    private suspend fun ping(function: String, body: JsonObject) {
-        val token = client.auth.currentSessionOrNull()?.accessToken ?: return
-        withContext(Dispatchers.IO) {
+    private suspend fun ping(function: String, body: JsonObject) { bestEffort(function, body) { it.responseCode } }
+
+    // The session is as it is now: an expired token only means no map until the app's own reads renew it.
+    override suspend fun routeMap(routeId: String, width: Int, height: Int, dark: Boolean, deliveryId: String?): RouteMap? =
+        bestEffort("route-map", buildJsonObject {
+            put("routeId", routeId); put("width", width); put("height", height); put("dark", dark)
+            deliveryId?.let { put("deliveryId", it) }
+        }) { answer ->
+            val frame = if (answer.responseCode == 200) MapFrame.parse(answer.getHeaderField("x-map-frame")) else null
+            frame?.let { RouteMap(width, height, it, answer.inputStream.use { stream -> stream.readBytes() }) }
+        }
+
+    /** One POST to an Edge Function that the work never waits for: no renewal of the session, null when signed out. */
+    private suspend fun <T> bestEffort(function: String, body: JsonObject, read: (HttpURLConnection) -> T): T? {
+        val token = client.auth.currentSessionOrNull()?.accessToken ?: return null
+        return withContext(Dispatchers.IO) {
             val connection = URL("$projectUrl/functions/v1/$function").openConnection() as HttpURLConnection
             try {
                 connection.requestMethod = "POST"
@@ -453,7 +471,7 @@ class SupabaseCourierWork(
                 connection.setRequestProperty("apikey", publishableKey)
                 connection.setRequestProperty("Content-Type", "application/json")
                 connection.outputStream.use { it.write(body.toString().toByteArray()) }
-                connection.responseCode
+                read(connection)
             } finally { connection.disconnect() }
         }
     }
