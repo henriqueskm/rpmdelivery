@@ -75,7 +75,7 @@ class TutorialTest {
             }
         }
         // The pictures are drawn, not read: a screen reader hears what each one shows instead of its buttons.
-        compose.onNodeWithContentDescription("Exemplo do menu aberto, com Início, Estabelecimentos, Ganhos, Meu cadastro, Avisos e permissões, Ajuda e Relatar erro ou sugestão").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Exemplo do menu aberto, com Início, Ganhos, Estabelecimentos, Meu cadastro, Avisos e permissões, Ajuda e Relatar erro ou sugestão").assertIsDisplayed()
         compose.onNodeWithText("Pular").assertDoesNotExist()
         compose.onNodeWithText("Voltar").performClick()
         compose.waitForIdle()
@@ -108,21 +108,21 @@ class TutorialTest {
         compose.onNodeWithText("Boas-vindas, Pessoa!").assertIsDisplayed()
         compose.onNodeWithText("Pular").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Pronto para começar?").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Onde você vai rodar hoje?").performScrollTo().assertIsDisplayed()
         assertFalse("seen once is enough", TutorialSeen.due(app))
 
         compose.onNodeWithContentDescription("Abrir menu").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Ajuda").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Ver o passo a passo do app").performScrollTo().assertHeightIsAtLeast(56.dp)
+        compose.onNodeWithText("Passo a passo do app").performScrollTo().assertHeightIsAtLeast(56.dp)
         captureEvidence(compose, "tutorial-help-390")
-        compose.onNodeWithText("Ver o passo a passo do app").performClick()
+        compose.onNodeWithText("Passo a passo do app").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Passo 1 de ${titles.size}").assertIsDisplayed()
         compose.onNodeWithText("Pular").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Ver o passo a passo do app").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Passo a passo do app").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun darkModeDrawsThePicturesDarkToo() {

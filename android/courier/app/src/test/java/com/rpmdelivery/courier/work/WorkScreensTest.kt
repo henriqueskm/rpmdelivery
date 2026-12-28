@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -67,7 +68,7 @@ class WorkScreensTest {
         compose.runOnIdle { controller.restore() }
     }
     private fun reload() { compose.runOnIdle { work.refresh() }; compose.waitForIdle() }
-    private fun node(text: String) = compose.onNodeWithText(text).performScrollTo()
+    private fun node(text: String, substring: Boolean = false) = compose.onNodeWithText(text, substring = substring).performScrollTo()
     /** Drags the thumb from its resting place to [share] of the track width. */
     private fun swipe(label: String, share: Float = 1f) {
         node(label).performTouchInput { swipeRight(startX = left + 32f, endX = left + (width - 1) * share, durationMillis = 400) }
@@ -76,18 +77,20 @@ class WorkScreensTest {
 
     @Test fun courierAsksForShiftWaitsInLineRunsTheRouteAndComesBack() {
         show()
-        node("Pronto para começar?").assertIsDisplayed()
+        node("Onde você vai rodar hoje?").assertIsDisplayed()
         captureEvidence(compose, "work-01-stores-390")
         assertNull("no shift, no service", shadowOf(app).peekNextStartedService())
         node("Pedir turno").assertHeightIsAtLeast(48.dp).performClick()
-        node("Aguardando a loja").assertIsDisplayed()
+        node("Aguardando a loja aprovar").assertIsDisplayed()
         node("Cancelar pedido de turno").assertIsDisplayed()
         // An open shift starts the shift service, which rings when the store answers.
         assertEquals(ShiftService::class.java.name, shadowOf(app).nextStartedService.component!!.className)
 
         fake.approve(); reload()
         node("1º").assertIsDisplayed()
-        node("Você é o próximo da fila").assertIsDisplayed()
+        node("Você é o próximo").assertIsDisplayed()
+        node("A próxima rota é sua").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Loja Cozinha da Vila").assertExists()
         compose.onNodeWithText("Turno pedido em Cozinha da Vila. Aguarde a loja aprovar.").assertDoesNotExist()
         captureEvidence(compose, "work-02-queue-390")
 
@@ -167,6 +170,7 @@ class WorkScreensTest {
         node("Deslize quando chegar na loja").assert(hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         node("Você está na fila").assertIsDisplayed()
         node("2º").assertIsDisplayed()
+        node("1 motoboy na sua frente").assertIsDisplayed()
         node("Chegada registrada. Você voltou para a fila.").assertIsDisplayed()
 
         // Ending the shift is a quiet link that asks first: a stray tap keeps the courier in line.
@@ -178,7 +182,7 @@ class WorkScreensTest {
         node("Você está na fila").assertIsDisplayed()
         node("Encerrar turno").performClick()
         compose.onNodeWithText("Sim, encerrar").performClick()
-        node("Pronto para começar?").assertIsDisplayed()
+        node("Onde você vai rodar hoje?").assertIsDisplayed()
     }
 
     @Test fun approvedFromHomeComesToTheStoreAndSwipesIntoTheLine() {
@@ -192,6 +196,7 @@ class WorkScreensTest {
         swipe("Deslize quando chegar na loja")
         assertTrue(fake.calls.contains("arrive_for_shift"))
         node("3º").assertIsDisplayed()
+        node("2 motoboys na sua frente").assertIsDisplayed()
         node("Você está na fila").assertIsDisplayed()
     }
 
@@ -199,9 +204,9 @@ class WorkScreensTest {
         show()
         node("Pedir turno").performClick()
         fake.approve(); reload()
-        node("Você é o próximo da fila").assertIsDisplayed()
+        node("Você é o próximo").assertIsDisplayed()
         fake.closeDay(); reload()
-        node("Pronto para começar?").assertIsDisplayed()
+        node("Onde você vai rodar hoje?").assertIsDisplayed()
         compose.onNode(hasTestTag("shift-ended-by-store")).performScrollTo().assertIsDisplayed()
         compose.onNode(hasText("Cozinha da Vila encerrou seu turno às", substring = true)).assertIsDisplayed()
         captureEvidence(compose, "work-12-shift-ended-by-store-390")
@@ -211,7 +216,8 @@ class WorkScreensTest {
         fake.home = fake.home.copy(stores = listOf(Store("r-2", "Pizzaria Sintética", "PENDING")))
         show()
         node("Nenhuma loja aprovada").assertIsDisplayed()
-        node("Aguardando a loja Pizzaria Sintética aprovar seu vínculo.").assertIsDisplayed()
+        node("Pizzaria Sintética").assertIsDisplayed()
+        node("Aguardando a loja aprovar seu vínculo.").assertIsDisplayed()
         fake.home = fake.home.copy(stores = listOf(fake.store))
         fake.failOnce("request_shift", WorkProblem.refused("RPM_SHIFT_OPEN_ELSEWHERE"))
         reload()
@@ -227,59 +233,76 @@ class WorkScreensTest {
             shift = Shift("shift-1", "r-1", "Cozinha da Vila", "AVAILABLE", 2, "2026-11-14T13:42:00+00:00"))
         show()
         fun menu() { compose.onNodeWithContentDescription("Abrir menu").performClick(); compose.waitForIdle() }
-        fun pick(label: String) { compose.onNodeWithText(label).performClick(); compose.waitForIdle() }
+        fun pick(label: String) { compose.onNodeWithText(label).performScrollTo().performClick(); compose.waitForIdle() }
+        // Each part has its own way back to Início, where the menu is.
+        fun back() { compose.onNodeWithContentDescription("Voltar ao início").assertHeightIsAtLeast(48.dp).performClick(); compose.waitForIdle() }
 
         menu()
         compose.onNodeWithText("Pessoa sintética").assertIsDisplayed()
-        compose.onNodeWithText("Honda CG 160 Fan · ABC1D23").assertIsDisplayed()
         compose.onNodeWithText("Em turno · Cozinha da Vila").assertIsDisplayed()
         compose.onNodeWithContentDescription("1 aguardando").assertIsDisplayed()
         captureEvidence(compose, "work-13-menu-390")
 
         pick("Estabelecimentos")
-        node("Aprovado").assertIsDisplayed()
-        node("Aguardando a loja").assertIsDisplayed()
+        node("Aguardando a loja aprovar").assertIsDisplayed()
         // The approved store: its address, a call and the way there.
-        node("Rua Loja 9, Itatiba · (11) 98765-0099").assertIsDisplayed()
+        node("Rua Loja 9, Itatiba").assertIsDisplayed()
         compose.onNodeWithContentDescription("Ligar para Cozinha da Vila").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithContentDescription("Como chegar em Cozinha da Vila").assertHeightIsAtLeast(48.dp)
         node("Ler convite de outra loja").assertIsDisplayed()
         captureEvidence(compose, "work-14-stores-390")
-        // A refused link, apart, with what to do.
-        compose.onNodeWithText("Vínculos recusados").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Recusado").assertExists()
-        compose.onNodeWithText("Se foi engano, fale com a loja e peça um novo convite.").assertExists()
+        // A refused link, apart and closed until asked for, with what to do.
+        compose.onNodeWithText("Lanches Sintéticos").assertDoesNotExist()
+        node("Vínculos recusados").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        node("Recusado desde", substring = true).assertIsDisplayed()
+        node("Se foi engano, fale com a loja e peça um novo convite.").assertIsDisplayed()
         // Back returns to Início, where the line is.
-        compose.runOnIdle { work.show(Section.Home) }
+        back()
         node("Você está na fila").assertIsDisplayed()
 
         menu(); pick("Meu cadastro")
         // No photo yet: the initials hold its place, and the button adds one.
         compose.onNodeWithContentDescription("Sem foto").assertIsDisplayed()
         node("PS").assertIsDisplayed()
-        node("Adicionar foto").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription("Adicionar foto").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Remover foto").assertDoesNotExist()
         assertTrue("the photo is read when Meu cadastro opens", fake.calls.contains("photo"))
         captureEvidence(compose, "work-15-profile-photo-390")
         node("(11) 98765-4321").assertIsDisplayed()
         node("ABC1D23").assertIsDisplayed()
-        menu(); pick("Avisos e permissões")
-        node("Pronto para os avisos").assertIsDisplayed()
-        menu(); pick("Ajuda")
+        // The explanations wait under the "?".
+        val explanation = compose.onNodeWithText("É o que a loja vê ao aprovar seu vínculo.", substring = true)
+        explanation.assertDoesNotExist()
+        compose.onNodeWithContentDescription("Sobre Meu cadastro").assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitForIdle()
+        explanation.assertIsDisplayed()
+        back(); menu(); pick("Avisos e permissões")
+        node("Notificações").assertIsDisplayed()
+        node("Bateria sem restrição").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Ativar Bateria sem restrição").performScrollTo().assertHeightIsAtLeast(48.dp)
+        captureEvidence(compose, "work-alerts-390")
+        back(); menu(); pick("Ajuda")
         // The notes of this version stay in Ajuda, above the questions.
-        node("Novidades da versão ${RELEASE_NOTES.version}").assertIsDisplayed()
-        node("Como falo com a loja?").assertIsDisplayed()
+        node("Novidades").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        node(RELEASE_NOTES.items.first().first).assertIsDisplayed()
+        // One answer open at a time.
+        node("Pedi turno e nada aconteceu").performClick()
+        node("Como falo com a loja?").performClick()
+        compose.waitForIdle()
+        node("Durante o turno, toque no balão", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("A loja precisa aprovar o turno no painel", substring = true).assertDoesNotExist()
         captureEvidence(compose, "work-help-notes-390")
-        node("Pedi turno e nada aconteceu").assertIsDisplayed()
-        menu(); compose.onNodeWithText("Relatar erro ou sugestão").performScrollTo().performClick(); compose.waitForIdle()
+        back(); menu(); pick("Relatar erro ou sugestão")
         node("Sugestão").performClick()
         node("Enviar para a RPM").assertIsNotEnabled()
-        node("Sua mensagem").performTextInput("Mostrar o troco maior")
+        compose.onNodeWithContentDescription("Sua mensagem").performTextInput("Mostrar o troco maior")
         captureEvidence(compose, "work-feedback-390")
         node("Enviar para a RPM").performClick()
         node("Mensagem enviada").assertIsDisplayed()
         assertEquals(listOf("IDEA:Mostrar o troco maior"), fake.feedback.values.toList())
-        node("Voltar ao início").performClick()
+        back()
         node("Você está na fila").assertIsDisplayed()
 
         menu(); pick("Sair")
@@ -287,7 +310,7 @@ class WorkScreensTest {
         compose.onNodeWithText("Seu turno em Cozinha da Vila continua aberto na loja, mas este celular para de receber avisos. Se terminou o dia, encerre o turno antes.")
             .assertIsDisplayed()
         assertTrue("nothing happens before confirming", controller.state.value.authenticated)
-        compose.onAllNodesWithText("Sair").filterToOne(hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithText("Sair da conta").assertHeightIsAtLeast(48.dp).performClick()
         compose.waitForIdle()
         assertFalse(controller.state.value.authenticated)
     }
@@ -312,7 +335,7 @@ class WorkScreensTest {
         node("Pedir vínculo").assertHeightIsAtLeast(48.dp).performClick()
         compose.waitForIdle()
         node("Pedido enviado para Pizzaria do Bairro. Quando a loja aprovar, ela aparece aqui.").assertIsDisplayed()
-        node("Aguardando a loja Pizzaria do Bairro aprovar seu vínculo.").assertIsDisplayed()
+        node("Aguardando a loja aprovar seu vínculo.").assertIsDisplayed()
         compose.onNodeWithText("Pedir vínculo").assertDoesNotExist()
     }
 
@@ -330,6 +353,9 @@ class WorkScreensTest {
     }
 
     @Test fun earningsButtonDropsTheDayAndOpensTheHistory() {
+        fake.historyDays = listOf(HistoryDay(LocalDate.now().toString(), "Cozinha da Vila", 3, 3000, 2100, 5100),
+            HistoryDay(LocalDate.now().minusDays(12).toString(), "Cozinha da Vila", 5, 3000, 3500, 6500))
+        fun back() { compose.onNodeWithContentDescription("Voltar ao início").performClick(); compose.waitForIdle() }
         fake.home = fake.home.copy(today = Today(3, 3000, 2100, 5100))
         show()
         // Off duty: the top line has the menu only, and no earnings to follow. "Sair" lives in the menu.
@@ -346,60 +372,60 @@ class WorkScreensTest {
         reload()
         pill.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
 
-        // Waiting in line: the checks for the alerts and the day so far fill the screen.
-        node("Pronto para os avisos").assertIsDisplayed()
-        node("Notificações · ligado").assertIsDisplayed()
-        node("Localização · ligado").assertIsDisplayed()
-        node("Uso de bateria · restrito").assertIsDisplayed()
-        // "Rota pronta para retirada" wakes the phone: on or off depends on the Android version.
-        compose.onNodeWithText("Abrir na liberação", substring = true).assertExists()
-        compose.onAllNodesWithText("Ativar")[0].assertHeightIsAtLeast(48.dp)
-        node("Seu dia").assertIsDisplayed()
-        node("Na fila desde").assertIsDisplayed()
-        node("Entregas hoje").assertIsDisplayed()
-        node("Encosta").assertIsDisplayed()
-        node("R$ 21,00").assertIsDisplayed()
-        node("A receber hoje").assertIsDisplayed()
+        // Waiting in line: what is missing for the phone to ring, one thing at a time, and the day so far.
+        node("O celular pode não tocar").assertIsDisplayed()
+        node("O uso de bateria está restrito.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Resolver: Bateria sem restrição").assertHeightIsAtLeast(48.dp)
+        node("em entregas", substring = true).assertIsDisplayed()
+        node("R$ 21,00", substring = true).assertIsDisplayed()
+        node("R$ 30,00", substring = true).assertIsDisplayed()
         captureEvidence(compose, "work-14-queue-blocks-390")
         assertFalse("past days are read only when the history opens", fake.calls.contains("history"))
-        node("Ver histórico").performClick()
-        node("Histórico").assertIsDisplayed()
-        node("Voltar").performClick()
+        // The day's strip opens Ganhos.
+        node("em entregas", substring = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("7 dias").assertIsSelected()
+        back()
         captureEvidence(compose, "work-11-today-390")
         // The pill drops the day's summary over the top of the screen; the pill again closes it.
         pill.performClick()
         compose.waitForIdle()
-        node("Resumo de hoje").assertIsDisplayed()
-        compose.onNodeWithContentDescription("A receber hoje: R$ 51,00, 3 entregas. Fechar o resumo do dia").assertIsDisplayed()
-        compose.onNodeWithText("Ver histórico completo").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Ver todos os ganhos").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         captureEvidence(compose, "work-11-today-sheet-390")
         compose.onNodeWithContentDescription("A receber hoje: R$ 51,00, 3 entregas. Fechar o resumo do dia").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Resumo de hoje").assertDoesNotExist()
-        // From the summary, the full history.
+        compose.onNodeWithText("Ver todos os ganhos").assertDoesNotExist()
+        // From the summary, the full history: the week in bars, the last day with earnings open.
         pill.performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Ver histórico completo").performClick()
+        compose.onNodeWithText("Ver todos os ganhos").performClick()
         compose.waitForIdle()
-        node("Histórico").assertIsDisplayed()
-        node("R$ 116,00").assertIsDisplayed()
-        node("8 entregas em 30 dias").assertIsDisplayed()
-        node("sáb., 14/11 · Cozinha da Vila").assertIsDisplayed()
-        node("3 entregas · encosta R$ 30,00 · entregas R$ 21,00").assertIsDisplayed()
+        node("3 entregas em 7 dias", substring = true).assertIsDisplayed()
+        val today = LocalDate.now()
+        compose.onNodeWithContentDescription("${today.dayOfMonth}: R$ 51,00", substring = true).assertIsSelected()
+        node("3 entregas · Cozinha da Vila", substring = true).assertIsDisplayed()
+        node("Encosta", substring = true).assertIsDisplayed()
+        // An older day is only in the 30 days.
+        node("30 dias").performClick()
+        compose.waitForIdle()
+        node("8 entregas em 30 dias", substring = true).assertIsDisplayed()
+        node("5 entregas · Cozinha da Vila", substring = true).performClick()
+        compose.waitForIdle()
+        node("R$ 35,00", substring = true).assertIsDisplayed()
         assertTrue(fake.calls.contains("history"))
         captureEvidence(compose, "work-12-history-390")
         compose.onNodeWithContentDescription("A receber hoje", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Resumo de hoje").assertDoesNotExist()
-        node("Voltar").performClick()
-        node("Você está na fila").assertIsDisplayed()
+        back()
+        node("Você é o próximo").assertIsDisplayed()
 
         // An empty month says so.
         fake.historyDays = emptyList()
         pill.performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Ver histórico completo").performClick()
-        node("Nenhum ganho nos últimos 30 dias.").assertIsDisplayed()
-        node("Voltar").performClick()
+        compose.onNodeWithText("Ver todos os ganhos").performClick()
+        compose.waitForIdle()
+        node("Nenhum ganho nos últimos 7 dias.").assertIsDisplayed()
+        back()
 
         // On the route it is still there.
         fake.home = fake.home.copy(today = Today(4, 3000, 2800, 5800),
@@ -414,11 +440,11 @@ class WorkScreensTest {
         // On the route too, the summary drops over the route; back closes it.
         compose.onNodeWithContentDescription("A receber hoje: R$ 58,00, 4 entregas. Ver o resumo do dia").performClick()
         compose.waitForIdle()
-        node("Resumo de hoje").assertIsDisplayed()
+        compose.onNodeWithText("Ver todos os ganhos").assertIsDisplayed()
         captureEvidence(compose, "work-13-route-today-sheet-390")
         compose.onNodeWithContentDescription("A receber hoje: R$ 58,00, 4 entregas. Fechar o resumo do dia").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Resumo de hoje").assertDoesNotExist()
+        compose.onNodeWithText("Ver todos os ganhos").assertDoesNotExist()
 
         // The route stays put; its stops and the store's phone slide up from the bottom.
         compose.onNodeWithText("Ligar para a loja").assertIsNotDisplayed()
@@ -456,7 +482,7 @@ class WorkScreensTest {
         reload()
         assertEquals(AuthScreen.Login, controller.state.value.screen)
         compose.onNodeWithText(AuthCopy.EXPIRED).assertIsDisplayed()
-        compose.onNodeWithText("Pronto para começar?").assertDoesNotExist()
+        compose.onNodeWithText("Onde você vai rodar hoje?").assertDoesNotExist()
     }
 
     @Test fun storeMessageShowsOnLojaAndTheCourierAnswersInFullScreen() {
@@ -573,14 +599,14 @@ class WorkScreensTest {
         // "Aparência" in the menu, following the phone at first.
         compose.onNodeWithContentDescription("Abrir menu").performClick()
         compose.waitForIdle()
-        // The sun at the top of the menu: the phone is light, so is the app.
-        val toggle = compose.onNodeWithContentDescription("Modo escuro")
-        toggle.assertIsOff().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription("Igual ao celular").performScrollTo().assertIsSelected()
+        val dark = compose.onNodeWithText("Escuro")
+        dark.assertIsNotSelected().assertHeightIsAtLeast(48.dp)
         captureEvidence(compose, "work-dark-00-choose-390")
-        toggle.performClick()
+        dark.performClick()
         compose.waitForIdle()
         assertEquals(ThemeMode.Dark, ThemePreference.mode(app).value)
-        toggle.assertIsOn()
+        dark.assertIsSelected()
         captureEvidence(compose, "work-dark-01-menu-390")
         // Kept on the phone: a new start reads it back.
         ThemePreference.reset()
@@ -609,16 +635,16 @@ class WorkScreensTest {
         compose.waitForIdle()
         captureEvidence(compose, "work-dark-07-chat-390")
 
-        // The moon again: back to the phone's own mode, which the app follows from then on.
+        // Back to the phone's own mode, which the app follows from then on.
         compose.onNodeWithText("‹ Voltar").performClick()
         compose.onNodeWithText("‹ Voltar").performClick()
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Abrir menu").performClick()
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Modo escuro").assertIsOn().performClick()
+        compose.onNodeWithContentDescription("Igual ao celular").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(ThemeMode.System, ThemePreference.mode(app).value)
-        compose.onNodeWithContentDescription("Modo escuro").assertIsOff()
+        compose.onNodeWithText("Escuro").assertIsNotSelected()
     }
 
     @Test fun aDeliveredStopShowsItsCheckThenTheNextComesInAndTheEarningsCountUp() {
