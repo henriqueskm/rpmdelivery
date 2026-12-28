@@ -178,6 +178,8 @@ import com.rpmdelivery.courier.shift.LocationCheck
 import com.rpmdelivery.courier.ui.components.LocationAlert
 import com.rpmdelivery.courier.ui.components.LocationOffCard
 import com.rpmdelivery.courier.ui.components.rememberLocationProblem
+import com.rpmdelivery.courier.ui.components.UpdatePrompt
+import com.rpmdelivery.courier.ui.components.rememberUpdatePrompt
 import com.rpmdelivery.courier.work.LOCATION_REMINDER_MS
 import com.rpmdelivery.courier.work.LocationProblem
 
@@ -267,6 +269,7 @@ fun WorkScreen(work: WorkController, registration: CourierRegistration, alerts: 
         retry = work::refresh,
         openHistory = work::openHistory,
         alertOff = alerts.off().firstOrNull(),
+        update = rememberUpdatePrompt(inShift = shiftOpen, free = state.home != null && state.home?.route == null),
         openAlerts = { work.show(Section.Alerts) },
         navigate = { query -> open(Intent(Intent.ACTION_VIEW, query.toUri()), "Nenhum aplicativo de mapas encontrado neste aparelho.") },
         position = { CurrentPosition.read(context) },
@@ -615,6 +618,8 @@ class WorkActions(
     /** The first thing off among what makes the phone ring in a pocket; null when it will ring. */
     val alertOff: AlertCheck? = null,
     val openAlerts: () -> Unit = {},
+    /** The app's newer version, when there is one and no route in hand. */
+    val update: UpdatePrompt? = null,
     /** Opens a geo: URI in the installed maps app. */
     val navigate: (String) -> Unit,
     /** The phone's latest GPS reading, if recent: the start of "Ver a rota inteira no Google Maps". */

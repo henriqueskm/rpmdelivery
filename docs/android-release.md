@@ -67,6 +67,12 @@ Quando a regra valer também para o APK por link:
   - publicação no mesmo link.
 
   O motoboy baixa e instala por cima, sem perder a conta nem os dados.
+- **Aviso dentro do app:** quem já tem uma versão com o aviso vê "Versão nova do app" no Início, com o botão "Atualizar". O app baixa o APK e abre o instalador do Android, que pede a confirmação do motoboy.
+  - **Como ele descobre:** ao abrir, no máximo uma vez por hora, o app lê para onde aponta o link fixo (`releases/latest/download/RpmDelivery-Motoboy.apk`). Basta publicar a release como **Latest**, com a tag `motoboy-vX.Y.Z` e o arquivo `RpmDelivery-Motoboy.apk`. Uma tag ou um nome diferente deixa o aviso sem aparecer.
+  - **Quando não aparece:** com rota na mão, porque instalar fecha o app e pararia o GPS. O app de teste (`.demo`) também não mostra.
+  - **Primeira vez:** o Android pede para permitir que o RpmDelivery instale apps. O cartão leva à tela certa.
+  - **Na fila:** depois de instalar, uma notificação chama o motoboy para abrir o app de novo; até lá, os avisos da fila não chegam.
+  - **Se falhar:** o cartão oferece tentar de novo ou baixar pelo navegador.
 
 Em todos os caminhos com registro, o pacote `com.rpmdelivery.courier` é registrado com a impressão digital da chave, e é preciso provar que se tem a chave assinando um APK.
 
