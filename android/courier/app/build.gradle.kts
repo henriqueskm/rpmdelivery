@@ -127,7 +127,9 @@ dependencies {
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     // The route's large map, drawn by the phone only while it is open. The still one needs none of this.
     // "-ndk27": built for phones with 16 KB memory pages too.
-    implementation("com.mapbox.extension:maps-compose-ndk27:11.37.1")
+    val mapbox = "11.37.1"
+    implementation("com.mapbox.maps:android-ndk27:$mapbox")
+    implementation("com.mapbox.extension:maps-compose-ndk27:$mapbox")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 
