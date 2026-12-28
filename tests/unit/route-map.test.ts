@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { frameFor, frameOf, imageUrl, readRequest, routePoints, type Frame, type Point } from "../../supabase/functions/_shared/route-map.ts";
+import { frameFor, frameOf, imageUrl, liveMap, readLive, readRequest, routePoints, type Frame, type Point } from "../../supabase/functions/_shared/route-map.ts";
 
 const routeId = "11111111-1111-4111-8111-111111111111";
 const deliveryId = "33333333-3333-4333-8333-333333333333", otherId = "22222222-2222-4222-8222-222222222222";
@@ -67,6 +67,12 @@ test("mapa da rota: de perto, a imagem é centrada na entrega", () => {
   assert.deepEqual(frameFor(pins, { ...request, deliveryId: null }), frameOf(pins, 600, 840));
 });
 
+test("mapa da rota: o mapa grande recebe o token do celular e os mesmos estilos das imagens", () => {
+  assert.equal(readLive({ routeId: routeId.toUpperCase(), live: true }), routeId);
+  for (const body of [null, { routeId }, { routeId, live: "true" }, { routeId: "x", live: true }]) assert.equal(readLive(body), null);
+  assert.deepEqual(liveMap("pk.app"), { token: "pk.app", dark: "mapbox://styles/rpmhenrique/ctjss7adxvyhg9x2z4ru9y58x", light: "mapbox://styles/mapbox/streets-v12" });
+});
+
 test("mapa da rota: ao Mapbox vai só centro, zoom, tamanho e tema", () => {
   const frame = frameOf([store, ...stops], 358, 164)!;
   const url = new URL(imageUrl(frame, { routeId, deliveryId: null, width: 358, height: 164, dark: true, ownCredits: false }, "tok"));
@@ -118,6 +124,25 @@ test("mapa da rota: a função lê a rota com o login do motoboy e devolve só a
     const refused = await ask({ routeId, width: 358, height: 164 });
     assert.equal(refused.status, 502);
     assert.ok(!(await refused.text()).includes("tok"));
+
+    // The large map: without its own public token there is none, and the server's never takes its place.
+    calls.length = 0;
+    for (const token of [undefined, "sk.secret"]) {
+      if (token) env.MAPBOX_APP_TOKEN = token;
+      const none = await ask({ routeId, live: true });
+      assert.equal(none.status, 503);
+      assert.ok(!/tok|sk\./.test(await none.text()));
+    }
+    assert.equal(calls.length, 0);
+    env.MAPBOX_APP_TOKEN = "pk.app";
+    assert.equal((await ask({ routeId, live: true }, null)).status, 401);
+    assert.equal((await ask({ routeId: otherId, live: true })).status, 404);
+    const live = await ask({ routeId, live: true });
+    assert.equal(live.status, 200);
+    assert.equal(live.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(await live.json(), liveMap("pk.app"));
+    assert.ok(calls.every(({ url }) => url.startsWith("https://db.test/")), "o Mapbox não é consultado");
+
     delete env.MAPBOX_ACCESS_TOKEN;
     assert.equal((await ask({ routeId, width: 358, height: 164 })).status, 503);
   } finally {

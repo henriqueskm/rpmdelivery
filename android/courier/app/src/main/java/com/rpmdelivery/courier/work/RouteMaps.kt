@@ -12,15 +12,16 @@ import java.io.File
 import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.ln
+import kotlin.math.log2
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sinh
 import kotlin.math.tan
 
-/** The strip over the route's card, or the map opened in full screen. */
-enum class MapKind { Strip, Full }
-
-/** Where the server cut the still map: the center of the image and its zoom. */
+/** What a map shows: its center and Mapbox's zoom. For the still one, where the server cut the image. */
 data class MapFrame(val longitude: Double, val latitude: Double, val zoom: Double) {
     /** How far a place is from the center of the image, in the image's own size (right and down are positive). */
     fun offset(point: MapPoint): MapOffset {
@@ -29,6 +30,23 @@ data class MapFrame(val longitude: Double, val latitude: Double, val zoom: Doubl
     }
 
     companion object {
+        /** Streets and their names, never a single block. */
+        private const val MAX_ZOOM = 16.0
+        // The large map's room for the pins at the borders, in dp: the buttons sit over its top.
+        private const val TOP = 116
+        private const val SIDE = 44
+        private const val BOTTOM = 40
+
+        /** The closest large map with every point inside. The server cuts the images the same way (_shared/route-map.ts). */
+        fun around(points: List<MapPoint>, width: Float, height: Float): MapFrame {
+            val xs = points.map { x(it.longitude) }; val ys = points.map { y(it.latitude) }
+            val across = max(xs.max() - xs.min(), 1e-12); val down = max(ys.max() - ys.min(), 1e-12)
+            val fit = min(max(width - 2 * SIDE, 1f) / across, max(height - TOP - BOTTOM, 1f) / down)
+            val zoom = log2(fit / 512).coerceIn(0.0, MAX_ZOOM)
+            val middle = (ys.min() + ys.max()) / 2 + (BOTTOM - TOP) / 2 / (512 * 2.0.pow(zoom))
+            return MapFrame((xs.min() + xs.max()) / 2 * 360 - 180, atan(sinh(PI * (1 - 2 * middle))) * 180 / PI, zoom)
+        }
+
         // Web Mercator over a world of size 1, as Mapbox draws it.
         private fun x(longitude: Double) = (longitude + 180) / 360
         private fun y(latitude: Double) = 0.5 - ln(tan(PI / 4 + latitude * PI / 360)) / (2 * PI)
@@ -87,6 +105,11 @@ class RouteMap(val width: Int, val height: Int, val frame: MapFrame, val image: 
     }
 }
 
+/** What the phone needs to draw the streets by itself: Mapbox's public token and the two styles. In the memory only. */
+class LiveMapAccess(val token: String, private val dark: String, private val light: String) {
+    fun style(dark: Boolean) = if (dark) this.dark else light
+}
+
 /** What the screen shows in the map's place. */
 sealed interface MapStatus {
     data object Loading : MapStatus
@@ -125,7 +148,7 @@ class DiskMapFiles(private val folder: File) : MapFiles {
  * The route's still maps. Each image is asked for once and kept on the phone until the route ends: a delivery
  * done, a new order of the stops or the app opened again only move the pins over the same image. A new image
  * is asked for only when a stop falls outside the one in hand, the phone changes theme or the space changes a lot.
- * Zooming in on a stop brings one more, its close-up, also kept.
+ * The large map is not one of these images: the phone draws it, with what [access] brings.
  */
 class RouteMaps(private val repository: CourierWorkRepository, private val files: MapFiles = MemoryMapFiles()) {
     private val mutable = MutableStateFlow<Map<String, MapStatus>>(emptyMap())
@@ -135,19 +158,17 @@ class RouteMaps(private val repository: CourierWorkRepository, private val files
     private val tries = mutableMapOf<String, Int>()
     /** Images that came for exactly these points: used as they are, never asked for again. */
     private val answered = mutableSetOf<String>()
+    private var access: LiveMapAccess? = null
     private var kept: String? = null
     private var cleaned = false
 
-    fun name(routeId: String, kind: MapKind, dark: Boolean) =
-        prefix(routeId) + "${kind.name.lowercase()}_${if (dark) "dark" else "light"}"
-    fun closeUpName(routeId: String, deliveryId: String, dark: Boolean) =
-        prefix(routeId) + "close_${prefix(deliveryId)}${if (dark) "dark" else "light"}"
+    fun name(routeId: String, dark: Boolean) = prefix(routeId) + "strip_${if (dark) "dark" else "light"}"
     /** Safe as the start of a file's name. */
     private fun prefix(routeId: String) = routeId.filter { it.isLetterOrDigit() || it == '-' } + "_"
 
     /** Brings the image for this space, from the phone or from the server. Cancelled when the screen goes away. */
-    suspend fun load(route: CourierRoute, kind: MapKind, dark: Boolean, width: Int, height: Int) {
-        val name = name(route.routeId, kind, dark)
+    suspend fun load(route: CourierRoute, dark: Boolean, width: Int, height: Int) {
+        val name = name(route.routeId, dark)
         val points = route.mapPoints()
         if (points.none { it.deliveryId != null }) return show(name, MapStatus.Missing)
         val question = "$name $width $height ${points.joinToString { "${it.longitude} ${it.latitude}" }}"
@@ -171,22 +192,19 @@ class RouteMaps(private val repository: CourierWorkRepository, private val files
         }
     }
 
-    /** The streets around one stop, asked for the first time the courier zooms in on it. */
-    suspend fun loadCloseUp(route: CourierRoute, deliveryId: String, dark: Boolean) {
-        val name = closeUpName(route.routeId, deliveryId, dark)
-        val stop = route.mapPoints().find { it.deliveryId == deliveryId } ?: return
-        val question = "$name ${stop.longitude} ${stop.latitude}"
-        val inHand = (mutable.value[name] as? MapStatus.Ready)?.map ?: files.read(name)?.let(RouteMap::decode)
-        // The store moved the pin: the old close-up shows other streets.
-        if (inHand != null && inHand.frame.offset(stop).let { abs(it.x) < PIN_MOVED && abs(it.y) < PIN_MOVED })
-            return show(name, MapStatus.Ready(inHand))
-        if ((tries[question] ?: 0) >= MAX_TRIES) return
-        tries[question] = (tries[question] ?: 0) + 1
-        val map = try { repository.routeMap(route.routeId, CLOSE_WIDTH, CLOSE_HEIGHT, dark, deliveryId) }
-            catch (error: CancellationException) { throw error }
-            catch (_: Exception) { null } ?: return
-        show(name, MapStatus.Ready(map))
-        files.write(name, map.encode())
+    /**
+     * Asked for when the large map opens, once per route. With no signal it asks again, farther apart, for as long
+     * as the map is open: leaving the screen cancels it. [onFailed]: a try was in vain.
+     */
+    suspend fun access(routeId: String, onFailed: () -> Unit = {}): LiveMapAccess {
+        var failed = 0
+        while (true) {
+            access?.let { return it }
+            access = try { repository.liveMap(routeId) }
+                catch (error: CancellationException) { throw error }
+                catch (_: Exception) { null }
+            if (access == null) { onFailed(); failed++; delay(ACCESS_RETRY_MS * min(failed, MAX_ACCESS_WAIT)) }
+        }
     }
 
     private fun show(name: String, status: MapStatus) = mutable.update { it + (name to status) }
@@ -198,6 +216,7 @@ class RouteMaps(private val repository: CourierWorkRepository, private val files
         kept = routeId
         val prefix = routeId?.let(::prefix)
         mutable.update { all -> all.filterKeys { prefix != null && it.startsWith(prefix) } }
+        access = null
         tries.clear()
         answered.clear()
         files.keepOnly(prefix)
@@ -206,9 +225,7 @@ class RouteMaps(private val repository: CourierWorkRepository, private val files
     private companion object {
         const val MAX_TRIES = 3
         const val RETRY_MS = 60_000L
-        // More than a phone's screen, so the streets around are sharp before the zoom gets there.
-        const val CLOSE_WIDTH = 600
-        const val CLOSE_HEIGHT = 840
-        const val PIN_MOVED = 8f
+        const val ACCESS_RETRY_MS = 5_000L
+        const val MAX_ACCESS_WAIT = 6
     }
 }

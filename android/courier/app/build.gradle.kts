@@ -29,8 +29,8 @@ android {
         applicationId = "com.rpmdelivery.courier"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "1.0.21"
+        versionCode = 26
+        versionName = "1.0.22"
         // Public client configuration only. Never read the web .env or privileged keys.
         val localAuth = Properties().apply {
             val file = rootProject.file("auth.local.properties")
@@ -57,9 +57,14 @@ android {
             // validated on a phone before turning it on.
             isMinifyEnabled = false
             signingConfigs.findByName("release")?.let { signingConfig = it }
+            // Phones are ARM; x86 is only for emulators, which use the debug build. The map's libraries are large.
+            //noinspection ChromeOsAbiSupport
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
     buildFeatures { compose = true; buildConfig = true }
+    // Compressed libraries: the couriers download the APK itself, over their own data.
+    packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -82,6 +87,8 @@ android {
                 "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
             )
             it.testLogging.events("passed", "failed", "skipped")
+            // The reason of a failure in the log itself, not only in the report.
+            it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
     }
     lint {
@@ -123,6 +130,12 @@ dependencies {
     implementation("androidx.camera:camera-view:$cameraX")
     implementation("androidx.camera:camera-mlkit-vision:$cameraX")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // The route's large map, drawn by the phone only while it is open. The still one needs none of this.
+    // "-ndk27": built for phones with 16 KB memory pages too.
+    val mapbox = "11.37.1"
+    implementation("com.mapbox.maps:android-ndk27:$mapbox")
+    implementation("com.mapbox.extension:maps-compose-ndk27:$mapbox")
+    implementation("androidx.startup:startup-runtime:1.2.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 

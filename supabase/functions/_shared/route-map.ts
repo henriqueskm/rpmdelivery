@@ -36,6 +36,17 @@ export function readRequest(input: unknown): MapRequest | null {
     ownCredits: body.ownCredits === true };
 }
 
+/** The app's large map ({ routeId, live: true }): the route it is for; null when it is not that question. */
+export function readLive(input: unknown): string | null {
+  const body = input as { routeId?: unknown; live?: unknown } | null;
+  return body?.live === true && typeof body.routeId === "string" && UUID.test(body.routeId) ? body.routeId.toLowerCase() : null;
+}
+
+/** What the app needs to draw the streets by itself: the same styles as the images, and a token that may leave the server. */
+export function liveMap(token: string) {
+  return { token, dark: `mapbox://styles/${STYLES.dark}`, light: `mapbox://styles/${STYLES.light}` };
+}
+
 /** The store and every stop with a pin, from get_courier_route(); null when the route is another one. */
 export function routePoints(route: unknown, routeId: string): Pin[] | null {
   const read = route as { routeId?: unknown; restaurant?: unknown; stops?: unknown } | null;
