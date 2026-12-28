@@ -47,6 +47,7 @@ test("o tipo do aviso escolhe o modelo: saiu para entrega, está chegando ou voc
   const nearby = messageFor(config, { ...item, type: "COURIER_NEARBY" });
   assert.equal(nearby.body.template.name, "rpm_pedido_chegando");
   assert.deepEqual(nearby.body.template.components, routeStartedMessage(config, item).body.template.components);
+  assert.deepEqual(messageFor(config, { ...item, type: "COURIER_ARRIVED" }), nearby, "at the door: the approved template that fits");
   const next = messageFor(config, { ...item, type: "NEXT_DELIVERY" });
   assert.equal(next.body.template.name, "rpm_voce_e_o_proximo");
   assert.deepEqual(next.body.template.components, routeStartedMessage(config, item).body.template.components);
