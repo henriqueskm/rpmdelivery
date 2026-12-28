@@ -11,7 +11,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import type { DemoState } from "../model";
 import { autoDispatchStatus, growKey, pinnedWaiting, readAutoDispatchSettings, routesToGrow,
   type AutoDispatchSettings } from "./auto-dispatch";
-import { extendNow, suggestNow } from "./route-suggestions";
+import { extendNow, suggestNow } from "../suggestions/suggestions-data";
 
 /** The store's choice is read again this often, so a change in Dados da loja reaches an open panel. */
 const SETTINGS_MS = 60_000;

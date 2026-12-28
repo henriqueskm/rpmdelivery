@@ -43,13 +43,15 @@ export function mapRoutes(state: DemoState): MapRoute[] {
 }
 
 /** What the map must fit on screen for the current view. */
-export function framePoints({ store, orders, selected, routes, filters, routeId }: {
+export function framePoints({ store, orders, selected, routes, filters, routeId, chosenOnly = false }: {
   store?: Point; orders: DemoOrder[]; selected: string[]; routes: MapRoute[];
   filters: { waiting: boolean; builder: boolean; routes: boolean }; routeId: string | null;
+  /** A suggested route is open: only its orders matter. */
+  chosenOnly?: boolean;
 }): Point[] {
   const ofRoute = (route: MapRoute) => [...route.stops.map(stop => stop.at), route.position];
   const focused = routes.find(route => route.id === routeId);
-  const points = focused ? ofRoute(focused) : [
+  const points = focused ? ofRoute(focused) : chosenOnly ? orders.filter(order => selected.includes(order.id)).map(point) : [
     ...orders.filter(order => filters.waiting || (filters.builder && selected.includes(order.id))).map(point),
     ...(filters.routes ? routes.flatMap(ofRoute) : []),
   ];

@@ -56,8 +56,10 @@ export function OrderDetails({ order, title = true }: { order: DemoOrder; title?
  * Mouse only (desktop): the order's card next to its row after a short wait. Purely visual: the same
  * content is in "Ver pedido" of the row's "⋯" menu, for the keyboard, screen readers and phones.
  */
-export function OrderHoverCard({ order, anchor, instant, onEnter, onLeave }: {
+export function OrderHoverCard({ order, note, anchor, instant, onEnter, onLeave }: {
   order: DemoOrder;
+  /** In a suggested route: what the order is doing there, and what a click does. */
+  note?: { why: string; action: string };
   /** The row's box, in viewport coordinates. */
   anchor: DOMRect;
   /** Moving from one row to the next while a card is open: no animation. */
@@ -83,6 +85,7 @@ export function OrderHoverCard({ order, anchor, instant, onEnter, onLeave }: {
   return <div ref={card} className="ops-order-card" aria-hidden="true" data-instant={instant || undefined}
     onPointerEnter={onEnter} onPointerLeave={onLeave}>
     <OrderDetails order={order} />
+    {note && <p className="ops-order-card-why">{note.why}<span>Clique: {note.action.toLowerCase()}</span></p>}
   </div>;
 }
 
