@@ -94,7 +94,7 @@ No cupom do iFood, o celular do cliente vem escondido ("0800 718 2283 ID: 123456
 
 Faltando qualquer um, o pedido fica no aviso **"Pedido da impressora para conferir"**, com o motivo ("não achei esse endereço no mapa com certeza", por exemplo), e você confere no formulário como antes.
 
-**Itens do pedido:** quando o cupom tem a seção de itens ("ITENS DO PEDIDO", "ITENS", "PRODUTOS" ou "QTD DESCRIÇÃO"), o programa lê cada item com a quantidade e o que vem embaixo dele (adicionais, sabores, observação), sem os preços. Os itens vão junto com o pedido, e o motoboy confere com o cliente ao chegar. Cupom sem essa seção funciona como antes, só sem a lista.
+**Itens do pedido:** quando o cupom tem a seção de itens ("ITENS DO PEDIDO", "ITENS (3)", "PRODUTOS", "DETALHES DO PEDIDO" ou "QTDE DESCRIÇÃO"), o programa lê cada item com a quantidade e o que vem embaixo dele (adicionais, sabores, observação), sem os preços. Os itens vão junto com o pedido, e o motoboy confere com o cliente ao chegar. Quantidade acima de 99 vai no nome ("Coxinha (100 unidades)"), e com mais de 12 adicionais eles dividem a linha. Um adicional com quantidade, impresso exatamente como um item (sem recuo, sinal, "Adicional" nem numeração), aparece como item separado: o cupom não diz a diferença. Cupom sem essa seção funciona como antes, só sem a lista.
 
 **Cupom impresso de novo:** o mesmo número no mesmo dia é o mesmo pedido. Cadastrar de novo não cria outro; o painel avisa que ele já estava lá. Sem número no cupom, vale o texto inteiro: um cupom idêntico é o mesmo pedido.
 

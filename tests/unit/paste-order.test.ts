@@ -112,6 +112,11 @@ test("cupom do iFood: cidade do bairro, CEP fora do endereço e Ref na referênc
   assert.equal(foundText(found), "nome, WhatsApp, endereço, bairro, cidade, complemento e nº do pedido");
 });
 
+test("o título dos itens logo abaixo do endereço não entra nele", () => {
+  for (const title of ["ITENS (2)", "ITENS", "Produtos", "Qtde Descrição Valor"])
+    assert.equal(parsePastedOrder(`Endereço: Rua das Flores, 120\n${title}\n2x Pizza`).order.address, "Rua das Flores, 120", title);
+});
+
 test("modelo de cupom do iFood: 'Entrega: Delivery' não é endereço, e o que é do item fica na cozinha", () => {
   // Shape of an iFood receipt model the user brought (fictional data).
   const { order } = parsePastedOrder([
