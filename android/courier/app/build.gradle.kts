@@ -58,6 +58,7 @@ android {
             isMinifyEnabled = false
             signingConfigs.findByName("release")?.let { signingConfig = it }
             // Phones are ARM; x86 is only for emulators, which use the debug build. The map's libraries are large.
+            //noinspection ChromeOsAbiSupport
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
