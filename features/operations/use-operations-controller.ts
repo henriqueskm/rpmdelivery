@@ -339,11 +339,12 @@ export function useOperationsController(scenario: Scenario, seedTime: number, li
     setSelected(selected.filter(id => id !== orderId));
     setNotice(`Pedido #${order.reference} cancelado.`);
   }
-  /** Real data: fixes an order still waiting for dispatch. */
+  /** Real data: fixes an order waiting for dispatch, or one that came back to the store. */
   async function editOrder(orderId: string, order: NewOrder, keepLocation: boolean) {
     const current = state.orders.find(o => o.id === orderId);
     if (!current || !(await run({ type: "edit-order", orderId, order, keepLocation }))) return false;
-    setNotice(`Pedido #${order.reference || current.reference} atualizado.`);
+    setNotice(`Pedido #${order.reference || current.reference} atualizado.${current.delivery === "RETURN_TO_STORE"
+      ? " Para sair de novo, devolva à fila." : ""}`);
     return true;
   }
   async function requeue(orderId: string) {

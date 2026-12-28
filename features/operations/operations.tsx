@@ -271,7 +271,7 @@ function OperationsWorkspace({
   const askCancelOrder = (id: string) => {
     const order = state.orders.find(o => o.id === id);
     if (order) setConfirmation({ title: `Cancelar o pedido #${order.reference}?`,
-      body: `${order.customer} sai da fila de despacho. O cliente não é avisado pelo sistema.`,
+      body: `${order.customer} sai ${order.delivery === "RETURN_TO_STORE" ? "dos pedidos que voltaram para a loja" : "da fila de despacho"}. O cliente não é avisado pelo sistema.`,
       action: "Cancelar pedido", run: () => void cancelOrder(id) });
   };
   const askCancelRoute = (id: string) => {

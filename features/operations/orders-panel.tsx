@@ -35,9 +35,9 @@ export function OrdersPanel({
   onSelect: (ids: string[]) => void;
   /** Absent with real data: promises are set when the order is created. */
   onDeadline?: (id: string) => void;
-  /** Real data: drop a waiting order (asks first). */
+  /** Real data: drop a waiting or returned order (asks first). */
   onCancelOrder?: (id: string) => void;
-  /** Real data: fix a waiting order (opens the edit form). */
+  /** Real data: fix a waiting or returned order (opens the edit form). */
   onEditOrder?: (id: string) => void;
   /** Real data: a stop the courier brought back goes to the queue again. */
   onRequeue?: (id: string) => void;
@@ -186,8 +186,14 @@ export function OrdersPanel({
               <span dir="auto"><strong>#{o.reference}</strong> {o.customer}</span>
               {inTransit(o.id)
                 ? <small>Volta com o motoboy</small>
-                : <button disabled={pending} aria-label={`Devolver pedido ${o.reference} à fila`} onClick={() => onRequeue(o.id)}>
-                    Devolver à fila</button>}
+                : <div className="ops-returned-actions">
+                    <button type="button" disabled={pending} aria-label={`Devolver pedido ${o.reference} à fila`}
+                      onClick={() => onRequeue(o.id)}>Devolver à fila</button>
+                    {onEditOrder && <button type="button" disabled={pending} aria-label={`Editar pedido ${o.reference}`}
+                      onClick={() => onEditOrder(o.id)}>Editar</button>}
+                    {onCancelOrder && <button type="button" className="is-danger" disabled={pending}
+                      aria-label={`Cancelar pedido ${o.reference}`} onClick={() => onCancelOrder(o.id)}>Cancelar</button>}
+                  </div>}
             </div>
           ))}
         </section>

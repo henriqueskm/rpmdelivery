@@ -123,8 +123,8 @@ export function supportedLive(command: Command | StoreCommand) {
 const MESSAGES: Record<string, string> = {
   RPM_COURIER_NOT_FOUND: "Esse motoboy não está mais no turno desta loja. O painel foi atualizado.",
   RPM_MANAGER_REQUIRED: "Só o dono ou o gerente da loja altera o pagamento dos motoboys.",
-  RPM_ORDER_NOT_CANCELLABLE: "Esse pedido já saiu da fila de despacho. O painel foi atualizado.",
-  RPM_ORDER_NOT_EDITABLE: "Esse pedido já entrou em uma rota e não pode mais ser editado. O painel foi atualizado.",
+  RPM_ORDER_NOT_CANCELLABLE: "Esse pedido está com um motoboy ou já foi encerrado. O painel foi atualizado.",
+  RPM_ORDER_NOT_EDITABLE: "Esse pedido está em uma rota ou já foi encerrado e não pode ser editado. O painel foi atualizado.",
   RPM_ORDER_NOT_FOUND: "Esse pedido não foi encontrado. O painel foi atualizado.",
   RPM_DELIVERY_IN_TRANSIT: "O pedido volta para a fila quando o motoboy chegar na loja.",
   RPM_PAY_FIELDS: "Informe valores de R$ 0 a R$ 1.000.",
