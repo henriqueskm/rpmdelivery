@@ -389,18 +389,19 @@ export function EditOrderDialog({ dialogRef, order, now, defaultPromiseMinutes, 
   onSave: (id: string, order: NewOrder, keepLocation: boolean) => boolean | Promise<boolean>;
   onClose: () => void;
 }) {
+  const returned = order?.delivery === "RETURN_TO_STORE";
   return (
     <dialog ref={dialogRef} className="ops-dialog" aria-labelledby="ops-edit-title" onClose={onClose}>
       <div className="ops-dialog-heading">
         <div>
-          <span className="ops-kicker">AGUARDANDO DESPACHO</span>
+          <span className="ops-kicker">{returned ? "VOLTOU PARA A LOJA" : "AGUARDANDO DESPACHO"}</span>
           <h2 id="ops-edit-title">Editar pedido{order ? ` #${order.reference}` : ""}</h2>
         </div>
         <button type="button" aria-label="Fechar edição do pedido" onClick={() => dialogRef.current?.close()}>×</button>
       </div>
       <p className="ops-dialog-notice">Dá para editar até o pedido entrar em uma rota.</p>
       {order && <OrderForm key={order.id} live now={now} defaultPromiseMinutes={defaultPromiseMinutes} initial={order}
-        submitLabel="Salvar alterações" footer="Continua em Aguardando despacho."
+        submitLabel="Salvar alterações" footer={returned ? "Continua em Voltaram para a loja." : "Continua em Aguardando despacho."}
         onSubmit={(next, addressChanged) => onSave(order.id, next, !addressChanged && !next.geocode)}
         onSaved={() => dialogRef.current?.close()} />}
     </dialog>
