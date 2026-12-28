@@ -96,8 +96,11 @@ private const val STRIP_SHAPE = 358f / 164f
 /** Below this height, without the phone's own bars and with its text size counted in, the swipe would leave the screen: a button instead. */
 private const val ROOM_FOR_STRIP = 770
 
-/** The map on the route's screen: which stop it was opened at, and whether there is one to show at all. */
-internal class RouteMapEntry(val shown: Boolean, val open: (Stop?) -> Unit)
+/**
+ * The map on the route's screen. [shown]: its strip is there. [compact]: something of it is, so the card below
+ * gives up its title. [open]: the full screen, at a stop or at the next one.
+ */
+internal class RouteMapEntry(val shown: Boolean, val compact: Boolean, val open: (Stop?) -> Unit)
 
 /**
  * The still map over the route's card, and the full screen it opens. Without an image (no signal, a server
@@ -106,7 +109,7 @@ internal class RouteMapEntry(val shown: Boolean, val open: (Stop?) -> Unit)
  */
 @Composable
 internal fun routeMap(route: CourierRoute, maps: RouteMaps?, actions: WorkActions, roomy: Boolean): RouteMapEntry {
-    if (maps == null || route.mapPoints().none { it.deliveryId != null }) return RouteMapEntry(false) { }
+    if (maps == null || route.mapPoints().none { it.deliveryId != null }) return RouteMapEntry(shown = false, compact = false) { }
     var open by rememberSaveable(route.routeId) { mutableStateOf(false) }
     var at by rememberSaveable(route.routeId) { mutableStateOf<String?>(null) }
     val show = { stop: Stop? -> at = stop?.deliveryId; open = true }
@@ -114,11 +117,9 @@ internal fun routeMap(route: CourierRoute, maps: RouteMaps?, actions: WorkAction
     val density = LocalDensity.current
     val bars = WindowInsets.safeDrawing.let { it.getTop(density) + it.getBottom(density) }
     val height = with(density) { (LocalWindowInfo.current.containerSize.height - bars).toDp().value / fontScale }
-    val shown = if (roomy || height >= ROOM_FOR_STRIP) mapStrip(route, maps, show) else {
-        MapButton { show(null) }
-        false
-    }
-    return RouteMapEntry(shown, show)
+    val strip = roomy || height >= ROOM_FOR_STRIP
+    val shown = if (strip) mapStrip(route, maps, show) else { MapButton { show(null) }; false }
+    return RouteMapEntry(shown, compact = shown || !strip, show)
 }
 
 /** True while the map is on the screen or on its way. */

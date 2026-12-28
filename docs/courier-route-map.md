@@ -7,7 +7,7 @@ Pedido do dono em 2026-12-28: ver no app onde fica cada entrega, sem pesar o app
 - **Na tela da rota:** uma faixa com as ruas, a loja e as entregas numeradas. A da vez é laranja, a entregue vira ✓ e a que não deu certo vira "!".
 - **Mapa grande:** um toque na faixa (ou numa entrega da lista, antes de sair) abre a imagem na tela toda, com um cartão por entrega. Tocar num número traz o cartão dele. "Navegar" continua abrindo o app de mapas do celular.
 - **Zoom:** com dois dedos, dois toques ou o botão da lupa. O número não cresce junto, e a ponta dele marca o lugar exato do cadastro.
-- **Celular pequeno ou letra muito grande:** na rua, a faixa vira o botão "Ver as entregas no mapa", para o deslizar não sair da tela (menos de 770 dp de altura útil).
+- **Celular pequeno ou letra muito grande:** na rua, a faixa vira o botão "Ver as entregas no mapa", no lugar do título, para o deslizar não sair da tela (menos de 770 dp de altura útil).
 - **Sem imagem** (sem internet, função não publicada, pedido sem ponto no mapa): a tela da rota fica como era antes. O app tenta de novo depois de 1 e de 2 minutos e para.
 
 ## Como funciona

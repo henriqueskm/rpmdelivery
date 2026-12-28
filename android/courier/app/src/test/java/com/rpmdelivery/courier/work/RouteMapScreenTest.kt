@@ -156,7 +156,8 @@ class RouteMapScreenTest {
     @Test @Config(qualifiers = "pt-rBR-w360dp-h640dp-mdpi") fun onASmallPhoneTheMapIsOneTapAway() {
         show()
         assertEquals("asked for only when opened", emptyList<String>(), fake.mapCalls)
-        compose.onNodeWithText("Minha rota").assertIsDisplayed()
+        // The button takes the title's place, so the swipe is no lower than before.
+        assertEquals(0, compose.onAllNodesWithText("Minha rota").fetchSemanticsNodes().size)
         compose.onNodeWithText("Ver as entregas no mapa").assertHeightIsAtLeast(20.dp).performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("map-card-2").assertIsDisplayed()

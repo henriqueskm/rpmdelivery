@@ -145,14 +145,16 @@ internal fun StillMap(streets: Streets, route: CourierRoute, modifier: Modifier 
                     contentAlignment = Alignment.BottomCenter) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         StopNumber(index + 1, stop, next, if (next) 36.dp else if (stop.open) 30.dp else 26.dp, onMap = true, picked = deliveryId == picked)
-                        Tip(if (stop.open && !next) PinInk else Color.White)
+                        // White around the colors; the white pins take the ink, except over dark streets, where it would vanish.
+                        if (stop.open && !next) (if (darkMap()) Color.White else PinInk).let { Tip(it, it) }
+                        else Tip(Color.White, if (next) CoralFill else if (stop.status == "DELIVERED") GreenFill else PinWarning)
                     }
                 }
             }
         }
     }
 }
-private const val PIN_HEIGHT = 58
+private const val PIN_HEIGHT = 60
 
 /** One image under the [lens]. [place]: its center (pixels from the center of the space) and its size, before the lens. */
 @Composable
@@ -213,10 +215,14 @@ internal fun StopNumber(number: Int, stop: Stop, next: Boolean, size: Dp = 30.dp
     }
 }
 
-/** The end of a pin: its point is the exact place. */
+/** The end of a pin: its point is the exact place. [ring] goes around [fill], as in the circle above it. */
 @Composable
-private fun Tip(color: Color) = Box(Modifier.size(12.dp, 9.dp).drawBehind {
-    drawPath(Path().apply { moveTo(0f, -2.dp.toPx()); lineTo(size.width, -2.dp.toPx()); lineTo(size.width / 2, size.height); close() }, color)
+private fun Tip(ring: Color, fill: Color) = Box(Modifier.size(16.dp, 12.dp).drawBehind {
+    fun triangle(inset: Float) = Path().apply {
+        moveTo(inset, -2.dp.toPx()); lineTo(size.width - inset, -2.dp.toPx()); lineTo(size.width / 2, size.height - inset * 1.6f); close()
+    }
+    drawPath(triangle(0f), ring)
+    if (fill != ring) drawPath(triangle(2.5.dp.toPx()), fill)
 })
 
 @Composable
@@ -229,7 +235,7 @@ private fun StorePin(next: Boolean, tip: Boolean, modifier: Modifier) {
             Text("Loja", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
                 fontSize = with(LocalDensity.current) { 13.dp.toSp() }, lineHeight = with(LocalDensity.current) { 16.dp.toSp() })
         }
-        if (tip) Tip(Color.White)
+        if (tip) Tip(Color.White, if (next) CoralFill else PinInk)
     }
 }
-private const val STORE_PIN_HEIGHT = 37
+private const val STORE_PIN_HEIGHT = 40

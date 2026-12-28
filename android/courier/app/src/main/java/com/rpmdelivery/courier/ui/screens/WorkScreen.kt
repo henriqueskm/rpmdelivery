@@ -786,7 +786,7 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
     val storeName = route.store.name.ifBlank { shift?.restaurantName.orEmpty() }
     // On the street everything must fit without scrolling; before leaving, the screen scrolls anyway.
     val map = routeMap(route, actions.maps, actions, roomy = withStops)
-    Card(tight = map.shown) {
+    Card(tight = map.compact) {
         when (route.status) {
             "PREPARING" -> {
                 Heading("Rota em preparação", "$storeName · ${entregas(total)}", if (route.pickupReleased) "Liberada" else null)
@@ -835,8 +835,8 @@ private fun RouteContent(route: CourierRoute, shift: Shift?, busy: Boolean, acti
             }
             else -> {
                 val progress = "Entrega ${minOf(route.settled + 1, total)} de $total"
-                if (map.shown) {
-                    // Over the map the title is one line: the map already says it is the route.
+                if (map.compact) {
+                    // Under the map the title is one line: the map already says it is the route.
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(progress, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.semantics { heading() })
