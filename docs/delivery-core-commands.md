@@ -326,7 +326,7 @@ Comandos que já existiam no banco (fatias 1 a 3) e agora têm botão no `/dashb
 
 - **Cancelar pedido** (`cancel_order`): botão "Cancelar" em cada pedido aguardando despacho. Pede confirmação. Pedido que já saiu da fila: "Esse pedido está com um motoboy ou já foi encerrado".
 - **Cancelar rota em preparação** (`cancel_route`): "Cancelar rota" no cartão da rota, com confirmação. Os pedidos voltam a aguardar e o motoboy volta para a fila; uma retirada liberada é desfeita.
-- **Devolver à fila** (`requeue_delivery`): a seção "Voltaram para a loja", abaixo dos pedidos, lista os pedidos que o motoboy trouxe de volta. Com a rota encerrada, "Devolver à fila" põe o pedido de novo em despacho; com o motoboy ainda na rua, aparece "Volta com o motoboy". "Editar" e "Cancelar" ficam ao lado: o pedido editado continua ali até a loja devolver à fila (migration 20270108120000).
+- **Devolver à fila** (`requeue_delivery`): a seção "Voltaram para a loja", abaixo dos pedidos, lista os pedidos que o motoboy trouxe de volta. Com a rota encerrada, "Devolver à fila" põe o pedido de novo em despacho; com o motoboy ainda na rua, aparece "Volta com o motoboy". "Editar" e "Cancelar" ficam ao lado: o pedido editado continua ali até a loja devolver à fila (migration 20270109120000).
 - O rótulo "— simulação" saiu do cancelamento de entrega em rota no painel real.
 
 ## Endereço do pedido com localização

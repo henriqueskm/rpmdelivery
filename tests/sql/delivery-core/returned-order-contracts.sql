@@ -1,4 +1,4 @@
--- Contracts for editing and cancelling an order the courier brought back (migration 20270108120000).
+-- Contracts for editing and cancelling an order the courier brought back (migration 20270109120000).
 -- A fresh store (2000), owner 2001, courier 2002 (couriers.id 2003), another store's owner 1901
 -- (retry-now-contracts.sql). Three stops: two come back, one is delivered.
 insert into auth.users(id,email,raw_user_meta_data) select core_test.id(n),'core-'||n||'@fixture.invalid',
