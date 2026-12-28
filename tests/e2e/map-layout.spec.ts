@@ -309,8 +309,9 @@ test("motoboy longe do caminho previsto: o painel pede o caminho de onde ele est
 
 test("entrega ao lado da loja fica por cima da placa da loja, com e sem a rota em destaque", async ({ page }) => {
   const board = mapBoard();
-  // Some 40 m away: at the zoom that shows the whole route, on the store's own sign. Its courier is there too.
-  Object.assign(board.orders.find(order => order.deliveryId === "d-103")!, { latitude: STORE.latitude + 0.0003, longitude: STORE.longitude + 0.0002 });
+  // Some 20 m away: on the store's own sign, also with the route alone and the map at rest (farther, it only
+  // passes over the sign while the map moves, which a slow machine misses). Its courier is there too.
+  Object.assign(board.orders.find(order => order.deliveryId === "d-103")!, { latitude: STORE.latitude + 0.00015, longitude: STORE.longitude + 0.0001 });
   Object.assign(board.routePositions[0], STORE);
   await openMapStore(page, { layout: "map", board });
   const stop = page.getByRole("button", { name: "Rota R-1, pedido 103, 3ª entrega" });
