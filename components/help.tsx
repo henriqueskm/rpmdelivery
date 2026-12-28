@@ -23,7 +23,7 @@ export function useHelp(name: string, help: ReactNode): { button: ReactNode; exp
 
 /** A page's or a section's title. `aside`: what sits at the end of the line, such as a small action. */
 export function HelpTitle({ level: Heading = "h2", title, id, help, aside }: {
-  level?: "h1" | "h2"; title: string; id?: string; help?: ReactNode; aside?: ReactNode;
+  level?: "h1" | "h2" | "h3"; title: string; id?: string; help?: ReactNode; aside?: ReactNode;
 }) {
   const { button, explanation } = useHelp(title, help);
   return <div className="help-title" data-level={Heading}>

@@ -21,7 +21,8 @@ import { DeadlineDialog } from "./deadline-dialog";
 import { tabs, useOperationsController, type LiveSource } from "./use-operations-controller";
 import { useOperationsBoard } from "./live/use-operations-board";
 import { CourierPay, type CourierPayHandle } from "./live/courier-pay";
-import { DayClose, type DayCloseHandle } from "./live/day-close-dialog";
+import { DayCloseCenter } from "@/features/day-close/day-close-center";
+import type { DayCloseHandle } from "@/features/day-close/day-close-dialog";
 import { CourierCardDialog } from "./live/courier-card-dialog";
 import { SuggestionsPanel } from "./suggestions/suggestions-panel";
 import { useSuggestions } from "./suggestions/use-suggestions";
@@ -456,6 +457,12 @@ function OperationsWorkspace({
     if (onMap) { if (map.view.drawer === "builder") map.open(null); map.show("routes"); }
     focusRelease();
   }
+  /** An order waiting for a route: its card over the map, or the Pedidos column. */
+  function showWaitingOrder(id: string) {
+    if (onMap) { map.show("waiting"); map.setTapped(id); return; }
+    setActiveTab("orders");
+    window.requestAnimationFrame(() => document.getElementById("ops-panel-orders")?.scrollIntoView({ block: "start" }));
+  }
   const routeActions: RouteActions = {
     onIssues: openIssues, onCommand: issueCommand, onDeadline: live ? undefined : setDeadlineTarget,
     onRelease: release, onRevokeRelease: revokeRelease, onCancelRoute: live ? askCancelRoute : undefined,
@@ -562,7 +569,6 @@ function OperationsWorkspace({
         </div>
         {/* The dialogs live here, outside any menu: the store menu and the Motoboys "⋯" both open them. */}
         {live && <CourierPay restaurantId={live.restaurantId} ref={payMenu} trigger={false} />}
-        {live && <DayClose restaurantId={live.restaurantId} ref={dayCloseMenu} trigger={false} onClosed={() => void live.refresh()} />}
         {live && <ChatDialog chat={chat} list={chatList} customers={customerChatList} />}
       </header>
       {mapUsed && <MapWorkspace layout={map} legs={legs} state={state} now={now} selected={routeOnMap} toRelease={toRelease.length}
@@ -678,6 +684,8 @@ function OperationsWorkspace({
         {alerts.alerts.length === 0 && <MissingItemsBanner reports={missingBanner}
           onOpen={() => { setDismissedMissing(ids => [...ids, ...missingBanner.map(report => report.id)]); openIssues(); }}
           onDismiss={ids => setDismissedMissing(current => [...current, ...ids])} />}
+        {live && <DayCloseCenter live={live} state={state} now={now} ref={dayCloseMenu} ask={setConfirmation} ring={ping}
+          quiet={alerts.alerts.length > 0 || missingBanner.length > 0} onShowOrder={showWaitingOrder} />}
         <div
           className={`ops-notice ${notice ? "has-notice" : ""}`}
           role="status"

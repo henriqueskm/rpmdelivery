@@ -866,10 +866,10 @@ test("fechar o dia: encerra o turno de quem não está em rota e guarda o relat�
   await expect(dialog.getByText("Últimas 24 horas (primeiro fechamento da loja).")).toBeVisible();
   // The report of the period: orders, then what each courier collected and is paid.
   await expect(dialog.getByText("7 pedidos recebidos · 5 entregues · 1 cancelado · 1 aguardando despacho")).toBeVisible();
-  await expect(dialog.getByRole("row", { name: /Ana Souza/ })).toContainText("R$ 52,90");
-  await expect(dialog.getByRole("row", { name: /Ana Souza/ })).toContainText("R$ 51,00");
-  await expect(dialog.getByRole("row", { name: /^Total/ })).toContainText("R$ 95,00");
-  await expect(dialog.getByText("Dinheiro: o motoboy entrega esse valor no caixa.", { exact: false })).toBeVisible();
+  const couriers = dialog.getByRole("region", { name: "A pagar aos motoboys" });
+  await expect(couriers).toContainText("Cobrou R$ 52,90 em dinheiro, entregue à loja na volta das rotas.");
+  await expect(couriers).toContainText("R$ 51,00");
+  await expect(dialog.getByRole("definition").filter({ hasText: "R$ 95,00" })).toBeVisible();
   // Nothing scrolls sideways on the page, the table at most inside its own box.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
@@ -881,25 +881,29 @@ test("fechar o dia: encerra o turno de quem não está em rota e guarda o relat�
   expect(backend.commandCalls().filter(call => call.fn === "close_store_day")).toHaveLength(0);
   await dialog.getByRole("button", { name: "Encerrar turnos e fechar o dia" }).click();
   await confirm.getByRole("button", { name: "Sim, fechar o dia" }).click();
-  await expect(dialog.getByRole("status")).toContainText(
-    "Turnos encerrados: Bruno Alves, Carla Dias. Ainda em rota: Ana Souza, Dani Lima (o turno continua até voltar).");
+  // The closed day opens in its summary, in the place of the question.
+  const summary = page.getByRole("dialog", { name: /^Resumo de / });
+  await expect(summary).toContainText("Ainda na rua: Ana Souza e Dani Lima.");
+  await expect(dialog).toBeHidden();
   const closes = backend.commandCalls().filter(call => call.fn === "close_store_day");
   expect(closes).toHaveLength(1);
   expect(closes[0].body).toMatchObject({ p_restaurant_id: testRestaurant.id });
   expect(closes[0].body.p_request_id).toMatch(UUID);
-  await expect(dialog.getByRole("button", { name: "Imprimir relatório" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Fechar o fechamento do dia" }).click();
+  await expect(summary.getByRole("button", { name: "Imprimir" })).toBeVisible();
+  await summary.getByRole("button", { name: "Concluir" }).click();
+  await expect(summary).toBeHidden();
 
   // The board follows: the ended shifts leave the Motoboys column.
   await expect(page.getByRole("button", { name: "Aprovar turno de Carla Dias" })).toHaveCount(0);
   // The saved report stays readable from the list.
   await page.getByLabel("Opções dos motoboys").click();
   await page.getByRole("button", { name: "Fechar o dia", exact: true }).click();
-  const pick = dialog.getByRole("combobox", { name: /^Relatório/ });
+  const pick = dialog.getByRole("combobox", { name: /^Rever um dia fechado/ });
   await expect(pick.getByRole("option", { name: /^Fechado em \d{2}\/\d{2} \d{2}:\d{2} por Operador Teste$/ })).toHaveCount(1);
   await pick.selectOption({ index: 1 });
-  await expect(dialog.getByRole("status")).toContainText("Turnos encerrados: Bruno Alves, Carla Dias.");
-  expect(backend.commandCalls().filter(call => call.fn === "get_day_close_report")).toHaveLength(1);
+  await expect(summary).toContainText("Ainda na rua: Ana Souza e Dani Lima.");
+  await summary.getByRole("button", { name: "Fechar o resumo" }).click();
+  await expect(dialog).toBeVisible();
   expect(errors).toEqual([]);
 });
 

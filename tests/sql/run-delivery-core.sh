@@ -230,6 +230,7 @@ grep -qx ON_ROUTE /tmp/core-decide-a.txt || { echo 'FAIL: finishing the last sto
 "${psql[@]}" -f tests/sql/delivery-core/missing-items-contracts.sql
 "${psql[@]}" -f tests/sql/delivery-core/store-delivery-code-contracts.sql
 "${psql[@]}" -f tests/sql/delivery-core/whatsapp-arrived-contracts.sql
+"${psql[@]}" -f tests/sql/delivery-core/auto-day-close-contracts.sql
 
 # Race 11: the store closes the day while another counter puts a route together for a courier in
 # line (store F from day-close-contracts.sql: owner 46, courier 47 = couriers.id 251). create_route
@@ -251,4 +252,21 @@ grep -qx true /tmp/core-close-b.txt || { echo 'FAIL: the day close did not save'
  (select status='AVAILABLE' from public.courier_shifts where id='$shift_f')
  and exists (select 1 from public.routes where courier_shift_id='$shift_f' and status='PREPARING')
  and not (select report->'endedShifts' ? 'Synthetic 47' from private.store_day_closes where client_request_id=core_test.id(8942)));"
+# Race 12: the job runs while a counter is closing the same day by hand (store 130, from
+# auto-day-close-contracts.sql). The job skips the store instead of waiting; the close by hand counts
+# as the day's close, so there is one close and the schedule is already on the next one.
+"${psql[@]}" -c "update private.store_day_schedules set enabled=true, planned_at=now()-interval '4 hours', due_at=now()-interval '4 hours'
+ where restaurant_id=core_test.id(1300);"
+closes=$("${psql[@]}" -tA -c "select core_test.ad_closes()")
+as_actor 131 "begin; select public.close_store_day(core_test.id(1300),core_test.id(13902))->>'created'; select pg_sleep(2); commit;" \
+ >/tmp/core-auto-a.txt 2>&1 &
+first=$!
+sleep 0.5
+"${psql[@]}" -tA -c "set statement_timeout='1s'" -c "select private.close_due_days()" >/tmp/core-auto-b.txt 2>&1 \
+ || { echo 'FAIL: the job waited for a close by hand'; cat /tmp/core-auto-*.txt; exit 1; }
+wait "$first"
+grep -qx 0 /tmp/core-auto-b.txt || { echo 'FAIL: the job closed a store being closed'; cat /tmp/core-auto-*.txt; exit 1; }
+"${psql[@]}" -c "select private.close_due_days();" >/dev/null
+"${psql[@]}" -c "select core_test.check('job racing a close by hand: one close, and the schedule moved on',
+ core_test.ad_closes()=$closes+1 and (select due_at>now() from private.store_day_schedules where restaurant_id=core_test.id(1300)));"
 echo 'PASS: PostgreSQL 17 delivery core contracts and concurrency'

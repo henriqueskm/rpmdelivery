@@ -9,6 +9,7 @@ import { readPaymentJson, validPayment, type OrderPayment } from "../payment.ts"
 import { IFOOD_LAST_STEP, type IfoodProgress } from "../ifood-progress.ts";
 import { isBoardChat, isCustomerChat, type BoardChat, type CustomerChat } from "./chat.ts";
 import { isMissingItemsReport, type MissingItemsReport } from "./missing-items.ts";
+import type { DaySchedule } from "../../day-close/schedule.ts";
 import { LOCATION_OFF_REASONS, type LocationOffReason } from "../location-off.ts";
 
 type BoardOrder = {
@@ -67,6 +68,10 @@ export type Board = {
   missingItems?: MissingItemsReport[];
   /** Routes on the street whose courier's app says the location is off; absent before that migration. */
   locationOff?: { routeId: string; since: string; reason: LocationOffReason }[];
+  /** The next automatic day close, when the store turned it on; absent before that migration. */
+  dayClose?: DaySchedule | null;
+  /** The last close, when it was automatic and nobody at the store has seen its summary. */
+  daySummary?: string | null;
 };
 
 /** What the commands need beyond the rendered state. */
@@ -141,10 +146,15 @@ export function parseBoard(value: unknown): Board | null {
     && (value.missingItems === undefined || (Array.isArray(value.missingItems) && value.missingItems.every(isMissingItemsReport)))
     && (value.locationOff === undefined || list(value.locationOff, l => isText(l.routeId) && isTime(l.since)
       && oneOf([...LOCATION_OFF_REASONS])(l.reason)))
+    && (value.dayClose === undefined || value.dayClose === null || isDaySchedule(value.dayClose))
+    && (value.daySummary === undefined || isOptionalText(value.daySummary))
     && (value.storeLocation === undefined || value.storeLocation === null
       || (isRecord(value.storeLocation) && isLatitude(value.storeLocation.latitude) && isLongitude(value.storeLocation.longitude)));
   return valid ? value as Board : null;
 }
+
+const isDaySchedule = (value: unknown) => isRecord(value) && isTime(value.dueAt) && isTime(value.plannedAt) && isTime(value.limitAt)
+  && typeof value.closes === "boolean" && (value.blockedBy === null || oneOf(["ORDERS", "ROUTES"])(value.blockedBy));
 
 const ms = (iso: string) => Date.parse(iso);
 

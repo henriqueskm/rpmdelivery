@@ -36,6 +36,7 @@
 
 .setting-text, .setting-number input { height: 44px; border: 1px solid #cbd2c8; border-radius: 8px; background: #fff; color: var(--foreground); font-size: 16px; }
 .setting-text { width: min(340px, 44vw); padding: 0 12px; }
+.setting-text[type="time"] { width: 132px; }
 .setting-text::placeholder { color: #7d857c; }
 .setting-number { display: grid; grid-template-columns: 64px 32px; align-items: center; gap: 8px; }
 .setting-number input { width: 100%; padding: 0 8px; text-align: center; font-variant-numeric: tabular-nums; }

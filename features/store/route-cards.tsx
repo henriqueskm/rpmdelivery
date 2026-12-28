@@ -4,11 +4,12 @@ import { HelpTitle } from "@/components/help";
 import { NumberInput, SettingRow } from "@/components/settings-list";
 import { SavedSwitch } from "@/components/switch";
 import { getSupabase } from "@/lib/supabase/client";
+import { DayCloseSetting } from "@/features/day-close/day-close-setting";
 import { kmText, kmToMeters, useRouteSettings, useSave, whole, type Outcome, type RouteSettings } from "./route-settings";
 
-type CardProps = { restaurantId: string; settings: RouteSettings; onSaved: (saved: RouteSettings) => void };
+export type CardProps = { restaurantId: string; settings: RouteSettings; onSaved: (saved: RouteSettings) => void };
 
-/** On Dados da loja: how the panel builds the routes, and what the courier asks for at the door. */
+/** On Dados da loja: when the day closes, how the panel builds the routes, and what the courier asks for at the door. */
 export function RouteCards({ restaurantId }: { restaurantId: string }) {
   const { load, onSaved, retry } = useRouteSettings(restaurantId);
   if (load.status === "loading") return null;
@@ -19,6 +20,10 @@ export function RouteCards({ restaurantId }: { restaurantId: string }) {
     </div>;
   const props = { restaurantId, settings: load.settings, onSaved };
   return <>
+    {load.settings.dayClose && <section aria-labelledby="store-day">
+      <h2 id="store-day" className="group-title">Fim do dia</h2>
+      <div className="setting-list"><DayCloseSetting {...props} close={load.settings.dayClose} /></div>
+    </section>}
     <section aria-labelledby="store-routes">
       <HelpTitle id="store-routes" title="Montagem das rotas"
         help="Vale para o botão “Sugerir rotas” do painel e para o despacho automático. Pedidos do mesmo endereço sempre vão juntos, e nenhum pedido entra numa rota se fizer outro atrasar." />
@@ -34,11 +39,11 @@ export function RouteCards({ restaurantId }: { restaurantId: string }) {
   </>;
 }
 
-function Result({ outcome }: { outcome: Outcome }) {
+export function Result({ outcome }: { outcome: Outcome }) {
   return outcome && <p className="setting-message" data-error={outcome.error || undefined} role={outcome.error ? "alert" : "status"}>{outcome.text}</p>;
 }
 
-function SaveBar({ children }: { children: ReactNode }) {
+export function SaveBar({ children }: { children: ReactNode }) {
   return <div className="setting-save">{children}</div>;
 }
 

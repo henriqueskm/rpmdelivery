@@ -65,7 +65,7 @@ select core_test.check('closing ends every shift not out on a route; the one on 
  and current_setting('core.dc_report')::jsonb->'endedShifts' = '["Synthetic 47","Synthetic 49"]'::jsonb
  and current_setting('core.dc_report')::jsonb->'stillOut' = '["Synthetic 48"]'::jsonb);
 select core_test.check('each courier: deliveries, encosta and fees, and what was collected at the door',
- current_setting('core.dc_report')::jsonb->'couriers' = jsonb_build_array(
+ (select jsonb_agg(c - 'courierId') from jsonb_array_elements(current_setting('core.dc_report')::jsonb->'couriers') c) = jsonb_build_array(
    jsonb_build_object('name','Synthetic 47','deliveries',2,'shiftFeeCents',3000,'deliveryFeesCents',1000,'totalCents',4000,
      'cashCents',0,'cardCents',0,'pixCents',0),
    jsonb_build_object('name','Synthetic 48','deliveries',2,'shiftFeeCents',3000,'deliveryFeesCents',1000,'totalCents',4000,

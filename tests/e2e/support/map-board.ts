@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { encodePolyline } from "../../../features/route-planning/polyline";
-import { emptyBoard, mockSupabase } from "./supabase";
+import { emptyBoard, mockSupabase, type RpcHandler } from "./supabase";
 
 // A store in the middle of the evening, with every order on the map. Synthetic data only.
 
@@ -77,7 +77,9 @@ function streetTable(points: Point[]) {
  * [trips]: the trips whose way along the streets it asked for (both are billed). [ahead]: how many
  * milliseconds the server's clock is ahead of this computer's.
  */
-export async function openMapStore(page: Page, { layout, style = plainStyle, board = mapBoard(), way = corner, ahead = 0 }: {
+export async function openMapStore(page: Page, { layout, style = plainStyle, board = mapBoard(), way = corner, ahead = 0, rpc }: {
+  /** Commands of the test's own; `extraBoard` joins the board's answer. */
+  rpc?: { handlers: Record<string, RpcHandler>; extraBoard: () => object };
   layout?: "map"; ahead?: number; style?: object; board?: ReturnType<typeof mapBoard>; way?: (from: Point, to: Point) => ReturnType<typeof corner> | null;
 } = {}) {
   const calls: { fn: string; body: Record<string, unknown> }[] = [];
@@ -85,7 +87,7 @@ export async function openMapStore(page: Page, { layout, style = plainStyle, boa
   const trips: Point[][] = [];
   if (layout) await page.addInitScript(value => window.localStorage.setItem("rpm:panel-layout", value), layout);
   await mockSupabase(page, { existing: true, rpc: {
-    get_operations_board: () => ({ json: { ...board, serverNow: new Date(Date.now() + ahead).toISOString() } }),
+    get_operations_board: () => ({ json: { ...board, ...rpc?.extraBoard(), serverNow: new Date(Date.now() + ahead).toISOString() } }),
     create_route: body => {
       calls.push({ fn: "create_route", body });
       const ids = body.p_delivery_ids as string[];
@@ -106,6 +108,7 @@ export async function openMapStore(page: Page, { layout, style = plainStyle, boa
       board.routes.find(route => route.id === body.p_route_id)!.pickupReleasedAt = new Date().toISOString();
       return { json: { routeId: body.p_route_id } };
     },
+    ...rpc?.handlers,
   } });
   await page.route(/^https:\/\/(api|events)\.mapbox\.com\//, route => {
     if (!new URL(route.request().url()).pathname.startsWith("/styles/v1/mapbox/streets-v12")) return route.fulfill({ status: 204, body: "" });
