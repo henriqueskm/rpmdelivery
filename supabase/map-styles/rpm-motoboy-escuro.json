@@ -1,6 +1,6 @@
 {
  "version": 8,
- "name": "RPM Motoboy escuro",
+ "name": "RPM Motoboy escuro (azul noite)",
  "center": [
   -46.8389,
   -23.0056
@@ -18,7 +18,7 @@
    "id": "land",
    "type": "background",
    "paint": {
-    "background-color": "#1a1f1d"
+    "background-color": "#152238"
    }
   },
   {
@@ -46,7 +46,7 @@
     false
    ],
    "paint": {
-    "fill-color": "#1c2822",
+    "fill-color": "#1b4a40",
     "fill-antialias": false
    }
   },
@@ -57,7 +57,7 @@
    "source-layer": "waterway",
    "minzoom": 10,
    "paint": {
-    "line-color": "#182a34",
+    "line-color": "#1f6bb0",
     "line-width": [
      "interpolate",
      [
@@ -82,7 +82,7 @@
    "source": "composite",
    "source-layer": "water",
    "paint": {
-    "fill-color": "#182a34"
+    "fill-color": "#1f6bb0"
    }
   },
   {
@@ -100,7 +100,7 @@
     "true"
    ],
    "paint": {
-    "fill-color": "#212725"
+    "fill-color": "#1e2e4a"
    }
   },
   {
@@ -306,7 +306,7 @@
       11.4
      ]
     ],
-    "line-color": "#0e1210"
+    "line-color": "#0b1424"
    }
   },
   {
@@ -512,7 +512,7 @@
       9
      ]
     ],
-    "line-color": "#3d4742"
+    "line-color": "#34496e"
    }
   },
   {
@@ -738,8 +738,8 @@
       "motorway",
       "trunk"
      ],
-     "#0e1210",
-     "#0e1210"
+     "#0b1424",
+     "#0b1424"
     ]
    }
   },
@@ -966,13 +966,13 @@
       "motorway",
       "trunk"
      ],
-     "#c79a58",
+     "#ff8b3d",
      [
       "primary",
       "motorway_link",
       "trunk_link"
      ],
-     "#95a39c",
+     "#f5c451",
      [
       "secondary",
       "tertiary",
@@ -980,8 +980,8 @@
       "secondary_link",
       "tertiary_link"
      ],
-     "#7c8a83",
-     "#606d66"
+     "#8fb2ea",
+     "#5b7bb3"
     ]
    }
   },
@@ -1052,8 +1052,8 @@
     "text-max-angle": 32
    },
    "paint": {
-    "text-color": "#f3f6f4",
-    "text-halo-color": "#0c100e",
+    "text-color": "#ffffff",
+    "text-halo-color": "#0a1220",
     "text-halo-width": 1.7
    }
   },
@@ -1128,8 +1128,8 @@
     "text-max-angle": 32
    },
    "paint": {
-    "text-color": "#f3f6f4",
-    "text-halo-color": "#0c100e",
+    "text-color": "#ffffff",
+    "text-halo-color": "#0a1220",
     "text-halo-width": 1.7
    }
   },
@@ -1196,8 +1196,8 @@
     "text-max-angle": 32
    },
    "paint": {
-    "text-color": "#f3f6f4",
-    "text-halo-color": "#0c100e",
+    "text-color": "#ffffff",
+    "text-halo-color": "#0a1220",
     "text-halo-width": 1.7
    }
   },
@@ -1253,8 +1253,8 @@
     "text-letter-spacing": 0.06
    },
    "paint": {
-    "text-color": "#c3d0c9",
-    "text-halo-color": "#0c100e",
+    "text-color": "#9ad4ff",
+    "text-halo-color": "#0a1220",
     "text-halo-width": 1.6
    }
   },
@@ -1309,7 +1309,7 @@
    },
    "paint": {
     "text-color": "#ffffff",
-    "text-halo-color": "#0c100e",
+    "text-halo-color": "#0a1220",
     "text-halo-width": 1.6
    }
   }
