@@ -7,17 +7,21 @@ export type RouteSettings = {
   limits: { maxStops: number; maxDetourMinutes: number; neighborMeters: number };
   autoDispatch: { on: boolean; holdMinutes: number } | null;
   deliveryCode: boolean | null;
+  /** "Fechar o dia sozinho": the time ("HH:MM") is remembered while it is off. */
+  dayClose: { on: boolean; time: string; nextAt: string | null } | null;
 };
 
 export function parseRouteSettings(value: unknown): RouteSettings | null {
   const v = value as Record<string, unknown> | null;
   if (!v || !Number.isInteger(v.maxStops) || !Number.isInteger(v.maxDetourMinutes) || !Number.isInteger(v.neighborMeters)) return null;
+  const day = v.dayClose as RouteSettings["dayClose"] | undefined;
   return {
     canEdit: v.canEdit === true,
     limits: { maxStops: v.maxStops as number, maxDetourMinutes: v.maxDetourMinutes as number, neighborMeters: v.neighborMeters as number },
     autoDispatch: typeof v.autoDispatch === "boolean" && Number.isInteger(v.autoDispatchHoldMinutes)
       ? { on: v.autoDispatch, holdMinutes: v.autoDispatchHoldMinutes as number } : null,
     deliveryCode: typeof v.deliveryCodeRequired === "boolean" ? v.deliveryCodeRequired : null,
+    dayClose: day && typeof day.on === "boolean" && /^\d\d:\d\d$/.test(day.time) ? { on: day.on, time: day.time, nextAt: day.nextAt } : null,
   };
 }
 
@@ -47,6 +51,7 @@ export function useRouteSettings(restaurantId: string): { load: SettingsLoad; on
   // A saving command may answer only its own part: the rest stays as it was.
   const onSaved = (saved: RouteSettings) => setLoad(current => ({ status: "ready", settings: current.status !== "ready" ? saved : {
     ...saved, autoDispatch: saved.autoDispatch ?? current.settings.autoDispatch, deliveryCode: saved.deliveryCode ?? current.settings.deliveryCode,
+    dayClose: saved.dayClose ?? current.settings.dayClose,
   } }));
   return { load, onSaved, retry: () => { setLoad({ status: "loading" }); setAttempt(n => n + 1); } };
 }

@@ -152,7 +152,9 @@ export async function mockSupabase(page: Page, options: Options = {}) {
         ?? (name === "get_operations_board" ? (): RpcReply => ({ json: emptyBoard() }) : undefined)
         // The store's route suggestion limits (Dados da loja, "Sugerir rotas"): the defaults.
         ?? (name === "get_route_settings" ? (): RpcReply => ({ json: { maxStops: 8, maxDetourMinutes: 7, neighborMeters: 1500, autoDispatch: false, autoDispatchHoldMinutes: 5, deliveryCodeRequired: false,
-          canEdit: (options.role ?? "OWNER") !== "OPERATOR" } }) : undefined)
+          dayClose: { on: false, time: "23:30", nextAt: null }, canEdit: (options.role ?? "OWNER") !== "OPERATOR" } }) : undefined)
+        // Relatórios, "Dias fechados": none yet.
+        ?? (name === "get_closed_days" ? (): RpcReply => ({ json: [] }) : undefined)
         // A WhatsApp typed in a new order: nobody ordered from it before.
         ?? (name === "find_customer" ? (): RpcReply => ({ json: null }) : undefined)
         // "Sugerir rotas": no bairro history yet.

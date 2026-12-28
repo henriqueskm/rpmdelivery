@@ -7,6 +7,6 @@
 .help-text[hidden] { display: none; }
 
 .help-title { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
-.help-title > :is(h1, h2) { margin: 0; min-width: 0; }
+.help-title > :is(h1, h2, h3) { margin: 0; min-width: 0; }
 .help-title-aside { margin-left: auto; }
 .help-title > .help-text { flex-basis: 100%; max-width: 68ch; padding-bottom: 8px; }

@@ -1,0 +1,30 @@
+/* The automatic close announced over the panel (day-notice.tsx). In the columns it takes its place in the page;
+   over the map it stands on the right corner, where the occurrences appear. */
+.ops-day-notice { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 12px; padding: 14px 56px 14px 18px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgb(29 44 36 / 0.08); }
+.ops-day-notice[data-warning] { border-color: #d6942f; background: #fff6e6; }
+.ops-day-notice-text { flex: 1 1 320px; display: grid; gap: 6px; min-width: 0; color: #46534b; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.ops-day-notice[data-warning] .ops-day-notice-text { color: #60450f; }
+.ops-day-notice-text h2 { color: var(--foreground); font-size: 17px; font-weight: 650; line-height: 1.3; }
+.ops-day-notice-text small { font-size: 13px; }
+.ops-day-notice .ops-day-notice-error { color: #942b1a; font-weight: 600; }
+.ops-day-notice-order { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid #ecd09a; border-radius: 10px; background: #fff; color: var(--foreground); }
+.ops-day-notice-order p { min-width: 0; }
+.ops-day-notice-order strong { display: block; }
+.ops-day-notice-order em { color: #c50217; font-style: normal; font-weight: 650; white-space: nowrap; }
+.ops-day-notice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.operations .ops-day-notice button { min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 600; }
+.operations .ops-day-notice .ops-day-notice-close { position: absolute; top: 6px; right: 6px; width: 44px; padding: 0; border: 0; background: none; font-size: 24px; font-weight: 400; line-height: 1; }
+
+.operations.is-map .ops-body > .ops-day-notice { position: fixed; top: 84px; right: 14px; width: min(380px, calc(100vw - 502px)); max-height: calc(100dvh - 304px); overflow: auto; border-radius: 14px; box-shadow: 0 8px 30px rgb(29 44 36 / 0.26); }
+.is-map .ops-day-notice { padding: 14px 16px; }
+.is-map .ops-day-notice h2 { padding-right: 36px; }
+.is-map .ops-day-notice-text { flex-basis: 100%; }
+
+@media (max-width: 760px) {
+  .ops-day-notice { padding: 12px 14px; }
+  .ops-day-notice h2 { padding-right: 36px; }
+  .ops-day-notice-text { flex-basis: 100%; }
+  .ops-day-notice-actions { flex: 1; }
+  .operations .ops-day-notice-actions button { flex: 1 1 auto; padding-inline: 10px; }
+  .operations.is-map .ops-body > .ops-day-notice { top: 116px; right: 10px; left: 10px; width: auto; max-height: calc(100dvh - 200px); }
+}

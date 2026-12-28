@@ -75,6 +75,13 @@ type Database = {
       get_delivery_report: { Args: { p_restaurant_id: string; p_days: number }; Returns: unknown };
       get_day_close_report: { Args: { p_restaurant_id: string; p_close_id: string }; Returns: unknown };
       close_store_day: { Args: { p_restaurant_id: string; p_request_id: string }; Returns: unknown };
+      get_closed_days: { Args: { p_restaurant_id: string }; Returns: unknown };
+      set_day_close_schedule: { Args: { p_restaurant_id: string; p_on: boolean; p_time: string }; Returns: unknown };
+      postpone_day_close: { Args: { p_restaurant_id: string; p_due_at: string }; Returns: unknown };
+      restore_day_close: { Args: { p_restaurant_id: string }; Returns: unknown };
+      mark_day_close_seen: { Args: { p_restaurant_id: string; p_close_id: string }; Returns: undefined };
+      correct_day_payment: { Args: { p_restaurant_id: string; p_close_id: string; p_delivery_id: string; p_method: string;
+        p_amount_cents: number | null }; Returns: unknown };
       get_courier_card: { Args: { p_shift_id: string }; Returns: unknown };
       get_route_settings: { Args: { p_restaurant_id: string }; Returns: unknown };
       get_store_integrations: { Args: { p_restaurant_id: string }; Returns: unknown };

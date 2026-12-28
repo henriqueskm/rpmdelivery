@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Brand } from "@/components/brand";
 import { HelpTitle } from "@/components/help";
 import { CardsSkeleton, WorkspaceStatus } from "@/components/workspace-status";
+import { ClosedDays } from "@/features/day-close/closed-days";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { getSupabase } from "@/lib/supabase/client";
 import {
@@ -58,6 +59,8 @@ export function Reports() {
     <header className="invite-header"><Brand href="/dashboard" /><nav><Link href="/dashboard">Voltar à operação</Link><span>{state.restaurant.name}</span></nav></header>
     <HelpTitle level="h1" title="Relatórios"
       help="Quanto tempo as entregas levam, quantas atrasaram, e onde a loja mais entrega. Conta cada entrega no dia em que o motoboy a confirmou." />
+
+    <ClosedDays restaurantId={state.restaurant.id} />
 
     <div className="reports-when">
       <div className="segments" role="group" aria-label="Período">
