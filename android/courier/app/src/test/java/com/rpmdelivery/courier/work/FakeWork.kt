@@ -41,7 +41,7 @@ internal class FakeWork : CourierWorkRepository {
             -23.58, -46.64, "2026-11-14T15:30:00+00:00", 0, payment)
 
     private fun advance(route: CourierRoute, stops: List<Stop>): CourierRoute {
-        val next = stops.firstOrNull { it.status == "ON_ROUTE" }
+        val next = stops.filter { it.status == "ON_ROUTE" }.minWithOrNull(compareBy({ it.retryQueued }, { it.sequence }))
         return if (next == null) route.copy(status = "RETURNING", nextDeliveryId = null, stops = stops)
         else route.copy(nextDeliveryId = next.deliveryId, stops = stops.map { if (it == next) it.copy(status = "NEXT") else it })
     }
@@ -134,6 +134,25 @@ internal class FakeWork : CourierWorkRepository {
         if (route.stops.first { it.deliveryId == deliveryId }.status != "NEXT") throw WorkProblem.fromServer("RPM_DELIVERY_STATE")
         home = home.copy(route = route.copy(stops = route.stops.map {
             if (it.deliveryId == deliveryId) it.copy(arrivedAt = it.arrivedAt ?: "2026-11-14T15:20:00Z") else it
+        }))
+    }
+    /** The store lets the courier try a failed stop again: after the others, as decide_delivery_failure does. */
+    fun allowRetry(deliveryId: String) {
+        val route = home.route!!
+        val stops = route.stops.map { if (it.deliveryId == deliveryId) it.copy(status = "ON_ROUTE", retryQueued = true) else it }
+        home = home.copy(route = if (route.nextDeliveryId == null) advance(route, stops) else route.copy(stops = stops))
+    }
+    override suspend fun goToRetryNow(routeId: String, deliveryId: String) {
+        record("go_to_retry_now:$deliveryId")
+        if (noSignal) throw WorkProblem.network()
+        val route = home.route!!
+        if (!canGoNow(route, route.stops.first { it.deliveryId == deliveryId })) throw WorkProblem.fromServer("RPM_DELIVERY_NOT_RETRY")
+        home = home.copy(route = route.copy(nextDeliveryId = deliveryId, stops = route.stops.map {
+            when {
+                it.deliveryId == deliveryId -> it.copy(status = "NEXT")
+                it.status == "NEXT" -> it.copy(status = "ON_ROUTE", arrivedAt = null)
+                else -> it
+            }
         }))
     }
     /** "Faltou item" reports the store received; [missingServerDown]: the call does not get through. */

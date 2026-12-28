@@ -103,6 +103,7 @@ Segue as regras do protótipo de ocorrências (`docs/delivery-occurrences-protot
 | `start_route(route, expected_version)` | PREPARING, liberação vigente (`RPM_PICKUP_NOT_RELEASED`), versão que o motoboy viu (`RPM_ROUTE_STALE`), turno AVAILABLE e vínculo ACTIVE. Rota e turno viram ON_ROUTE, entregas ON_ROUTE, pedidos DELIVERING; a primeira parada vira NEXT. Repetir devolve o estado. |
 | `complete_delivery(request_id, route, delivery)` | Só a parada NEXT (senão `RPM_DELIVERY_STATE` com o status atual no `detail`, ex.: CANCELLED pela loja). Entrega e pedido DELIVERED; a próxima parada vira NEXT. |
 | `report_delivery_failure(request_id, route, delivery, reason, notes)` | Só a NEXT. Motivos: CUSTOMER_NOT_FOUND, CUSTOMER_NOT_RESPONDING, ADDRESS_PROBLEM, OTHER (relato de 3–500 caracteres). Abre ocorrência com prazo e a rota segue. |
+| `go_to_retry_now(route, delivery)` | "Ir agora" na lista da rota (migration `20270107120000`): uma entrega que a loja mandou tentar de novo passa na frente e vira NEXT; a que estava na vez volta para ON_ROUTE e é a próxima depois dela. Só vale para nova tentativa (`RPM_DELIVERY_NOT_RETRY` para as outras), com uma exceção para desfazer: a parada que a ordem normal daria é sempre aceita. A chegada já registrada na parada interrompida é zerada, e os avisos dela que ainda não saíram são apagados para sair na vez certa. Precisa de internet. Repetir é sucesso. |
 | `arrive_at_store(route)` | RETURNING → COMPLETED. O turno volta a AVAILABLE com `available_since = agora` (fim da fila). Repetir é sucesso. Desde a migration `20261203120000`, a volta também fecha sozinha pelo GPS: ver "Chegada pelo GPS". |
 | `record_courier_locations(route, points)` | Lote de 1–100 pontos `{latitude, longitude, accuracy?, recordedAt}` em rota ON_ROUTE/RETURNING/COMPLETED. Pontos fora da janela da rota (relógio do aparelho, sincronização atrasada) são descartados; repetidos, ignorados. A posição ao vivo só avança e só com a rota ativa. |
 
@@ -116,7 +117,7 @@ Segue as regras do protótipo de ocorrências (`docs/delivery-occurrences-protot
 
 ### Progressão automática
 
-- Sempre existe exatamente uma NEXT enquanto há algo a tentar: primeiras tentativas na ordem planejada, depois novas tentativas na ordem em que a loja decidiu.
+- Sempre existe exatamente uma NEXT enquanto há algo a tentar: primeiras tentativas na ordem planejada, depois novas tentativas na ordem em que a loja decidiu. O motoboy pode adiantar uma nova tentativa com `go_to_retry_now`; depois dela a ordem segue a mesma.
 - Quando nada resta, falhas sem decisão voltam para a loja (OTHERS_FINISHED) e rota e turno viram RETURNING. Vale também para falha na única ou última parada: o motoboy nunca fica esperando.
 - **Prazo sem worker.** Não há agendador: todo comando que mexe na rota fecha antes as ocorrências vencidas (TIMEOUT). O prazo vence na fronteira exata, mesmo contra uma decisão que chega no mesmo instante. Como a rota só fica ON_ROUTE enquanto o motoboy ainda tem paradas, o próximo comando dele sempre resolve o vencido. Até lá, a tela da loja deve tratar ATTEMPT_FAILED com prazo passado como "voltando para a loja".
 - Suspender o vínculo durante a rota não trava as entregas em andamento; o vínculo é exigido no início.

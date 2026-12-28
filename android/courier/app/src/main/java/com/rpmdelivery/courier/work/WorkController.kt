@@ -653,6 +653,21 @@ class WorkController(
         }
     }
 
+    /**
+     * "Ir agora" on a retry in the list of the route: it becomes the current stop, and the customers and the
+     * store see the change. What waits on the phone goes first: the server must know those stops are done.
+     */
+    fun goNow(route: CourierRoute, stop: Stop) = act("Agora: ${stop.customerName}. Depois, a rota continua de onde parou.") {
+        try {
+            sendPending()
+            if (outbox.pending.value.isNotEmpty()) throw WorkProblem.network()
+            repository.goToRetryNow(route.routeId, stop.deliveryId)
+        } catch (error: WorkProblem) {
+            throw if (error.network) WorkProblem(WorkCopy.GO_NOW_OFFLINE, error.code) else error
+        }
+        notifyCustomers(route.routeId)
+    }
+
     private var farContext: Triple<CourierRoute, Stop, GpsPoint?>? = null
     /** "Confirmar mesmo assim": the same request, now accepted far away and flagged for the store. */
     fun confirmFarDelivery() {
