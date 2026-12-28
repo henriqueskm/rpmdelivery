@@ -2,6 +2,8 @@
 // Pure and forgiving: it only fills what it recognizes, never guesses a phone or invents an address,
 // and the store still confirms the address on the map. Nothing here leaves the browser.
 
+import { isItemsTitle } from "./order-items.ts";
+
 export type PastedOrder = {
   customer?: string; phone?: string; address?: string; neighborhood?: string;
   complement?: string; reference?: string; notes?: string;
@@ -80,7 +82,7 @@ export function splitCity(text: string): { rest: string; city: string } | null {
 function continues(field: Field, value: string, line: string): boolean {
   // "Telefone (Ramal): (11)" / "4003-9900": the number wrapped after its area code.
   if (field === "phone") return !/\d{4}/.test(value) && /^\(?\d/.test(line) && /\d{4}/.test(line) && !ENDS_FIELD.test(line);
-  if (ENDS_FIELD.test(line) || findMobile(line)) return false;
+  if (ENDS_FIELD.test(line) || isItemsTitle(line) || findMobile(line)) return false;
   switch (field) {
     // A name wraps into more name: letters only, never a street.
     case "customer": return LETTERS.test(line) && !STREET.test(line) && `${value} ${line}`.trim().split(/\s+/).length <= 6;
