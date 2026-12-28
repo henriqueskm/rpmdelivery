@@ -11,8 +11,8 @@ import androidx.core.content.edit
  */
 data class ReleaseNotes(val version: String, val items: List<Pair<String, String>>)
 
-val RELEASE_NOTES = ReleaseNotes("1.0.21", listOf(
-    "Mapa mais fácil de ler" to "No modo escuro, o mapa da rota ficou azul, com as ruas e os nomes bem visíveis. Na tela da rota, um número não cobre mais o outro.",
+val RELEASE_NOTES = ReleaseNotes("1.0.22", listOf(
+    "Mapa nítido no zoom" to "Dê zoom em qualquer parte do mapa da rota: as ruas e os nomes ficam nítidos na tela toda, não só perto da entrega.",
 ))
 
 /**

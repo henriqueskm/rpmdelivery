@@ -134,9 +134,9 @@ interface CourierWorkRepository {
     suspend fun removePhoto()
     /**
      * A still image of the streets around the courier's route (Edge Function route-map), [width] by [height] dp,
-     * without the pins; with a [deliveryId], the close-up of that stop. Null when there is none to show; the route never waits for it.
+     * without the pins; with [near], the streets around that place instead of the whole route. Null when there is none to show; the route never waits for it.
      */
-    suspend fun routeMap(routeId: String, width: Int, height: Int, dark: Boolean, deliveryId: String? = null): RouteMap? = null
+    suspend fun routeMap(routeId: String, width: Int, height: Int, dark: Boolean, near: MapFrame? = null): RouteMap? = null
 }
 
 /** [meters]: with RPM_FAR_FROM_ADDRESS / RPM_FAR_FROM_STORE, how far the phone was. */
@@ -459,12 +459,12 @@ class SupabaseCourierWork(
     private suspend fun ping(function: String, body: JsonObject) { bestEffort(function, body) { it.responseCode } }
 
     // The session is as it is now: an expired token only means no map until the app's own reads renew it.
-    override suspend fun routeMap(routeId: String, width: Int, height: Int, dark: Boolean, deliveryId: String?): RouteMap? =
+    override suspend fun routeMap(routeId: String, width: Int, height: Int, dark: Boolean, near: MapFrame?): RouteMap? =
         bestEffort("route-map", buildJsonObject {
             put("routeId", routeId); put("width", width); put("height", height); put("dark", dark)
             // The app draws Mapbox's logo and credits itself, over every map.
             put("ownCredits", true)
-            deliveryId?.let { put("deliveryId", it) }
+            near?.let { put("near", buildJsonObject { put("longitude", it.longitude); put("latitude", it.latitude); put("zoom", it.zoom) }) }
         }) { answer ->
             val frame = if (answer.responseCode == 200) MapFrame.parse(answer.getHeaderField("x-map-frame")) else null
             frame?.let { RouteMap(width, height, it, answer.inputStream.use { stream -> stream.readBytes() }) }

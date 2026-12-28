@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -77,7 +78,9 @@ import com.rpmdelivery.courier.ui.theme.CoralFill
 import com.rpmdelivery.courier.ui.theme.Green
 import com.rpmdelivery.courier.ui.theme.GreenFill
 import com.rpmdelivery.courier.work.CourierRoute
+import com.rpmdelivery.courier.work.MapFrame
 import com.rpmdelivery.courier.work.MapKind
+import com.rpmdelivery.courier.work.MapLook
 import com.rpmdelivery.courier.work.MapStatus
 import com.rpmdelivery.courier.work.RouteMaps
 import com.rpmdelivery.courier.work.Stop
@@ -91,6 +94,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import kotlin.math.log2
 import kotlin.math.roundToInt
 
 /** The strip's shape, wide and low, so the stop below it keeps its place on the screen. */
@@ -231,7 +235,7 @@ internal fun RouteMapScreen(route: CourierRoute, maps: RouteMaps, startAt: Strin
     }
 }
 
-/** The large map: zooming in on a stop brings the sharper image of its streets, once. */
+/** The large map: where the zoom would blur the image, a sharp one of what is on the screen takes its place. */
 @Composable
 private fun BigMap(route: CourierRoute, maps: RouteMaps, picked: String?, onCredits: () -> Unit, onPick: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
@@ -250,34 +254,33 @@ private fun BigMap(route: CourierRoute, maps: RouteMaps, picked: String?, onCred
         /** A stop's place in pixels from the center, with no zoom. */
         fun place(deliveryId: String?): Offset? = route.mapPoints().find { it.deliveryId == deliveryId && deliveryId != null }
             ?.let { map.frame.offset(it) }?.let { Offset(it.x, it.y) * pixels }
-        val now by rememberUpdatedState(route)
-        val chosen by rememberUpdatedState(picked)
 
-        // The stop being looked at: the picked one while it is in sight, or the closest to the middle.
-        var looking by remember(map) { mutableStateOf<String?>(null) }
-        val half = Offset(constraints.maxWidth / 2f, constraints.maxHeight / 2f)
-        LaunchedEffect(lens) {
+        // What is on the screen once the fingers stop.
+        var look by remember(map) { mutableStateOf<MapLook?>(null) }
+        val space = Size(maxWidth.value, maxHeight.value)
+        LaunchedEffect(lens, space, pixels) {
             snapshotFlow { lens.zoom to lens.pan }.collectLatest { (zoom, pan) ->
-                if (!lens.near) return@collectLatest
-                // Only when the fingers stop.
                 delay(LOOK_MS)
-                val inSight = now.stops.mapNotNull { stop -> place(stop.deliveryId)?.let { stop.deliveryId to it * zoom + pan } }
-                    .filter { (_, at) -> abs(at.x) < half.x && abs(at.y) < half.y }
-                looking = (inSight.find { it.first == chosen } ?: inSight.minByOrNull { it.second.getDistanceSquared() })?.first ?: looking
+                val middle = pan / -(pixels * zoom)
+                look = map.frame.place(middle.x, middle.y).let { MapLook(MapFrame(it.longitude, it.latitude,
+                    map.frame.zoom + log2(map.scale(space.width, space.height) * zoom)), space.width, space.height) }
             }
         }
-        LaunchedEffect(looking, dark) { looking?.let { maps.loadCloseUp(now, it, dark) } }
+        LaunchedEffect(look, dark) { look?.let { maps.look(route, dark, it) } }
         // Another card while looking up close: the map goes to that delivery.
         var last by remember(map) { mutableStateOf(picked) }
         LaunchedEffect(picked) {
             if (picked != last && lens.near) place(picked)?.let { lens.approach(it) }
             last = picked
         }
-        val all by maps.status.collectAsState()
-        val near = looking?.let { (all[maps.closeUpName(route.routeId, it, dark)] as? MapStatus.Ready)?.map }
-        val closeUp by produceState<Streets?>(null, near) {
-            value = near?.let { found -> withContext(Dispatchers.Default) { decodeMap(found.image) }?.let { Streets(found, it) } }
+        val all by maps.sharper.collectAsState()
+        val sharper = all[maps.sharperName(route.routeId, dark)].orEmpty()
+        val near = look?.let { at -> sharper.filter { it.sharpAt(at) }.minByOrNull { abs(it.frame.zoom - at.frame.zoom) } }
+        // Until the next one is ready, the last one stays.
+        val ready by produceState<Streets?>(null, near) {
+            if (near != null) withContext(Dispatchers.Default) { decodeMap(near.image) }?.let { value = Streets(near, it) }
         }
+        val closeUp = ready?.takeIf { it.map in sharper }
         StillMap(streets, route, Modifier.fillMaxSize(), lens, closeUp, picked, onPick)
         val at = place(picked)
         if (at != null || lens.near) {

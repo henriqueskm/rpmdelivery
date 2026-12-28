@@ -2,6 +2,7 @@ package com.rpmdelivery.courier.work
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,9 +13,13 @@ import java.io.File
 import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.ln
+import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sinh
 import kotlin.math.tan
 
 /** The strip over the route's card, or the map opened in full screen. */
@@ -26,6 +31,12 @@ data class MapFrame(val longitude: Double, val latitude: Double, val zoom: Doubl
     fun offset(point: MapPoint): MapOffset {
         val world = 512 * 2.0.pow(zoom)
         return MapOffset(((x(point.longitude) - x(longitude)) * world).toFloat(), ((y(point.latitude) - y(latitude)) * world).toFloat())
+    }
+
+    /** The place at [x], [y] of the image, counted as in [offset]. */
+    fun place(x: Float, y: Float): MapPoint {
+        val world = 512 * 2.0.pow(zoom)
+        return MapPoint(null, (x(longitude) + x / world) * 360 - 180, atan(sinh(PI * (1 - 2 * (y(latitude) + y / world)))) * 180 / PI)
     }
 
     companion object {
@@ -51,6 +62,9 @@ fun CourierRoute.mapPoints(): List<MapPoint> {
         stops.filter { it.status != "CANCELLED" }.mapNotNull { point(it.deliveryId, it.longitude, it.latitude) }
 }
 
+/** What the large map shows after the courier zoomed and slid it: its middle, Mapbox's zoom, and the space in dp. */
+data class MapLook(val frame: MapFrame, val width: Float, val height: Float)
+
 /** An image of the streets, [width] by [height] dp (drawn at twice that). The pins are not in it: the app draws them. */
 class RouteMap(val width: Int, val height: Int, val frame: MapFrame, val image: ByteArray) {
     /** The image covers the whole space; what is left over is cut evenly around the center. */
@@ -65,6 +79,15 @@ class RouteMap(val width: Int, val height: Int, val frame: MapFrame, val image: 
         }
     }
 
+    /** This image fills the [look] at about its own size: neither blurred, nor with the names too small to read. */
+    fun sharpAt(look: MapLook): Boolean {
+        val levels = look.frame.zoom - frame.zoom
+        if (abs(levels) > SHARP_LEVELS) return false
+        val scale = 2.0.pow(levels).toFloat()
+        val at = frame.offset(MapPoint(null, look.frame.longitude, look.frame.latitude))
+        return (abs(at.x) - width / 2f) * scale + look.width / 2 <= 1f && (abs(at.y) - height / 2f) * scale + look.height / 2 <= 1f
+    }
+
     /** One line with the size and the frame, then the image as it came. */
     fun encode(): ByteArray = ByteArrayOutputStream().apply {
         write("$width,$height,${frame.longitude},${frame.latitude},${frame.zoom}\n".toByteArray())
@@ -74,6 +97,7 @@ class RouteMap(val width: Int, val height: Int, val frame: MapFrame, val image: 
     companion object {
         private const val MAX_STRETCH = 1.3f
         private const val PIN_ROOM = 18
+        private const val SHARP_LEVELS = 0.5
 
         fun decode(bytes: ByteArray): RouteMap? {
             val line = bytes.indexOf('\n'.code.toByte())
@@ -125,7 +149,7 @@ class DiskMapFiles(private val folder: File) : MapFiles {
  * The route's still maps. Each image is asked for once and kept on the phone until the route ends: a delivery
  * done, a new order of the stops or the app opened again only move the pins over the same image. A new image
  * is asked for only when a stop falls outside the one in hand, the phone changes theme or the space changes a lot.
- * Zooming in on a stop brings one more, its close-up, also kept.
+ * Zoomed in, where that image would blur, [look] brings a sharp one of what is on the screen.
  */
 class RouteMaps(private val repository: CourierWorkRepository, private val files: MapFiles = MemoryMapFiles()) {
     private val mutable = MutableStateFlow<Map<String, MapStatus>>(emptyMap())
@@ -135,13 +159,17 @@ class RouteMaps(private val repository: CourierWorkRepository, private val files
     private val tries = mutableMapOf<String, Int>()
     /** Images that came for exactly these points: used as they are, never asked for again. */
     private val answered = mutableSetOf<String>()
+    private val mutableSharper = MutableStateFlow<Map<String, List<RouteMap>>>(emptyMap())
+    /** By [sharperName], the images of the places looked at up close. In the memory only: they cost little to ask for again. */
+    val sharper = mutableSharper.asStateFlow()
+    /** How many of them this route has asked for. */
+    private var looks = 0
     private var kept: String? = null
     private var cleaned = false
 
     fun name(routeId: String, kind: MapKind, dark: Boolean) =
         prefix(routeId) + "${kind.name.lowercase()}_${if (dark) "dark" else "light"}"
-    fun closeUpName(routeId: String, deliveryId: String, dark: Boolean) =
-        prefix(routeId) + "close_${prefix(deliveryId)}${if (dark) "dark" else "light"}"
+    fun sharperName(routeId: String, dark: Boolean) = prefix(routeId) + "near_${if (dark) "dark" else "light"}"
     /** Safe as the start of a file's name. */
     private fun prefix(routeId: String) = routeId.filter { it.isLetterOrDigit() || it == '-' } + "_"
 
@@ -171,22 +199,32 @@ class RouteMaps(private val repository: CourierWorkRepository, private val files
         }
     }
 
-    /** The streets around one stop, asked for the first time the courier zooms in on it. */
-    suspend fun loadCloseUp(route: CourierRoute, deliveryId: String, dark: Boolean) {
-        val name = closeUpName(route.routeId, deliveryId, dark)
-        val stop = route.mapPoints().find { it.deliveryId == deliveryId } ?: return
-        val question = "$name ${stop.longitude} ${stop.latitude}"
-        val inHand = (mutable.value[name] as? MapStatus.Ready)?.map ?: files.read(name)?.let(RouteMap::decode)
-        // The store moved the pin: the old close-up shows other streets.
-        if (inHand != null && inHand.frame.offset(stop).let { abs(it.x) < PIN_MOVED && abs(it.y) < PIN_MOVED })
-            return show(name, MapStatus.Ready(inHand))
-        if ((tries[question] ?: 0) >= MAX_TRIES) return
-        tries[question] = (tries[question] ?: 0) + 1
-        val map = try { repository.routeMap(route.routeId, CLOSE_WIDTH, CLOSE_HEIGHT, dark, deliveryId) }
-            catch (error: CancellationException) { throw error }
-            catch (_: Exception) { null } ?: return
-        show(name, MapStatus.Ready(map))
-        files.write(name, map.encode())
+    /**
+     * The streets the courier is looking at, unless an image in hand already shows them sharp. Cancelled when the
+     * map moves again: that only stops the retries, and an image already on its way is still kept.
+     */
+    suspend fun look(route: CourierRoute, dark: Boolean, look: MapLook) {
+        val near = sharperName(route.routeId, dark)
+        val whole = (mutable.value[name(route.routeId, MapKind.Full, dark)] as? MapStatus.Ready)?.map
+        if (whole?.sharpAt(look) == true || mutableSharper.value[near].orEmpty().any { it.sharpAt(look) }) return
+        // On a space larger than the largest image, the same streets a little stretched.
+        val stretch = max(1f, max(look.width / MAX_WIDTH, look.height / MAX_HEIGHT))
+        val width = (look.width * AROUND / stretch).roundToInt().coerceAtMost(MAX_WIDTH)
+        val height = (look.height * AROUND / stretch).roundToInt().coerceAtMost(MAX_HEIGHT)
+        repeat(MAX_TRIES) { failed ->
+            if (failed > 0) delay(LOOK_RETRY_MS * failed)
+            if (looks >= MAX_LOOKS) return
+            looks++
+            val came = withContext(NonCancellable) {
+                val map = try { repository.routeMap(route.routeId, width, height, dark, look.frame.copy(zoom = look.frame.zoom - log2(stretch))) }
+                    catch (_: Exception) { null }
+                // The route may have ended while it came: then nothing of it stays.
+                if (map != null && (!cleaned || kept == route.routeId)) mutableSharper.update { it + (near to it[near].orEmpty() + map) }
+                map != null
+            }
+            if (came) return
+            looks--
+        }
     }
 
     private fun show(name: String, status: MapStatus) = mutable.update { it + (name to status) }
@@ -198,6 +236,8 @@ class RouteMaps(private val repository: CourierWorkRepository, private val files
         kept = routeId
         val prefix = routeId?.let(::prefix)
         mutable.update { all -> all.filterKeys { prefix != null && it.startsWith(prefix) } }
+        mutableSharper.update { all -> all.filterKeys { prefix != null && it.startsWith(prefix) } }
+        looks = 0
         tries.clear()
         answered.clear()
         files.keepOnly(prefix)
@@ -206,9 +246,13 @@ class RouteMaps(private val repository: CourierWorkRepository, private val files
     private companion object {
         const val MAX_TRIES = 3
         const val RETRY_MS = 60_000L
-        // More than a phone's screen, so the streets around are sharp before the zoom gets there.
-        const val CLOSE_WIDTH = 600
-        const val CLOSE_HEIGHT = 840
-        const val PIN_MOVED = 8f
+        /** Each one is paid for: past this many, the route goes on with the images it has. */
+        const val MAX_LOOKS = 40
+        const val LOOK_RETRY_MS = 5_000L
+        /** More than what is on the screen, so a short slide needs no other image. */
+        const val AROUND = 1.4f
+        /** The largest the server draws. */
+        const val MAX_WIDTH = 640
+        const val MAX_HEIGHT = 1100
     }
 }

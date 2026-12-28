@@ -102,7 +102,7 @@ internal class Streets(val map: RouteMap, val picture: ImageBitmap)
  * The streets as one still image with the store and the numbered stops over it: nothing here moves by itself
  * or reads the GPS. A small map only shows; with a [lens] it is the large one: two fingers (or two taps) zoom in,
  * the pins keep their size and end in a tip at the exact place, and each one is a button for [onPick].
- * [closeUp]: the sharper image of the stop being looked at, over the first one.
+ * [closeUp]: the sharp image of the place being looked at, over the first one.
  */
 @Composable
 internal fun StillMap(streets: Streets, route: CourierRoute, modifier: Modifier = Modifier, lens: MapLens? = null,
@@ -167,6 +167,8 @@ private fun Picture(streets: Streets, lens: MapLens?, place: () -> Pair<Offset, 
             val zoom = lens?.zoom ?: 1f
             val pan = lens?.pan ?: Offset.Zero
             scaleX = size * zoom; scaleY = size * zoom
+            // Far from the zoom it was drawn for, a close-up is only a patch of tiny streets.
+            alpha = if (size * zoom < 0.5f) 0f else 1f
             translationX = center.x * zoom + pan.x; translationY = center.y * zoom + pan.y
         })
 }

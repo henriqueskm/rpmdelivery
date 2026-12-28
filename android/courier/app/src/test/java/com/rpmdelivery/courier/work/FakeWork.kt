@@ -52,12 +52,12 @@ internal class FakeWork : CourierWorkRepository {
         }))
     }
 
-    /** What the server draws for each question; null: no image. [mapCalls]: the stop asked for up close, or "route". */
-    var mapImage: (width: Int, height: Int, dark: Boolean, deliveryId: String?) -> RouteMap? = { _, _, _, _ -> null }
+    /** What the server draws for each question; null: no image. [mapCalls]: "near" for a place looked at up close, or "route". */
+    var mapImage: (width: Int, height: Int, dark: Boolean, near: MapFrame?) -> RouteMap? = { _, _, _, _ -> null }
     val mapCalls = mutableListOf<String>()
-    override suspend fun routeMap(routeId: String, width: Int, height: Int, dark: Boolean, deliveryId: String?): RouteMap? {
-        mapCalls += deliveryId ?: "route"
-        return mapImage(width, height, dark, deliveryId)
+    override suspend fun routeMap(routeId: String, width: Int, height: Int, dark: Boolean, near: MapFrame?): RouteMap? {
+        mapCalls += if (near != null) "near" else "route"
+        return mapImage(width, height, dark, near)
     }
 
     val feedback = mutableMapOf<String, String>()

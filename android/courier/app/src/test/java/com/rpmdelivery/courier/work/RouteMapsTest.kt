@@ -100,18 +100,66 @@ class RouteMapsTest {
         assertTrue(fake.mapCalls.isEmpty())
     }
 
-    @Test fun theCloseUpOfAStopComesOnce() = runTest {
-        fake.mapImage = { width, height, _, _ -> RouteMap(width, height, MapFrame(-46.8291, -23.0112, 16.5), byteArrayOf(1)) }
+    @Test fun aPlaceComesBackFromItsPixels() {
+        val place = frame.place(120f, -80f)
+        val at = frame.offset(place)
+        assertEquals(120f, at.x, 0.01f); assertEquals(-80f, at.y, 0.01f)
+    }
+
+    /** What the server answers for a place: that place, at that zoom. */
+    private fun answerNear() { fake.mapImage = { width, height, _, near -> near?.let { RouteMap(width, height, it, byteArrayOf(1)) } } }
+    private fun look(longitude: Double, zoom: Double, latitude: Double = -23.0058) = MapLook(MapFrame(longitude, latitude, zoom), 400f, 600f)
+    private fun RouteMaps.sharp(dark: Boolean = false) = sharper.value[sharperName("route-1", dark)].orEmpty()
+
+    @Test fun anyPlaceLookedAtUpCloseComesSharpOnce() = runTest {
+        answerNear()
         val maps = RouteMaps(fake, files)
-        repeat(3) { maps.loadCloseUp(route, "a", dark = false) }
-        assertEquals(listOf("a"), fake.mapCalls)
-        assertTrue(maps.status.value[maps.closeUpName("route-1", "a", false)] is MapStatus.Ready)
-        // No pin, no close-up.
-        maps.loadCloseUp(route, "c", dark = false)
-        // The store moved the pin to another street: another image.
-        val moved = route.copy(stops = route.stops.map { if (it.deliveryId == "a") it.copy(latitude = -23.0142) else it })
-        maps.loadCloseUp(moved, "a", dark = false)
-        assertEquals(listOf("a", "a"), fake.mapCalls)
+        repeat(3) { maps.look(route, false, look(-46.8389, 15.0)) }
+        // A short slide, or a little closer: the same image, larger than the screen.
+        maps.look(route, false, look(-46.8382, 15.0))
+        maps.look(route, false, look(-46.8389, 15.4))
+        assertEquals(1, fake.mapCalls.size)
+        assertEquals(listOf(560, 840), maps.sharp().single().let { listOf(it.width, it.height) })
+        // Farther along, or where the first one would blur or be only a patch: another.
+        maps.look(route, false, look(-46.8289, 15.0))
+        maps.look(route, false, look(-46.8389, 16.0))
+        maps.look(route, false, look(-46.8389, 14.0))
+        assertEquals(4, fake.mapCalls.size)
+        maps.look(route, false, look(-46.8389, 15.0))
+        assertEquals(4, fake.mapCalls.size)
+        assertTrue(maps.sharp(dark = true).isEmpty())
+        maps.keepOnly(null)
+        assertTrue(maps.sharp().isEmpty())
+    }
+
+    @Test fun theWholeRouteStillSharpIsEnough() = runTest {
+        fake.mapImage = { width, height, _, near -> RouteMap(width, height, near ?: frame, byteArrayOf(1)) }
+        val maps = RouteMaps(fake, files)
+        maps.load(route, MapKind.Full, false, 400, 600)
+        maps.look(route, false, look(-46.8389, 14.0))
+        assertEquals(listOf("route"), fake.mapCalls)
+        maps.look(route, false, look(-46.8389, 15.0))
+        assertEquals(listOf("route", "near"), fake.mapCalls)
+    }
+
+    @Test fun aScreenLargerThanTheLargestImageIsCovered() = runTest {
+        answerNear()
+        val maps = RouteMaps(fake, files)
+        val wide = MapLook(MapFrame(-46.8389, -23.0058, 15.0), 800f, 700f)
+        repeat(2) { maps.look(route, false, wide) }
+        assertEquals(1, fake.mapCalls.size)
+        assertTrue(maps.sharp().single().sharpAt(wide))
+    }
+
+    @Test fun withoutSignalTheLookTriesThreeTimesAndTheRouteHasALimit() = runTest {
+        val maps = RouteMaps(fake, files)
+        maps.look(route, false, look(-46.8389, 15.0))
+        assertEquals(3, fake.mapCalls.size)
+        assertEquals(15_000L, currentTime)
+        answerNear()
+        repeat(60) { maps.look(route, false, look(-46.80 + it * 0.02, 15.0)) }
+        assertEquals("only the images that came count", 40, maps.sharp().size)
+        assertEquals(43, fake.mapCalls.size)
     }
 
     @Test fun theImagesLeaveThePhoneWithTheRoute() = runTest {

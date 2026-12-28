@@ -46,9 +46,8 @@ class RouteMapScreenTest {
         stop("c", 3, "ON_ROUTE", -23.0149, -46.8402))
 
     private fun show(status: String = "ON_ROUTE", withImage: Boolean = true) {
-        if (withImage) fake.mapImage = { width, height, _, id ->
-            val at = stops.find { it.deliveryId == id }
-            RouteMap(width, height, if (at != null) MapFrame(at.longitude!!, at.latitude!!, 16.5) else MapFrame(-46.8389, -23.0068, if (height > 300) 13.0 else 12.0), image)
+        if (withImage) fake.mapImage = { width, height, _, near ->
+            RouteMap(width, height, near ?: MapFrame(-46.8389, -23.0068, if (height > 300) 13.0 else 12.0), image)
         }
         val route = CourierRoute("route-1", status, 1, if (status == "ON_ROUTE") "b" else null, true,
             StoreContact("Cozinha da Vila", null, "Rua da Loja, 10", -23.0058, -46.8389),
@@ -99,7 +98,7 @@ class RouteMapScreenTest {
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Ver a entrega de perto").performClick()
         compose.mainClock.advanceTimeBy(2_000)
-        compose.waitUntil(5_000) { fake.mapCalls.lastOrNull() == "b" }
+        compose.waitUntil(5_000) { fake.mapCalls.lastOrNull() == "near" }
         // The pin goes to the middle, the same size.
         compose.onNodeWithContentDescription("Entrega 2: Cliente 2").assertIsDisplayed()
         compose.onNodeWithContentDescription("Ver a rota toda").performClick()
@@ -107,7 +106,31 @@ class RouteMapScreenTest {
         compose.onNodeWithContentDescription("Ver a entrega de perto").performClick()
         compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
-        assertEquals(listOf("route", "route", "b"), fake.mapCalls)
+        assertEquals(listOf("route", "route", "near"), fake.mapCalls)
+    }
+
+    @Test fun awayFromEveryDeliveryTheStreetsAreSharpToo() {
+        show()
+        val asked = mutableListOf<MapFrame>()
+        val answer = fake.mapImage
+        fake.mapImage = { width, height, dark, near -> near?.let { asked += it }; answer(width, height, dark, near) }
+        compose.onNodeWithTag("route-map").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Ver a entrega de perto").performClick()
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitUntil(5_000) { asked.size == 1 }
+        // The middle of the screen is the delivery, and then what the finger brought there.
+        assertEquals(-46.8478, asked[0].longitude, 0.0001)
+        assertEquals(-22.9987, asked[0].latitude, 0.0001)
+        compose.onNodeWithTag("route-map-full").performTouchInput {
+            down(Offset(width * 0.9f, height * 0.3f))
+            repeat(10) { moveBy(Offset(-width * 0.08f, 0f)) }
+            up()
+        }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitUntil(5_000) { asked.size == 2 }
+        assertTrue(asked[1].longitude > asked[0].longitude)
+        assertEquals(asked[0].zoom, asked[1].zoom, 0.001)
     }
 
     @Test fun twoFingersZoomToo() {

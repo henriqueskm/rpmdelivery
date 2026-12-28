@@ -27,7 +27,7 @@ internal class MapLens(private val motion: Boolean) {
     /** Close enough to be looking at one place, not at the route. */
     val near by derivedStateOf { zoom >= NEAR }
 
-    // The space and the image, in pixels, and how far the streets can still be read.
+    // The space and the image, in pixels, and how close the lens gets.
     private var width = 0f
     private var height = 0f
     private var imageWidth = 0f
@@ -67,7 +67,7 @@ internal class MapLens(private val motion: Boolean) {
 
     private companion object {
         const val NEAR = 1.6f
-        /** Mapbox's zoom where the close-up is still readable, stretched to a bit over twice its size. */
+        /** Mapbox's zoom of the closest look: the block and its houses. */
         const val CLOSEST_ZOOM = 17.75
         /** The first look at a stop leaves some room to zoom in further. */
         const val LOOKING = 0.55f

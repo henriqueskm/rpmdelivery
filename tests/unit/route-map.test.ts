@@ -16,7 +16,7 @@ function place(point: Point, frame: Frame, width: number, height: number) {
 }
 
 test("mapa da rota: pedido só com rota, tamanho de celular e tema", () => {
-  assert.deepEqual(readRequest({ routeId, width: 358, height: 164, dark: true }), { routeId, deliveryId: null, width: 358, height: 164, dark: true, ownCredits: false });
+  assert.deepEqual(readRequest({ routeId, width: 358, height: 164, dark: true }), { routeId, deliveryId: null, near: null, width: 358, height: 164, dark: true, ownCredits: false });
   assert.equal(readRequest({ routeId, width: 358, height: 164 })?.dark, false);
   assert.equal(readRequest({ routeId, width: 358, height: 164, ownCredits: true })?.ownCredits, true);
   assert.equal(readRequest({ routeId: "x", width: 358, height: 164 }), null);
@@ -60,24 +60,42 @@ test("mapa da rota: um ponto só, ou todos no mesmo lugar, não passa do zoom de
 });
 
 test("mapa da rota: de perto, a imagem é centrada na entrega", () => {
-  const request = { routeId, deliveryId, width: 600, height: 840, dark: false, ownCredits: false };
+  const request = { routeId, deliveryId, near: null, width: 600, height: 840, dark: false, ownCredits: false };
   const pins = [store, { ...stops[0], deliveryId }];
   assert.deepEqual(frameFor(pins, request), { ...stops[0], zoom: 16.5 });
   assert.equal(frameFor(pins, { ...request, deliveryId: otherId }), null);
   assert.deepEqual(frameFor(pins, { ...request, deliveryId: null }), frameOf(pins, 600, 840));
 });
 
+test("mapa da rota: o lugar que o motoboy olha de perto, só na rota e em volta dela", () => {
+  const near = { longitude: -46.83712345, latitude: -23.0091, zoom: 14.878 };
+  const ask = (place: unknown) => readRequest({ routeId, near: place, width: 550, height: 850, dark: true, ownCredits: true });
+  const request = ask(near)!;
+  // Rounded down, so the image never shows less than the screen.
+  assert.deepEqual(request.near, { longitude: -46.837123, latitude: -23.0091, zoom: 14.87 });
+  assert.deepEqual(frameFor([store, ...stops], request), request.near);
+  assert.match(imageUrl(request.near!, request, "tok"), /static\/-46\.837123,-23\.0091,14\.87,0\/550x850@2x/);
+  // The corner of the large map of a wide route is still served; another city is not.
+  const wide = [store, { longitude: -46.70, latitude: -23.0058 }], whole = frameOf(wide, 390, 600)!;
+  const half = 300 / (512 * 2 ** whole.zoom) * 360;
+  assert.ok(frameFor(wide, ask({ longitude: whole.longitude + half * 0.65, latitude: whole.latitude + half * 0.9, zoom: 15 })!));
+  assert.equal(frameFor([store, ...stops], ask({ longitude: -46.63, latitude: -23.55, zoom: 15 })!), null);
+  assert.equal(frameFor([], request), null);
+  for (const bad of [{ ...near, zoom: 19 }, { ...near, zoom: "15" }, { ...near, zoom: NaN }, { zoom: 15 }, { ...near, latitude: 95 }, "x", []])
+    assert.equal(ask(bad), null);
+});
+
 test("mapa da rota: ao Mapbox vai só centro, zoom, tamanho e tema", () => {
   const frame = frameOf([store, ...stops], 358, 164)!;
-  const url = new URL(imageUrl(frame, { routeId, deliveryId: null, width: 358, height: 164, dark: true, ownCredits: false }, "tok"));
+  const url = new URL(imageUrl(frame, { routeId, deliveryId: null, near: null, width: 358, height: 164, dark: true, ownCredits: false }, "tok"));
   assert.equal(url.origin + url.pathname,
     `https://api.mapbox.com/styles/v1/rpmhenrique/ctjss7adxvyhg9x2z4ru9y58x/static/${frame.longitude},${frame.latitude},${frame.zoom},0/358x164@2x`);
   assert.deepEqual(Object.fromEntries(url.searchParams), { format: "webp", access_token: "tok" });
-  const large = imageUrl(frame, { routeId, deliveryId, width: 600, height: 840, dark: false, ownCredits: false }, "tok");
+  const large = imageUrl(frame, { routeId, deliveryId, near: null, width: 600, height: 840, dark: false, ownCredits: false }, "tok");
   assert.match(large, /\/mapbox\/streets-v12\/.*logo=false&attribution=false/);
   assert.ok(!large.includes(deliveryId));
   // The app since 1.0.21 draws the credits over the strip too.
-  assert.match(imageUrl(frame, { routeId, deliveryId: null, width: 358, height: 164, dark: true, ownCredits: true }, "tok"), /logo=false&attribution=false/);
+  assert.match(imageUrl(frame, { routeId, deliveryId: null, near: null, width: 358, height: 164, dark: true, ownCredits: true }, "tok"), /logo=false&attribution=false/);
   assert.ok(!url.toString().includes(routeId));
 });
 

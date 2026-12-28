@@ -1,10 +1,11 @@
 // O mapa parado da rota, para o app do motoboy.
-// POST { routeId, deliveryId?, width, height, dark } with the courier's JWT (width and height in dp). With a
-// deliveryId, the image is the close-up of that stop. Reads the route as
+// POST { routeId, near?, deliveryId?, width, height, dark, ownCredits? } with the courier's JWT (width and height
+// in dp). With near ({ longitude, latitude, zoom }), the image is that place, which has to be on the route or around
+// it; with a deliveryId, the close-up of that stop (apps 1.0.20 and 1.0.21). Reads the route as
 // the courier (get_courier_route, with their own token), so nobody draws a route that is not theirs nor
 // uses this as an open map service. Answers:
 //   200 the image (webp, twice the size asked) and x-map-frame: longitude,latitude,zoom
-//   400 RPM_MAP_FIELDS; 401 RPM_AUTH_REQUIRED; 404 RPM_ROUTE_NOT_FOUND; 422 RPM_MAP_NO_POINTS
+//   400 RPM_MAP_FIELDS; 401 RPM_AUTH_REQUIRED; 404 RPM_ROUTE_NOT_FOUND; 422 RPM_MAP_NO_POINTS (no pins, or near is far from them)
 //   502 MAP_UNAVAILABLE; 503 MAP_NOT_CONFIGURED
 // Mapbox receives only the center, the zoom and the size: no address, name or pin. Nothing is stored here.
 import { frameFor, imageUrl, readRequest, routePoints } from "../_shared/route-map.ts";
