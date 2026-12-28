@@ -72,6 +72,8 @@ export type Board = {
   dayClose?: DaySchedule | null;
   /** The last close, when it was automatic and nobody at the store has seen its summary. */
   daySummary?: string | null;
+  /** Orders of a cancelled route, or taken out of one, out of the automatic dispatch until the store acts; absent before that migration. */
+  autoDispatchHeld?: string[];
 };
 
 /** What the commands need beyond the rendered state. */
@@ -148,6 +150,7 @@ export function parseBoard(value: unknown): Board | null {
       && oneOf([...LOCATION_OFF_REASONS])(l.reason)))
     && (value.dayClose === undefined || value.dayClose === null || isDaySchedule(value.dayClose))
     && (value.daySummary === undefined || isOptionalText(value.daySummary))
+    && (value.autoDispatchHeld === undefined || isIdList(value.autoDispatchHeld))
     && (value.storeLocation === undefined || value.storeLocation === null
       || (isRecord(value.storeLocation) && isLatitude(value.storeLocation.latitude) && isLongitude(value.storeLocation.longitude)));
   return valid ? value as Board : null;
@@ -195,6 +198,7 @@ export function boardToState(board: Board, { now, receivedAt = now, alertReceipt
   const contacts = new Map((board.customerContacts ?? []).map(c => [c.deliveryId, c.contact]));
   const ifood = new Map((board.ifoodProgress ?? []).map(({ deliveryId, sent, failedStep, pending }) =>
     [deliveryId, { sent, failedStep, pending } satisfies IfoodProgress]));
+  const held = new Set(board.autoDispatchHeld ?? []);
   // A payment the screens cannot read is shown as not informed, never guessed.
   const payments = new Map((board.orderPayments ?? []).flatMap(item => {
     const payment = readPaymentJson(item);
@@ -225,6 +229,7 @@ export function boardToState(board: Board, { now, receivedAt = now, alertReceipt
       ...(payments.has(order.deliveryId) ? { payment: payments.get(order.deliveryId) } : {}),
       ...(contacts.has(order.deliveryId) ? { contact: contacts.get(order.deliveryId) } : {}),
       ...(ifood.has(order.deliveryId) ? { ifood: ifood.get(order.deliveryId) } : {}),
+      ...(held.has(order.deliveryId) ? { heldFromAuto: true as const } : {}),
       ...(isLatitude(order.latitude) && isLongitude(order.longitude)
         ? { location: { latitude: order.latitude!, longitude: order.longitude!, confirmed: true as const, source: "mapbox" as const } } : {}),
     };

@@ -41,6 +41,8 @@ export type DemoOrder = {
   contact?: string;
   /** Real data, iFood orders whose route left: how far iFood accepted the delivery's progress. */
   ifood?: IfoodProgress;
+  /** Real data: the store cancelled its route or took it out of one; the automatic dispatch leaves it alone until the store acts. */
+  heldFromAuto?: true;
 };
 export type DemoCourier = {
   id: string;

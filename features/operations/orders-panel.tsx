@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { HeldOrders } from "./held-orders";
 import { OrderActions } from "./order-actions";
 import { SendTrackingWhatsApp } from "./send-tracking-whatsapp";
 import { editableOrders, normalized, type DemoState } from "./model";
@@ -23,6 +24,7 @@ export function OrdersPanel({
   onCancelOrder,
   onEditOrder,
   onRequeue,
+  onReturnToAuto,
   onDefaultPromise,
   pending = false,
   now,
@@ -41,6 +43,8 @@ export function OrdersPanel({
   onEditOrder?: (id: string) => void;
   /** Real data: a stop the courier brought back goes to the queue again. */
   onRequeue?: (id: string) => void;
+  /** Real data, "Despacho automático" on: orders the store took out of a route go back to it. */
+  onReturnToAuto?: (ids: string[]) => void;
   /** Real data: change the store's default promise ("Padrão 60 min"). */
   onDefaultPromise?: () => void;
   pending?: boolean;
@@ -64,6 +68,8 @@ export function OrdersPanel({
   const [viewing, setViewing] = useState<string | null>(null);
   const hovered = hover.preview && state.orders.find(o => o.id === hover.preview!.id);
   const orders = editableOrders(state, editingId);
+  /** Chosen for the route being built: the store is already placing it. */
+  const held = onReturnToAuto ? state.orders.filter(o => o.heldFromAuto && !selected.includes(o.id)) : [];
   const filtered = orders.filter(
     (o) =>
       normalized(`${o.reference} ${o.customer} ${o.neighborhood}`).includes(
@@ -128,6 +134,7 @@ export function OrdersPanel({
         </label>
         <span>{selected.length} {selected.length === 1 ? "selecionado" : "selecionados"}</span>
       </div>
+      {onReturnToAuto && <HeldOrders orders={held} pending={pending} onReturn={onReturnToAuto} />}
       {editingId && <p className="ops-editing-hint">Inclui a rota em edição</p>}
       <div
         className="ops-panel-scroll"
@@ -155,7 +162,7 @@ export function OrdersPanel({
                   onPeek={onPeek && (on => onPeek(on ? group.orders.map(o => o.id) : []))} />
                 {rows.map(o => (
                   <OrderRow key={o.id} order={o} now={now} inputId={`${checkboxPrefix}-${o.id}`} position={selected.indexOf(o.id)}
-                    showStreet={!!group.sameNeighborhood} onToggle={() => toggle(o.id)}
+                    showStreet={!!group.sameNeighborhood} held={!!onReturnToAuto && o.heldFromAuto} onToggle={() => toggle(o.id)}
                     onEnter={event => { hover.enter(o.id, event); if (event.pointerType === "mouse") onPeek?.([o.id]); }}
                     onLeave={() => { hover.leave(); onPeek?.([]); }}>
                     {onDeadline && <button className="ops-order-edit-promise" aria-label={`Editar prazo do pedido ${o.reference}`} title="Editar horário original e prazo prometido" onClick={() => onDeadline(o.id)}><Icon name="clock" /></button>}
@@ -164,7 +171,8 @@ export function OrdersPanel({
                     {/* Real data: see the whole order, edit, the customer's tracking link, cancel. The demo keeps
                         "Prazo" in this place (its card still opens with the mouse). */}
                     {(onCancelOrder || onEditOrder || o.trackingToken) &&
-                      <OrderActions order={o} pending={pending} onView={setViewing} onEdit={onEditOrder} onCancel={onCancelOrder} />}
+                      <OrderActions order={o} pending={pending} onView={setViewing} onEdit={onEditOrder}
+                        onReturnToAuto={onReturnToAuto && o.heldFromAuto ? id => onReturnToAuto([id]) : undefined} onCancel={onCancelOrder} />}
                   </OrderRow>
                 ))}
               </section>

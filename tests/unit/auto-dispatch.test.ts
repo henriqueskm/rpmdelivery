@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { autoDispatchNotice, autoDispatchStatus, autoGrowNotice, autoRouteNotice, growKey, pinnedWaiting, readAutoDispatchSettings,
-  routesToGrow } from "../../features/operations/live/auto-dispatch.ts";
+  routesToGrow, withoutHeld } from "../../features/operations/live/auto-dispatch.ts";
 import { boardToState, parseBoard } from "../../features/operations/live/board.ts";
 
 const now = Date.parse("2026-12-02T20:00:00Z");
@@ -63,6 +63,21 @@ test("configuração: lida do get_route_settings; resposta estranha deixa deslig
   assert.equal(readAutoDispatchSettings({ maxStops: 4 }), null);
   assert.equal(readAutoDispatchSettings({ maxStops: 4, autoDispatch: "sim", autoDispatchHoldMinutes: 3 }), null);
   assert.equal(readAutoDispatchSettings(null), null);
+});
+
+test("pedidos de rota cancelada ficam com a loja; os outros seguem", () => {
+  const cancelled = { autoDispatchHeld: ["d-1"] };
+  const alone = withoutHeld(state([order("1", 30)], cancelled));
+  assert.deepEqual(autoDispatchStatus(alone, now, on), { kind: "idle" });
+  assert.deepEqual(pinnedWaiting(alone), []);
+  // Late or not, the held one does not make the route of the others due.
+  const others = withoutHeld(state([order("1", 90), order("2", 1)], cancelled));
+  const status = autoDispatchStatus(others, now, on);
+  assert.equal(status.kind, "waiting");
+  assert.deepEqual(pinnedWaiting(others), ["d-2"]);
+  // Nothing held (or a database without the list): the same board.
+  const board = state([order("1", 30)]);
+  assert.equal(withoutHeld(board), board);
 });
 
 test("aviso do motoboy livre com o despacho automático", () => {

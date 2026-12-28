@@ -22,6 +22,8 @@ export type StoreCommand =
   /** [orderId]: the delivery id, as everywhere in the panel. [keepLocation]: same address, keep its pin. */
   | { type: "edit-order"; orderId: string; order: NewOrder; keepLocation: boolean }
   | { type: "requeue"; orderId: string }
+  /** Orders of a cancelled route, or taken out of one, go back to the automatic dispatch. [orderIds]: delivery ids. */
+  | { type: "return-to-auto"; orderIds: string[] }
   /** "Faltou item": send what was missing, record a refund made outside the app, or close it. */
   | { type: "missing-resolve"; reportId: string; resolution: "SEND" | "REFUND" | "DONE"; refundCents?: number };
 
@@ -107,6 +109,8 @@ export function rpcFor(command: Command | StoreCommand, restaurantId: string, bo
         p_resolution: command.resolution, ...(command.resolution === "REFUND" ? { p_refund_cents: command.refundCents } : {}) } };
     case "requeue":
       return { fn: "requeue_delivery", args: { ...restaurant, p_delivery_id: command.orderId } };
+    case "return-to-auto":
+      return { fn: "return_to_auto_dispatch", args: { ...restaurant, p_delivery_ids: command.orderIds } };
     case "default-promise":
       return { fn: "set_default_promise", args: { ...restaurant, p_minutes: command.minutes } };
     default:
@@ -117,7 +121,7 @@ export function rpcFor(command: Command | StoreCommand, restaurantId: string, bo
 /** Commands of the prototype that real data does not support yet. */
 export function supportedLive(command: Command | StoreCommand) {
   return ["add", "assign", "release", "revoke-release", "cancel-route", "issue-decide", "delivery-cancel",
-    "review-shift", "mark-arrived", "cancel-order", "edit-order", "requeue", "default-promise", "alert-view", "alert-dismiss"].includes(command.type);
+    "review-shift", "mark-arrived", "cancel-order", "edit-order", "requeue", "return-to-auto", "default-promise", "alert-view", "alert-dismiss"].includes(command.type);
 }
 
 const MESSAGES: Record<string, string> = {

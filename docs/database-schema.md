@@ -386,6 +386,7 @@ Campos:
 - issue_reported_at timestamptz
 - issue_decision_deadline timestamptz
 - assigned_at timestamptz
+- auto_dispatch_held_at timestamptz (rota cancelada pela loja, ou pedido tirado dela: fora do despacho automático)
 - started_at timestamptz
 - delivered_at timestamptz
 - cancelled_at timestamptz

@@ -59,8 +59,7 @@ select core_test.check('the stop says codeRequired only for C',
  (select bool_and((s->>'codeRequired')::boolean = ((s->>'deliveryId')::uuid = core_test.s('jc')))
    from jsonb_array_elements(core_test.as_actor(73,'select public.get_courier_route()')->'stops') s));
 select core_test.check('the route still carries no customer phone nor the app''s contact',
- core_test.as_actor(73,'select public.get_courier_route()')::text not like '%0800%'
- and core_test.as_actor(73,'select public.get_courier_route()')::text not like '%11955551940%');
+ core_test.without_ids(core_test.as_actor(73,'select public.get_courier_route()')) !~ '0800|11955551940');
 
 -- ---------------------------------------------------------
 -- The courier types the code (ifood-delivery-code, as the courier)
