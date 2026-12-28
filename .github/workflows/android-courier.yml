@@ -40,10 +40,7 @@ jobs:
           packages: "platform-tools platforms;android-36 build-tools;35.0.0"
           log-accepted-android-sdk-licenses: false
       - name: Build, test native Compose and lint
-        run: bash ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --write-locks
-      - name: TEMPORARY lockfile
-        if: ${{ always() }}
-        run: git diff -U0 app/gradle.lockfile | sed 's/^/@@L /'
+        run: bash ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
       - name: Debug APK for review
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
