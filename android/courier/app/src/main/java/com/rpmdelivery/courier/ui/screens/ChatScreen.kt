@@ -79,6 +79,7 @@ import com.rpmdelivery.courier.work.MAX_CHAT_LENGTH
 import com.rpmdelivery.courier.work.Tick
 import com.rpmdelivery.courier.work.WorkController
 import com.rpmdelivery.courier.work.chatLines
+import com.rpmdelivery.courier.ui.theme.filledButton
 
 /**
  * The conversations on the top line. Off the street, the store's; on the street, also the route's
@@ -358,7 +359,7 @@ private fun Compose(enabled: Boolean, onSend: (String) -> Unit, replies: List<St
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }),
                 modifier = Modifier.weight(1f).semantics { contentDescription = "Mensagem" })
-            Button(onClick = send, enabled = enabled && text.isNotBlank(), modifier = Modifier.heightIn(min = 56.dp)) { Text("Enviar") }
+            Button(onClick = send, enabled = enabled && text.isNotBlank(), colors = filledButton(), modifier = Modifier.heightIn(min = 56.dp)) { Text("Enviar") }
         }
     }
 }

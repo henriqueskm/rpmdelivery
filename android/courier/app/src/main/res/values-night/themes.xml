@@ -4,7 +4,7 @@
     <style name="Theme.RpmCourier" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowBackground">#111613</item>
-        <item name="android:colorAccent">#FF9C7A</item>
+        <item name="android:windowBackground">#0A0C0B</item>
+        <item name="android:colorAccent">#FF7240</item>
     </style>
 </resources>

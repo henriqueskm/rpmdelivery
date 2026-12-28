@@ -42,7 +42,7 @@ fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit, onPreview: () -> 
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PrimaryAction(stringResource(R.string.enter), onLogin)
-            OutlinedButton(onClick = onRegister, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            OutlinedButton(onClick = onRegister, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(stringResource(R.string.create_account), textAlign = TextAlign.Center)
             }
             if (showPreview) TextButton(onClick = onPreview, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

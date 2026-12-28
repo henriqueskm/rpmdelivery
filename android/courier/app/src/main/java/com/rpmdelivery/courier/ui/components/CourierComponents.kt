@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rpmdelivery.courier.R
+import com.rpmdelivery.courier.ui.theme.filledButton
 
 @Composable
 fun Brand() {
@@ -37,15 +38,6 @@ fun Brand() {
             Image(painterResource(R.drawable.brand_bolt), contentDescription = null, modifier = Modifier.fillMaxSize())
         }
         Text(stringResource(R.string.brand), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 3.dp))
-    }
-}
-
-/** The brand symbol alone, for lines too narrow for the name. Read as "RpmDelivery". */
-@Composable
-fun BrandMark() {
-    Surface(color = androidx.compose.ui.graphics.Color(0xFFFB673B), shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.size(40.dp).semantics { contentDescription = "RpmDelivery" }) {
-        Image(painterResource(R.drawable.brand_bolt), contentDescription = null, modifier = Modifier.fillMaxSize())
     }
 }
 
@@ -69,7 +61,8 @@ fun ScreenHeading(title: String, subtitle: String) {
 
 @Composable
 fun PrimaryAction(label: String, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(14.dp)) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(16.dp),
+        colors = filledButton()) {
         Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 4.dp))
     }
 }

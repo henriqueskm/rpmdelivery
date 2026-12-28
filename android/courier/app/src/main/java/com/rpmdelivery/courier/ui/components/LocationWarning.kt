@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -19,7 +18,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -31,10 +29,10 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.rpmdelivery.courier.shift.LocationCheck
 import com.rpmdelivery.courier.ui.theme.Coral
-import com.rpmdelivery.courier.ui.theme.CoralFill
 import com.rpmdelivery.courier.ui.theme.SoftCoral
 import com.rpmdelivery.courier.work.LocationCopy
 import com.rpmdelivery.courier.work.LocationProblem
+import com.rpmdelivery.courier.ui.theme.filledButton
 
 /**
  * What is wrong with the location now, read again when the phone's switch moves and each time the app
@@ -68,8 +66,8 @@ fun LocationAlert(problem: LocationProblem, onFix: () -> Unit, onLater: () -> Un
         title = { Text(LocationCopy.title(problem)) },
         text = { Text(LocationCopy.text(problem), style = MaterialTheme.typography.bodyLarge) },
         confirmButton = {
-            Button(onClick = onFix, shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CoralFill, contentColor = Color.White),
+            Button(onClick = onFix, shape = RoundedCornerShape(16.dp),
+                colors = filledButton(),
                 modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(LocationCopy.action(problem), fontWeight = FontWeight.SemiBold)
             }
